@@ -618,5 +618,10 @@
     "ok": "ok",
     "error": "error",
     "busy": "busy",
-    "blocked": "blocked"
+    "blocked": "blocked",
+    "partial": "completed with errors",
+    "failed": "failed",
+    "Sync completed with errors": "Sync completed with errors",
+    "Remove email domain?": "Remove email domain?",
+    "Users with this domain will be disabled at the next sync.": "Users with this domain will be disabled at the next sync."
 }

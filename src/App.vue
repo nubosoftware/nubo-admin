@@ -402,7 +402,7 @@ export default {
         return;
       }
       this.entraStatusDomain = key;
-      appUtils.get({ url: "api/entra" }).then((response) => {
+      appUtils.get({ url: "api/entra?view=menu" }).then((response) => {
         if (this.entraStatusDomain !== key) return;
         this.showActiveDirectory = (response.data && response.data.status == 1) ? !!response.data.showActiveDirectory : null;
         this.updatePermissions();

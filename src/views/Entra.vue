@@ -39,13 +39,13 @@
 
         <h3 class="mb-2">{{ $t("Email domains") }}</h3>
         <div class="mb-2" data-test="entra-domains">
-          <v-chip v-for="d in domains" :key="d" class="mr-1 mb-1" :close="canEditDomains && !isMainDomain(d)" :data-test="'entra-domain-' + d" @click:close="removeDomain(d)">{{ d }}</v-chip>
+          <v-chip v-for="d in domains" :key="d" class="mr-1 mb-1" :close="canEditDomains && !isMainDomain(d)" :data-test="'entra-domain-' + d" @click:close="askRemoveDomain(d)">{{ d }}</v-chip>
           <span v-if="domains.length == 0">{{ appData.mainDomain }} ({{ $t("organization domain") }})</span>
         </div>
         <div v-if="canEditDomains" class="d-flex align-center">
           <v-text-field v-model="newDomain" :label="$t('Add email domain')" outlined dense hide-details class="mr-2"
             @keyup.enter="addDomain" data-test="entra-new-domain"></v-text-field>
-          <v-btn small :disabled="!newDomain || !configured" @click="addDomain" data-test="entra-add-domain">{{ $t("Add") }}</v-btn>
+          <v-btn small :disabled="!newDomain || !configured || !!loadError" @click="addDomain" data-test="entra-add-domain">{{ $t("Add") }}</v-btn>
         </div>
         <div v-else class="text--secondary text-caption">{{ $t("Only a super administrator can change the email domains.") }}</div>
 
@@ -83,7 +83,7 @@
         </div>
 
         <div class="mt-4">
-          <v-btn color="primary" type="submit" :loading="saving" :disabled="!valid" data-test="entra-save">{{ $t("Save") }}</v-btn>
+          <v-btn color="primary" type="submit" :loading="saving" :disabled="!valid || !!loadError" data-test="entra-save">{{ $t("Save") }}</v-btn>
         </div>
       </v-form>
 
@@ -99,12 +99,12 @@
         <div v-if="lastFullSyncTime">{{ $t("Last full sync") }}: {{ formatTime(lastFullSyncTime) }}</div>
       </div>
       <div class="mt-2">
-        <v-btn color="primary" :loading="syncing" :disabled="!configured" @click="syncNow(false)" data-test="entra-sync">{{ $t("Sync now") }}</v-btn>
+        <v-btn color="primary" :loading="syncing" :disabled="!configured || !!loadError" @click="syncNow(false)" data-test="entra-sync">{{ $t("Sync now") }}</v-btn>
       </div>
       <v-alert v-if="syncResult" :type="syncResult.type" dense text class="mt-2" data-test="entra-sync-result">{{ syncResult.text }}</v-alert>
 
       <v-divider class="my-6"></v-divider>
-      <v-btn color="error" outlined :disabled="!configured" @click="removeDialog = true" data-test="entra-remove">{{ $t("Remove Entra configuration") }}</v-btn>
+      <v-btn color="error" outlined :disabled="!configured || !!loadError" @click="removeDialog = true" data-test="entra-remove">{{ $t("Remove Entra configuration") }}</v-btn>
     </v-card-text>
 
     <v-dialog v-model="removeDialog" max-width="420">
@@ -128,6 +128,19 @@
           <v-spacer></v-spacer>
           <v-btn text @click="groupDialog = false">{{ $t("Cancel") }}</v-btn>
           <v-btn color="error" text @click="removeGroup" data-test="entra-group-remove-ok">{{ $t("Remove") }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="domainDialog" max-width="420">
+      <v-card>
+        <v-card-title>{{ $t("Remove email domain?") }}</v-card-title>
+        <v-card-text data-test="entra-domain-remove-text">{{ $t("Users with this domain will be disabled at the next sync.") }}
+          <b>{{ domainToRemove }}</b></v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn text @click="domainDialog = false">{{ $t("Cancel") }}</v-btn>
+          <v-btn color="error" text @click="removeDomain" data-test="entra-domain-remove-ok">{{ $t("Remove") }}</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -181,6 +194,8 @@ export default {
     pickedGroup: null,
     groupDialog: false,
     groupToRemove: null,
+    domainDialog: false,
+    domainToRemove: null,
     removeDialog: false,
     blockedDialog: false,
     blockedText: "",
@@ -279,6 +294,7 @@ export default {
       add(c.updated, "updated");
       add(c.disabled, "disabled");
       add(c.skipped, "skipped");
+      add(c.failed, "failed");
       return parts.length ? " (" + parts.join(", ") + ")" : "";
     },
     load() {
@@ -327,7 +343,8 @@ export default {
       this.groupDialog = false;
     },
     save() {
-      if (!this.$refs.form.validate()) return;
+      // after a failed load the form does not show the stored config: saving it would overwrite that config
+      if (this.loadError || !this.$refs.form.validate()) return;
       this.saving = true;
       const body = {
         tenantId: this.tenantId.trim(),
@@ -369,7 +386,13 @@ export default {
       this.newDomain = "";
       if (!this.domains.includes(d)) this.saveDomains(this.domains.concat([d]));
     },
-    removeDomain(d) {
+    askRemoveDomain(d) {
+      this.domainToRemove = d;
+      this.domainDialog = true;
+    },
+    removeDomain() {
+      const d = this.domainToRemove;
+      this.domainDialog = false;
       this.saveDomains(this.domains.filter((x) => x !== d));
     },
     syncNow(force) {
@@ -387,6 +410,8 @@ export default {
           const counts = this.formatCounts(r.counts);
           if (r.status == "ok") {
             this.syncResult = { type: "success", text: this.$t("Sync completed") + counts };
+          } else if (r.status == "partial") {
+            this.syncResult = { type: "warning", text: this.$t("Sync completed with errors") + counts + (r.message ? ": " + r.message : "") };
           } else if (r.status == "busy") {
             this.syncResult = { type: "warning", text: r.message || this.$t("A sync is already running") };
           } else if (r.status == "blocked") {

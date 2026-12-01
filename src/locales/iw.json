@@ -76,5 +76,10 @@
     "ok": "הצליח",
     "error": "שגיאה",
     "busy": "תפוס",
-    "blocked": "נחסם"
+    "blocked": "נחסם",
+    "partial": "הושלם עם שגיאות",
+    "failed": "נכשלו",
+    "Sync completed with errors": "הסנכרון הושלם עם שגיאות",
+    "Remove email domain?": "להסיר את דומיין הדוא\"ל?",
+    "Users with this domain will be disabled at the next sync.": "משתמשים עם דומיין זה יושבתו בסנכרון הבא."
 }
