@@ -1,0 +1,406 @@
+<template>
+  <v-card color="bg" class="entra-page">
+    <v-card-title>{{ $t("Microsoft Entra ID") }}</v-card-title>
+    <v-progress-linear v-if="loading" indeterminate></v-progress-linear>
+    <v-card-text v-if="!loading">
+      <v-alert v-if="loadError" type="error" dense data-test="entra-load-error">{{ loadError }}</v-alert>
+
+      <v-form ref="form" v-model="valid" @submit.prevent="save">
+        <h3 class="mb-2">{{ $t("Credentials") }}</h3>
+        <v-text-field
+          v-model="tenantId"
+          :label="$t('Tenant ID')"
+          :rules="[rules.required]"
+          outlined dense
+          data-test="entra-tenant"
+        ></v-text-field>
+        <v-text-field
+          v-model="clientId"
+          :label="$t('Client ID')"
+          :rules="[rules.required]"
+          outlined dense
+          data-test="entra-client"
+        ></v-text-field>
+        <v-text-field
+          v-model="clientSecret"
+          :label="$t('Client secret')"
+          :placeholder="hasSecret ? $t('Saved - leave empty to keep') : ''"
+          :persistent-placeholder="hasSecret"
+          :rules="hasSecret ? [] : [rules.required]"
+          type="password"
+          autocomplete="new-password"
+          outlined dense
+          data-test="entra-secret"
+        ></v-text-field>
+        <v-alert type="info" text dense class="mb-4" data-test="entra-permissions">
+          {{ $t("Grant the app registration these Microsoft Graph application permissions (admin consent required):") }}
+          <b>GroupMember.Read.All</b>, <b>User.Read.All</b>
+        </v-alert>
+
+        <h3 class="mb-2">{{ $t("Email domains") }}</h3>
+        <div class="mb-2" data-test="entra-domains">
+          <v-chip v-for="d in domains" :key="d" class="mr-1 mb-1" :close="canEditDomains" @click:close="removeDomain(d)">{{ d }}</v-chip>
+          <span v-if="domains.length == 0">{{ appData.mainDomain }} ({{ $t("organization domain") }})</span>
+        </div>
+        <div v-if="canEditDomains" class="d-flex align-center">
+          <v-text-field v-model="newDomain" :label="$t('Add email domain')" outlined dense hide-details class="mr-2"
+            @keyup.enter="addDomain" data-test="entra-new-domain"></v-text-field>
+          <v-btn small :disabled="!newDomain || !configured" @click="addDomain" data-test="entra-add-domain">{{ $t("Add") }}</v-btn>
+        </div>
+        <div v-else class="text--secondary text-caption">{{ $t("Only a super administrator can change the email domains.") }}</div>
+
+        <h3 class="mt-4 mb-2">{{ $t("Sync options") }}</h3>
+        <v-checkbox v-model="deltaSync" dense hide-details :label="$t('Delta sync (only changes since the last sync)')"
+          @change="v => { if (v) nestedGroups = false }" data-test="entra-delta"></v-checkbox>
+        <v-checkbox v-model="nestedGroups" dense hide-details :label="$t('Include nested groups')"
+          @change="v => { if (v) deltaSync = false }" data-test="entra-nested"></v-checkbox>
+        <div class="text--secondary text-caption mb-2">
+          {{ $t("The two options are mutually exclusive. With delta sync select every group to sync, including nested ones.") }}
+        </div>
+
+        <h3 class="mt-4 mb-2">{{ $t("Groups to sync") }}</h3>
+        <v-autocomplete
+          v-model="pickedGroup"
+          :items="groupItems"
+          :loading="groupLoading"
+          :search-input.sync="groupSearch"
+          item-text="displayName"
+          item-value="id"
+          :label="$t('Search Entra groups')"
+          :disabled="!configured"
+          :hint="configured ? '' : $t('Save the credentials first to search groups')"
+          persistent-hint
+          no-filter
+          hide-no-data
+          clearable
+          outlined dense
+          @change="addGroup"
+          data-test="entra-group-search"
+        ></v-autocomplete>
+        <div class="mt-2" data-test="entra-selected-groups">
+          <v-chip v-for="id in selectedGroups" :key="id" class="mr-1 mb-1" close @click:close="askRemoveGroup(id)">{{ groupName(id) }}</v-chip>
+          <span v-if="selectedGroups.length == 0" class="text--secondary">{{ $t("No groups selected") }}</span>
+        </div>
+
+        <div class="mt-4">
+          <v-btn color="primary" type="submit" :loading="saving" :disabled="!valid" data-test="entra-save">{{ $t("Save") }}</v-btn>
+        </div>
+      </v-form>
+
+      <v-divider class="my-6"></v-divider>
+
+      <h3 class="mb-2">{{ $t("Synchronization") }}</h3>
+      <div v-if="configured" data-test="entra-last-sync">
+        <div v-if="lastSyncTime">
+          {{ $t("Last sync") }}: {{ formatTime(lastSyncTime) }} ({{ lastSyncMode }}) -
+          <b>{{ lastSyncStatus }}</b><span v-if="lastSyncMessage"> - {{ lastSyncMessage }}</span>
+        </div>
+        <div v-else>{{ $t("Not synced yet") }}</div>
+        <div v-if="lastFullSyncTime">{{ $t("Last full sync") }}: {{ formatTime(lastFullSyncTime) }}</div>
+      </div>
+      <div class="mt-2">
+        <v-btn color="primary" :loading="syncing" :disabled="!configured" @click="syncNow(false)" data-test="entra-sync">{{ $t("Sync now") }}</v-btn>
+      </div>
+      <v-alert v-if="syncResult" :type="syncResult.type" dense text class="mt-2" data-test="entra-sync-result">{{ syncResult.text }}</v-alert>
+
+      <v-divider class="my-6"></v-divider>
+      <v-btn color="error" outlined :disabled="!configured" @click="removeDialog = true" data-test="entra-remove">{{ $t("Remove Entra configuration") }}</v-btn>
+    </v-card-text>
+
+    <v-dialog v-model="removeDialog" max-width="420">
+      <v-card>
+        <v-card-title>{{ $t("Remove Entra configuration?") }}</v-card-title>
+        <v-card-text>{{ $t("Synced users and groups are kept, but no longer synchronized.") }}</v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn text @click="removeDialog = false">{{ $t("Cancel") }}</v-btn>
+          <v-btn color="error" text @click="removeConfig" data-test="entra-remove-ok">{{ $t("Remove") }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="groupDialog" max-width="420">
+      <v-card>
+        <v-card-title>{{ $t("Remove group from sync?") }}</v-card-title>
+        <v-card-text>{{ $t("Users who belong only to this group will be disabled at the next sync.") }}
+          <b>{{ groupName(groupToRemove) }}</b></v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn text @click="groupDialog = false">{{ $t("Cancel") }}</v-btn>
+          <v-btn color="error" text @click="removeGroup" data-test="entra-group-remove-ok">{{ $t("Remove") }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="blockedDialog" max-width="460">
+      <v-card>
+        <v-card-title>{{ $t("Sync blocked") }}</v-card-title>
+        <v-card-text data-test="entra-blocked-text">{{ blockedText }}</v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn text @click="blockedDialog = false">{{ $t("Cancel") }}</v-btn>
+          <v-btn color="error" text @click="syncNow(true)" data-test="entra-force-sync">{{ $t("Run anyway") }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-snackbar v-model="snackbar" :timeout="3000">{{ snackbarText }}</v-snackbar>
+  </v-card>
+</template>
+
+<script>
+import appData from "../modules/appData";
+import appUtils from "../modules/appUtils";
+
+const NAMES_KEY = "entra_group_names";
+
+export default {
+  name: "EntraDirectory",
+  data: () => ({
+    appData,
+    loading: true,
+    loadError: "",
+    valid: true,
+    saving: false,
+    syncing: false,
+    configured: false,
+    canEditDomains: false,
+    tenantId: "",
+    clientId: "",
+    clientSecret: "",
+    hasSecret: false,
+    domains: [],
+    newDomain: "",
+    deltaSync: false,
+    nestedGroups: false,
+    selectedGroups: [],
+    groupNames: {},
+    groupItems: [],
+    groupSearch: "",
+    groupLoading: false,
+    pickedGroup: null,
+    groupDialog: false,
+    groupToRemove: null,
+    removeDialog: false,
+    blockedDialog: false,
+    blockedText: "",
+    lastSyncTime: null,
+    lastFullSyncTime: null,
+    lastSyncMode: null,
+    lastSyncStatus: null,
+    lastSyncMessage: null,
+    syncResult: null,
+    snackbar: false,
+    snackbarText: "",
+    searchTimer: null,
+    rules: { required: (v) => !!(v && String(v).trim()) || "Required" },
+  }),
+  watch: {
+    groupSearch(val) {
+      if (this.searchTimer) clearTimeout(this.searchTimer);
+      if (!this.configured || val == null) return;
+      this.searchTimer = setTimeout(() => this.searchGroups(val), 300);
+    },
+  },
+  methods: {
+    notify(text) {
+      this.snackbarText = text;
+      this.snackbar = true;
+    },
+    errText(err, response) {
+      if (response && response.data && response.data.message) return response.data.message;
+      return (err && err.message) || this.$t("Error");
+    },
+    formatTime(t) {
+      const d = new Date(t);
+      return isNaN(d.getTime()) ? String(t) : d.toLocaleString();
+    },
+    groupName(id) {
+      return this.groupNames[id] || id;
+    },
+    loadNames() {
+      try {
+        this.groupNames = JSON.parse(localStorage.getItem(NAMES_KEY + "_" + appData.mainDomain) || "{}") || {};
+      } catch (e) {
+        this.groupNames = {};
+      }
+    },
+    saveNames() {
+      try {
+        localStorage.setItem(NAMES_KEY + "_" + appData.mainDomain, JSON.stringify(this.groupNames));
+      } catch (e) { /* storage unavailable */ }
+    },
+    applyConfig(r) {
+      this.canEditDomains = !!r.canEditDomains;
+      const c = r.config;
+      this.configured = !!c;
+      if (!c) return;
+      this.tenantId = c.tenantId;
+      this.clientId = c.clientId;
+      this.hasSecret = !!c.hasSecret;
+      this.clientSecret = "";
+      this.domains = c.allowedDomains || [];
+      this.deltaSync = !!c.deltaSync;
+      this.nestedGroups = !!c.nestedGroups;
+      this.selectedGroups = c.selectedGroups || [];
+      this.lastSyncTime = c.lastSyncTime;
+      this.lastFullSyncTime = c.lastFullSyncTime;
+      this.lastSyncMode = c.lastSyncMode;
+      this.lastSyncStatus = c.lastSyncStatus;
+      this.lastSyncMessage = c.lastSyncMessage;
+    },
+    load() {
+      this.loading = true;
+      return appUtils
+        .get({ url: "api/entra" })
+        .then((response) => {
+          if (response.data.status == 1) {
+            this.applyConfig(response.data);
+          } else {
+            this.loadError = this.errText(null, response);
+          }
+        })
+        .catch((error) => {
+          this.loadError = this.errText(error, error.response);
+        })
+        .finally(() => (this.loading = false));
+    },
+    searchGroups(text) {
+      this.groupLoading = true;
+      appUtils
+        .get({ url: "api/entra/groups?search=" + encodeURIComponent(text || "") })
+        .then((response) => {
+          if (response.data.status == 1) {
+            this.groupItems = response.data.groups || [];
+            for (const g of this.groupItems) this.groupNames[g.id] = g.displayName;
+            this.saveNames();
+          } else {
+            this.notify(this.errText(null, response));
+          }
+        })
+        .catch((error) => this.notify(this.errText(error, error.response)))
+        .finally(() => (this.groupLoading = false));
+    },
+    addGroup(id) {
+      if (id && !this.selectedGroups.includes(id)) {
+        this.selectedGroups = this.selectedGroups.concat([id]);
+      }
+      this.$nextTick(() => (this.pickedGroup = null));
+    },
+    askRemoveGroup(id) {
+      this.groupToRemove = id;
+      this.groupDialog = true;
+    },
+    removeGroup() {
+      this.selectedGroups = this.selectedGroups.filter((g) => g !== this.groupToRemove);
+      this.groupDialog = false;
+    },
+    save() {
+      if (!this.$refs.form.validate()) return;
+      this.saving = true;
+      const body = {
+        tenantId: this.tenantId.trim(),
+        clientId: this.clientId.trim(),
+        selectedGroups: this.selectedGroups,
+        deltaSync: this.deltaSync,
+        nestedGroups: this.nestedGroups,
+      };
+      if (this.clientSecret) body.clientSecret = this.clientSecret;
+      appUtils
+        .put({ url: "api/entra", data: body })
+        .then((response) => {
+          if (response.data.status == 1) {
+            this.applyConfig({ config: response.data.config, canEditDomains: this.canEditDomains });
+            this.notify(this.$t("Saved"));
+          } else {
+            this.notify(this.errText(null, response));
+          }
+        })
+        .catch((error) => this.notify(this.errText(error, error.response)))
+        .finally(() => (this.saving = false));
+    },
+    saveDomains(list) {
+      appUtils
+        .put({ url: "api/entra/domains", data: { domains: list } })
+        .then((response) => {
+          if (response.data.status == 1) {
+            this.domains = response.data.config.allowedDomains || list;
+            this.notify(this.$t("Saved"));
+          } else {
+            this.notify(this.errText(null, response));
+          }
+        })
+        .catch((error) => this.notify(this.errText(error, error.response)));
+    },
+    addDomain() {
+      const d = (this.newDomain || "").trim().toLowerCase();
+      if (!d || !this.configured) return;
+      this.newDomain = "";
+      if (!this.domains.includes(d)) this.saveDomains(this.domains.concat([d]));
+    },
+    removeDomain(d) {
+      this.saveDomains(this.domains.filter((x) => x !== d));
+    },
+    syncNow(force) {
+      this.blockedDialog = false;
+      this.syncing = true;
+      this.syncResult = null;
+      appUtils
+        .post({ url: "api/entra/sync", data: force ? { force: true } : {} })
+        .then((response) => {
+          if (response.data.status != 1) {
+            this.syncResult = { type: "error", text: this.errText(null, response) };
+            return;
+          }
+          const r = response.data.result || {};
+          const counts = r.counts ? " " + JSON.stringify(r.counts) : "";
+          if (r.status == "ok") {
+            this.syncResult = { type: "success", text: this.$t("Sync completed") + counts };
+          } else if (r.status == "busy") {
+            this.syncResult = { type: "warning", text: r.message || this.$t("A sync is already running") };
+          } else if (r.status == "blocked") {
+            this.blockedText = (r.message || this.$t("This sync would disable many users.")) + " " + this.$t("Run anyway?");
+            this.blockedDialog = true;
+            this.syncResult = { type: "warning", text: this.$t("Sync blocked") + ": " + (r.message || "") };
+          } else {
+            this.syncResult = { type: "error", text: r.message || this.$t("Sync failed") };
+          }
+          return this.load();
+        })
+        .catch((error) => {
+          this.syncResult = { type: "error", text: this.errText(error, error.response) };
+        })
+        .finally(() => (this.syncing = false));
+    },
+    removeConfig() {
+      this.removeDialog = false;
+      appUtils
+        .delete({ url: "api/entra" })
+        .then((response) => {
+          if (response.data.status == 1) {
+            this.notify(this.$t("Entra configuration removed"));
+            this.configured = false;
+            this.tenantId = this.clientId = this.clientSecret = "";
+            this.hasSecret = false;
+            this.selectedGroups = [];
+            this.domains = [];
+            this.deltaSync = this.nestedGroups = false;
+            this.lastSyncTime = this.lastFullSyncTime = null;
+            this.syncResult = null;
+          } else {
+            this.notify(this.errText(null, response));
+          }
+        })
+        .catch((error) => this.notify(this.errText(error, error.response)));
+    },
+  },
+  created: function () {
+    this.$emit("updatePage", [
+      { text: appData.productName, to: "/", disabled: false },
+      { text: this.$t("Microsoft Entra ID"), to: "/Entra", disabled: false },
+    ]);
+    this.loadNames();
+    this.load();
+  },
+};
+</script>

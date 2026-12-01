@@ -176,6 +176,8 @@ export default {
     drawer: true,
     moduleName: "Control Panel",
     menuItems: [],
+    showActiveDirectory: null,
+    entraStatusDomain: null,
     items: [
     ],
     appData,
@@ -358,7 +360,12 @@ export default {
           if (!disalbeMenuItems.includes("EmailSetup")) {
             items.push({ title: this.$t("Exchange"), icon: "mdi-email", link: "/EmailSetup"});
           }
-          if (!disalbeMenuItems.includes("LDAP")) {
+          if (!disalbeMenuItems.includes("Entra")) {
+            items.push({ title: this.$t("Microsoft Entra ID"), icon: "mdi-microsoft-azure" , link: "/Entra" });
+          }
+          // Active Directory is shown only when the org uses it or the server enables it (api/entra).
+          // If that call fails keep it visible so an existing AD customer never loses access.
+          if (!disalbeMenuItems.includes("LDAP") && this.showActiveDirectory !== false) {
             items.push({ title: this.$t("Active Directory"), icon: "mdi-microsoft" , link: "/LDAP" });
           }
         }
@@ -379,6 +386,31 @@ export default {
         items.push(customMenuItems[i]);
       }
       this.menuItems = items;
+      this.refreshDirectoryMenu();
+    },
+    // Fetch whether to show "Active Directory"; refetch when the organization changes.
+    refreshDirectoryMenu: function() {
+      if (!appData.isAuthenticated) {
+        this.entraStatusDomain = null;
+        this.showActiveDirectory = null;
+      }
+      if (!appData.isAuthenticated || !appData.isEnterpriseEdition() || !appData.checkPermission("/","rw")) {
+        return;
+      }
+      const key = appData.mainDomain;
+      if (this.entraStatusDomain === key) {
+        return;
+      }
+      this.entraStatusDomain = key;
+      appUtils.get({ url: "api/entra" }).then((response) => {
+        if (this.entraStatusDomain !== key) return;
+        this.showActiveDirectory = (response.data && response.data.status == 1) ? !!response.data.showActiveDirectory : null;
+        this.updatePermissions();
+      }).catch(() => {
+        if (this.entraStatusDomain !== key) return;
+        this.showActiveDirectory = null;
+        this.updatePermissions();
+      });
     },
     retryConnection() {
       this.networkErrorDialog = false;

@@ -66,6 +66,12 @@ const routes = [{
             import ( /* webpackChunkName: "about" */ '../views/LDAP.vue'),
     },
     {
+        path: '/Entra',
+        name: 'Entra',
+        component: () =>
+            import ( /* webpackChunkName: "about" */ '../views/Entra.vue'),
+    },
+    {
         path: '/LDAP/:addomain',
         name: 'LDAPDomain',
         component: () =>
