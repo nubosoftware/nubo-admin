@@ -150,12 +150,12 @@
       <v-card>
         <v-card-title>{{ syncAllUsers ? $t("Sync all users in the tenant?") : $t("Sync only the selected groups?") }}</v-card-title>
         <v-card-text data-test="entra-mode-text">{{ syncAllUsers
-          ? $t("At the next sync, the Entra groups synced to Nubo are kept with their apps, but their members are removed. Every user of the tenant in the allowed email domains is synced, except guests.")
+          ? $t("At the next sync, the Entra groups synced to Nubo are kept with their apps, but their members are removed. Every user of the tenant in the allowed email domains is synced. Guest users are not synced, and existing guest users will be disabled.")
           : $t("At the next sync, users who are not in a selected group will be disabled.") }}</v-card-text>
         <v-card-actions>
           <v-spacer></v-spacer>
           <v-btn text @click="cancelMode" data-test="entra-mode-cancel">{{ $t("Cancel") }}</v-btn>
-          <v-btn color="primary" text @click="modeDialog = false" data-test="entra-mode-ok">{{ $t("Continue") }}</v-btn>
+          <v-btn color="primary" text @click="confirmMode" data-test="entra-mode-ok">{{ $t("Continue") }}</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -381,10 +381,18 @@ export default {
       this.$nextTick(() => (this.pickedGroup = null));
     },
     // All users and nested groups are exclusive (server rejects both). Switching the saved mode either way changes
-    // which users are synced: confirm (Cancel reverts the checkbox).
+    // which users are synced: confirm first. Nested is unchecked only once the switch is confirmed, so Cancel
+    // leaves every option as it was.
     onSyncAllUsers(v) {
-      if (v) this.nestedGroups = false;
       if (this.configured && !!v !== this.savedSyncAllUsers) this.modeDialog = true;
+      else this.applyMode();
+    },
+    applyMode() {
+      if (this.syncAllUsers) this.nestedGroups = false;
+    },
+    confirmMode() {
+      this.modeDialog = false;
+      this.applyMode();
     },
     cancelMode() {
       this.modeDialog = false;
