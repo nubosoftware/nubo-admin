@@ -71,12 +71,20 @@
           :hint="configured ? '' : $t('Save the credentials first to search groups')"
           persistent-hint
           no-filter
-          hide-no-data
           clearable
           outlined dense
+          @focus="loadFirstGroups"
           @change="addGroup"
           data-test="entra-group-search"
-        ></v-autocomplete>
+        >
+          <template v-slot:no-data>
+            <v-list-item>
+              <v-list-item-content>
+                <v-list-item-title data-test="entra-group-nodata">{{ groupLoading ? $t("Searching...") : $t("No groups found") }}</v-list-item-title>
+              </v-list-item-content>
+            </v-list-item>
+          </template>
+        </v-autocomplete>
         <div class="mt-2" data-test="entra-selected-groups">
           <v-chip v-for="id in selectedGroups" :key="id" class="mr-1 mb-1" close @click:close="askRemoveGroup(id)">{{ groupLabel(id) }}</v-chip>
           <span v-if="selectedGroups.length == 0" class="text--secondary">{{ $t("No groups selected") }}</span>
@@ -191,6 +199,8 @@ export default {
     groupItems: [],
     groupSearch: "",
     groupLoading: false,
+    groupsLoaded: false,
+    groupReq: 0,
     pickedGroup: null,
     groupDialog: false,
     groupToRemove: null,
@@ -313,20 +323,32 @@ export default {
         })
         .finally(() => (this.loading = false));
     },
+    // First click into the empty box: list the first page (empty search) instead of waiting for typing.
+    loadFirstGroups() {
+      if (!this.configured || this.groupsLoaded || this.groupLoading) return;
+      this.searchGroups("");
+    },
     searchGroups(text) {
+      const req = ++this.groupReq;
       this.groupLoading = true;
       appUtils
         .get({ url: "api/entra/groups?search=" + encodeURIComponent(text || "") })
         .then((response) => {
+          if (req !== this.groupReq) return;
           if (response.data.status == 1) {
+            this.groupsLoaded = true;
             this.groupItems = response.data.groups || [];
             for (const g of this.groupItems) this.groupNames[g.id] = g.displayName;
           } else {
             this.notify(this.errText(null, response));
           }
         })
-        .catch((error) => this.notify(this.errText(error, error.response)))
-        .finally(() => (this.groupLoading = false));
+        .catch((error) => {
+          if (req === this.groupReq) this.notify(this.errText(error, error.response));
+        })
+        .finally(() => {
+          if (req === this.groupReq) this.groupLoading = false;
+        });
     },
     addGroup(id) {
       if (id && !this.selectedGroups.includes(id)) {

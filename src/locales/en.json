@@ -585,6 +585,8 @@
     "The two options are mutually exclusive. With delta sync select every group to sync, including nested ones.": "The two options are mutually exclusive. With delta sync select every group to sync, including nested ones.",
     "Groups to sync": "Groups to sync",
     "Search Entra groups": "Search Entra groups",
+    "Searching...": "Searching...",
+    "No groups found": "No groups found",
     "Save the credentials first to search groups": "Save the credentials first to search groups",
     "No groups selected": "No groups selected",
     "Synchronization": "Synchronization",

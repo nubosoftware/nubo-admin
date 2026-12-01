@@ -42,6 +42,8 @@
     "The two options are mutually exclusive. With delta sync select every group to sync, including nested ones.": "שתי האפשרויות סותרות זו את זו. בסנכרון דלתא יש לבחור כל קבוצה לסנכרון, כולל קבוצות מקוננות.",
     "Groups to sync": "קבוצות לסנכרון",
     "Search Entra groups": "חיפוש קבוצות Entra",
+    "Searching...": "מחפש...",
+    "No groups found": "לא נמצאו קבוצות",
     "Save the credentials first to search groups": "שמור קודם את פרטי ההזדהות כדי לחפש קבוצות",
     "No groups selected": "לא נבחרו קבוצות",
     "Synchronization": "סנכרון",
