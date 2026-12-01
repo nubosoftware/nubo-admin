@@ -142,9 +142,12 @@
             <v-btn icon small class="mt-1" @click="removeSigninTenant(i)" :data-test="'entra-signin-remove-' + i" :aria-label="$t('Remove')"><v-icon>mdi-close</v-icon></v-btn>
           </div>
           <v-btn small class="mb-3" :disabled="signinTenants.length >= 10" @click="addSigninTenant" data-test="entra-signin-add">{{ $t("Add tenant ID") }}</v-btn>
-          <div v-if="signinConsentUrl" class="mb-3">
+          <div v-if="signinConsentLinks.length" class="mb-3">
             {{ $t("Before users can sign in, a Microsoft administrator of the tenant must grant consent:") }}
-            <a :href="signinConsentUrl" target="_blank" rel="noopener noreferrer" data-test="entra-signin-consent">{{ $t("Grant admin consent") }}</a>
+            <div v-for="l in signinConsentLinks" :key="l.tid">
+              <a :href="l.url" target="_blank" rel="noopener noreferrer" data-test="entra-signin-consent">{{ $t("Grant admin consent") }}</a>
+              <span class="text--secondary text-caption ml-1">({{ l.tid }})</span>
+            </div>
           </div>
           <div>
             <v-btn color="primary" type="submit" :loading="signinSaving" :disabled="!signinValid || !signinCanSave" data-test="entra-signin-save">{{ $t("Save") }}</v-btn>
@@ -295,9 +298,14 @@ export default {
     signinCanSave() {
       return !this.signinEnabled || this.signinIds.length > 0;
     },
-    signinConsentUrl() {
-      if (!this.signinConsentClientId || this.signinIds.length == 0 || !GUID_RE.test(this.signinIds[0])) return "";
-      return "https://login.microsoftonline.com/" + this.signinIds[0] + "/adminconsent?client_id=" + encodeURIComponent(this.signinConsentClientId);
+    // one admin-consent link per (distinct, valid) tenant id: each tenant's administrator must consent
+    signinConsentLinks() {
+      if (!this.signinConsentClientId) return [];
+      const ids = [...new Set(this.signinIds.filter((t) => GUID_RE.test(t)))];
+      return ids.map((tid) => ({
+        tid,
+        url: "https://login.microsoftonline.com/" + tid + "/adminconsent?client_id=" + encodeURIComponent(this.signinConsentClientId),
+      }));
     },
   },
   watch: {
