@@ -52,10 +52,16 @@
         <h3 class="mt-4 mb-2">{{ $t("Sync options") }}</h3>
         <v-checkbox v-model="deltaSync" dense hide-details :label="$t('Delta sync (only changes since the last sync)')"
           @change="v => { if (v) nestedGroups = false }" data-test="entra-delta"></v-checkbox>
-        <v-checkbox v-model="nestedGroups" dense hide-details :label="$t('Include nested groups')"
+        <v-checkbox v-model="nestedGroups" dense hide-details :label="$t('Include nested groups')" :disabled="syncAllUsers"
           @change="v => { if (v) deltaSync = false }" data-test="entra-nested"></v-checkbox>
         <div class="text--secondary text-caption mb-2">
           {{ $t("The two options are mutually exclusive. With delta sync select every group to sync, including nested ones.") }}
+        </div>
+
+        <v-checkbox v-model="syncAllUsers" dense hide-details class="mt-4" :label="$t('Sync all users in the tenant')"
+          @change="onSyncAllUsers" data-test="entra-all-users"></v-checkbox>
+        <div v-if="syncAllUsers" class="text--secondary text-caption mb-2" data-test="entra-all-users-hint">
+          {{ $t("Guest users are not synced. Selected groups are kept, but ignored while all users are synced.") }}
         </div>
 
         <h3 class="mt-4 mb-2">{{ $t("Groups to sync") }}</h3>
@@ -67,7 +73,7 @@
           item-text="displayName"
           item-value="id"
           :label="$t('Search Entra groups')"
-          :disabled="!configured"
+          :disabled="!configured || syncAllUsers"
           :hint="configured ? '' : $t('Save the credentials first to search groups')"
           persistent-hint
           no-filter
@@ -86,7 +92,7 @@
           </template>
         </v-autocomplete>
         <div class="mt-2" data-test="entra-selected-groups">
-          <v-chip v-for="id in selectedGroups" :key="id" class="mr-1 mb-1" close @click:close="askRemoveGroup(id)">{{ groupLabel(id) }}</v-chip>
+          <v-chip v-for="id in selectedGroups" :key="id" class="mr-1 mb-1" :close="!syncAllUsers" :disabled="syncAllUsers" @click:close="askRemoveGroup(id)">{{ groupLabel(id) }}</v-chip>
           <span v-if="selectedGroups.length == 0" class="text--secondary">{{ $t("No groups selected") }}</span>
         </div>
 
@@ -136,6 +142,20 @@
           <v-spacer></v-spacer>
           <v-btn text @click="groupDialog = false">{{ $t("Cancel") }}</v-btn>
           <v-btn color="error" text @click="removeGroup" data-test="entra-group-remove-ok">{{ $t("Remove") }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="modeDialog" max-width="460" persistent>
+      <v-card>
+        <v-card-title>{{ syncAllUsers ? $t("Sync all users in the tenant?") : $t("Sync only the selected groups?") }}</v-card-title>
+        <v-card-text data-test="entra-mode-text">{{ syncAllUsers
+          ? $t("At the next sync, the Entra groups synced to Nubo are kept with their apps, but their members are removed. Every user of the tenant in the allowed email domains is synced, except guests.")
+          : $t("At the next sync, users who are not in a selected group will be disabled.") }}</v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn text @click="cancelMode" data-test="entra-mode-cancel">{{ $t("Cancel") }}</v-btn>
+          <v-btn color="primary" text @click="modeDialog = false" data-test="entra-mode-ok">{{ $t("Continue") }}</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -193,6 +213,9 @@ export default {
     newDomain: "",
     deltaSync: false,
     nestedGroups: false,
+    syncAllUsers: false,
+    savedSyncAllUsers: false,
+    modeDialog: false,
     selectedGroups: [],
     groupNames: {},
     groupCounts: {},
@@ -278,6 +301,7 @@ export default {
       this.domains = c.allowedDomains || [];
       this.deltaSync = !!c.deltaSync;
       this.nestedGroups = !!c.nestedGroups;
+      this.syncAllUsers = this.savedSyncAllUsers = !!c.syncAllUsers;
       this.selectedGroups = c.selectedGroups || [];
       this.lastSyncTime = c.lastSyncTime;
       this.lastFullSyncTime = c.lastFullSyncTime;
@@ -356,6 +380,16 @@ export default {
       }
       this.$nextTick(() => (this.pickedGroup = null));
     },
+    // All users and nested groups are exclusive (server rejects both). Switching the saved mode either way changes
+    // which users are synced: confirm (Cancel reverts the checkbox).
+    onSyncAllUsers(v) {
+      if (v) this.nestedGroups = false;
+      if (this.configured && !!v !== this.savedSyncAllUsers) this.modeDialog = true;
+    },
+    cancelMode() {
+      this.modeDialog = false;
+      this.syncAllUsers = this.savedSyncAllUsers;
+    },
     askRemoveGroup(id) {
       this.groupToRemove = id;
       this.groupDialog = true;
@@ -374,6 +408,7 @@ export default {
         selectedGroups: this.selectedGroups,
         deltaSync: this.deltaSync,
         nestedGroups: this.nestedGroups,
+        syncAllUsers: this.syncAllUsers,
       };
       if (this.clientSecret) body.clientSecret = this.clientSecret;
       appUtils
@@ -462,7 +497,7 @@ export default {
             this.hasSecret = false;
             this.selectedGroups = [];
             this.domains = [];
-            this.deltaSync = this.nestedGroups = false;
+            this.deltaSync = this.nestedGroups = this.syncAllUsers = this.savedSyncAllUsers = false;
             this.lastSyncTime = this.lastFullSyncTime = null;
             this.syncResult = null;
           } else {

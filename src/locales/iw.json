@@ -83,5 +83,12 @@
     "failed": "נכשלו",
     "Sync completed with errors": "הסנכרון הושלם עם שגיאות",
     "Remove email domain?": "להסיר את דומיין הדוא\"ל?",
-    "Users with this domain will be disabled at the next sync.": "משתמשים עם דומיין זה יושבתו בסנכרון הבא."
+    "Users with this domain will be disabled at the next sync.": "משתמשים עם דומיין זה יושבתו בסנכרון הבא.",
+    "Sync all users in the tenant": "סנכרן את כל המשתמשים ב-Tenant",
+    "Guest users are not synced. Selected groups are kept, but ignored while all users are synced.": "משתמשים אורחים אינם מסונכרנים. הקבוצות שנבחרו נשמרות, אך אינן בשימוש כל עוד כל המשתמשים מסונכרנים.",
+    "Sync all users in the tenant?": "לסנכרן את כל המשתמשים ב-Tenant?",
+    "Sync only the selected groups?": "לסנכרן רק את הקבוצות שנבחרו?",
+    "At the next sync, the Entra groups synced to Nubo are kept with their apps, but their members are removed. Every user of the tenant in the allowed email domains is synced, except guests.": "בסנכרון הבא, קבוצות Entra שסונכרנו ל-Nubo נשמרות עם האפליקציות שלהן, אך החברים בהן מוסרים. כל משתמשי ה-Tenant בדומייני הדוא\"ל המותרים מסונכרנים, למעט אורחים.",
+    "At the next sync, users who are not in a selected group will be disabled.": "בסנכרון הבא, משתמשים שאינם באף קבוצה שנבחרה יושבתו.",
+    "Continue": "המשך"
 }

@@ -625,5 +625,12 @@
     "failed": "failed",
     "Sync completed with errors": "Sync completed with errors",
     "Remove email domain?": "Remove email domain?",
-    "Users with this domain will be disabled at the next sync.": "Users with this domain will be disabled at the next sync."
+    "Users with this domain will be disabled at the next sync.": "Users with this domain will be disabled at the next sync.",
+    "Sync all users in the tenant": "Sync all users in the tenant",
+    "Guest users are not synced. Selected groups are kept, but ignored while all users are synced.": "Guest users are not synced. Selected groups are kept, but ignored while all users are synced.",
+    "Sync all users in the tenant?": "Sync all users in the tenant?",
+    "Sync only the selected groups?": "Sync only the selected groups?",
+    "At the next sync, the Entra groups synced to Nubo are kept with their apps, but their members are removed. Every user of the tenant in the allowed email domains is synced, except guests.": "At the next sync, the Entra groups synced to Nubo are kept with their apps, but their members are removed. Every user of the tenant in the allowed email domains is synced, except guests.",
+    "At the next sync, users who are not in a selected group will be disabled.": "At the next sync, users who are not in a selected group will be disabled.",
+    "Continue": "Continue"
 }
