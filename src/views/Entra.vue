@@ -121,6 +121,38 @@
       <v-btn color="error" outlined :disabled="!configured || !!loadError" @click="removeDialog = true" data-test="entra-remove">{{ $t("Remove Entra configuration") }}</v-btn>
     </v-card-text>
 
+    <v-card-text data-test="entra-signin-card">
+      <v-divider class="mb-6"></v-divider>
+      <h3 class="mb-2">{{ $t("Microsoft sign-in (mobile apps)") }}</h3>
+      <v-progress-linear v-if="signinLoading" indeterminate></v-progress-linear>
+      <v-alert v-if="signinLoadError" type="error" dense data-test="entra-signin-load-error">{{ signinLoadError }}</v-alert>
+      <div v-if="!signinLoading && !signinLoadError">
+        <v-alert v-if="!signinClientIdConfigured" type="warning" text dense data-test="entra-signin-notconfigured">
+          {{ $t("Microsoft sign-in is not configured on this Nubo server. Contact your Nubo administrator.") }}
+        </v-alert>
+        <v-switch v-model="signinEnabled" dense hide-details class="mt-0" :label="$t('Allow Microsoft sign-in in the Nubo apps')"
+          data-test="entra-signin-enabled"></v-switch>
+        <div class="text--secondary text-caption mb-2">
+          {{ $t("Users of your organization can activate the Nubo app by signing in with Microsoft. Only users already defined in Nubo can sign in.") }}
+        </div>
+        <v-form ref="signinForm" v-model="signinValid" @submit.prevent="saveSignin">
+          <div v-for="(t, i) in signinTenants" :key="i" class="d-flex align-start">
+            <v-text-field v-model="signinTenants[i]" :label="$t('Microsoft tenant ID')" :rules="[signinRule]" outlined dense class="mr-2"
+              :data-test="'entra-signin-tenant-' + i"></v-text-field>
+            <v-btn icon small class="mt-1" @click="removeSigninTenant(i)" :data-test="'entra-signin-remove-' + i" :aria-label="$t('Remove')"><v-icon>mdi-close</v-icon></v-btn>
+          </div>
+          <v-btn small class="mb-3" :disabled="signinTenants.length >= 10" @click="addSigninTenant" data-test="entra-signin-add">{{ $t("Add tenant ID") }}</v-btn>
+          <div v-if="signinConsentUrl" class="mb-3">
+            {{ $t("Before users can sign in, a Microsoft administrator of the tenant must grant consent:") }}
+            <a :href="signinConsentUrl" target="_blank" rel="noopener noreferrer" data-test="entra-signin-consent">{{ $t("Grant admin consent") }}</a>
+          </div>
+          <div>
+            <v-btn color="primary" type="submit" :loading="signinSaving" :disabled="!signinValid || !signinCanSave" data-test="entra-signin-save">{{ $t("Save") }}</v-btn>
+          </div>
+        </v-form>
+      </div>
+    </v-card-text>
+
     <v-dialog v-model="removeDialog" max-width="420">
       <v-card>
         <v-card-title>{{ $t("Remove Entra configuration?") }}</v-card-title>
@@ -194,6 +226,8 @@ import appData from "../modules/appData";
 import appUtils from "../modules/appUtils";
 
 
+const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 export default {
   name: "EntraDirectory",
   data: () => ({
@@ -241,10 +275,29 @@ export default {
     snackbar: false,
     snackbarText: "",
     searchTimer: null,
+    signinLoading: true,
+    signinLoadError: "",
+    signinSaving: false,
+    signinValid: true,
+    signinEnabled: false,
+    signinTenants: [""],
+    signinClientIdConfigured: true,
+    signinConsentClientId: null,
   }),
   computed: {
     rules() {
       return { required: (v) => !!(v && String(v).trim()) || this.$t("Required") };
+    },
+    // trimmed, lower-cased, non-empty tenant ids as sent to the server (the server dedupes)
+    signinIds() {
+      return this.signinTenants.map((t) => String(t || "").trim().toLowerCase()).filter((t) => t);
+    },
+    signinCanSave() {
+      return !this.signinEnabled || this.signinIds.length > 0;
+    },
+    signinConsentUrl() {
+      if (!this.signinConsentClientId || this.signinIds.length == 0 || !GUID_RE.test(this.signinIds[0])) return "";
+      return "https://login.microsoftonline.com/" + this.signinIds[0] + "/adminconsent?client_id=" + encodeURIComponent(this.signinConsentClientId);
     },
   },
   watch: {
@@ -432,6 +485,57 @@ export default {
         .catch((error) => this.notify(this.errText(error, error.response)))
         .finally(() => (this.saving = false));
     },
+    signinRule(v) {
+      const t = String(v || "").trim().toLowerCase();
+      if (!t) return true;
+      return GUID_RE.test(t) || this.$t("Enter a valid tenant ID (GUID)");
+    },
+    addSigninTenant() {
+      if (this.signinTenants.length < 10) this.signinTenants.push("");
+    },
+    removeSigninTenant(i) {
+      this.signinTenants.splice(i, 1);
+      if (this.signinTenants.length == 0) this.signinTenants.push("");
+    },
+    loadSignin() {
+      this.signinLoading = true;
+      return appUtils
+        .get({ url: "api/entra/signin" })
+        .then((response) => {
+          const r = response.data;
+          if (r.status != 1) {
+            this.signinLoadError = this.errText(null, response);
+            return;
+          }
+          this.signinEnabled = !!r.enabled;
+          let ids = r.tenantIds || [];
+          if (ids.length == 0 && r.suggestedTenantId) ids = [r.suggestedTenantId];
+          this.signinTenants = ids.length ? ids.slice() : [""];
+          this.signinClientIdConfigured = !!r.clientIdConfigured;
+          this.signinConsentClientId = r.adminConsentClientId || null;
+        })
+        .catch((error) => {
+          this.signinLoadError = this.errText(error, error.response);
+        })
+        .finally(() => (this.signinLoading = false));
+    },
+    saveSignin() {
+      if (this.signinLoadError || !this.$refs.signinForm.validate() || !this.signinCanSave) return;
+      this.signinSaving = true;
+      const ids = this.signinIds;
+      appUtils
+        .put({ url: "api/entra/signin", data: { enabled: !!this.signinEnabled, tenantIds: ids } })
+        .then((response) => {
+          if (response.data.status == 1) {
+            this.signinTenants = ids.length ? ids : [""];
+            this.notify(this.$t("Saved"));
+          } else {
+            this.notify(this.errText(null, response));
+          }
+        })
+        .catch((error) => this.notify(this.errText(error, error.response)))
+        .finally(() => (this.signinSaving = false));
+    },
     saveDomains(list) {
       appUtils
         .put({ url: "api/entra/domains", data: { domains: list } })
@@ -521,6 +625,7 @@ export default {
       { text: this.$t("Microsoft Entra ID"), to: "/Entra", disabled: false },
     ]);
     this.load();
+    this.loadSignin();
   },
 };
 </script>
