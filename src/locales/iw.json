@@ -90,5 +90,14 @@
     "Sync only the selected groups?": "לסנכרן רק את הקבוצות שנבחרו?",
     "At the next sync, the Entra groups synced to Nubo are kept with their apps, but their members are removed. Every user of the tenant in the allowed email domains is synced. Guest users are not synced, and existing guest users will be disabled.": "בסנכרון הבא, קבוצות Entra שסונכרנו ל-Nubo נשמרות עם האפליקציות שלהן, אך החברים בהן מוסרים. כל משתמשי ה-Tenant בדומייני הדוא\"ל המותרים מסונכרנים. משתמשים אורחים אינם מסונכרנים, ומשתמשים אורחים קיימים יושבתו.",
     "At the next sync, users who are not in a selected group will be disabled.": "בסנכרון הבא, משתמשים שאינם באף קבוצה שנבחרה יושבתו.",
-    "Continue": "המשך"
+    "Continue": "המשך",
+    "Microsoft sign-in (mobile apps)": "כניסה עם Microsoft (אפליקציות מובייל)",
+    "Allow Microsoft sign-in in the Nubo apps": "אפשר כניסה עם Microsoft באפליקציות Nubo",
+    "Users of your organization can activate the Nubo app by signing in with Microsoft. Only users already defined in Nubo can sign in.": "משתמשי הארגון יכולים להפעיל את אפליקציית Nubo באמצעות כניסה עם Microsoft. רק משתמשים שכבר הוגדרו ב-Nubo יכולים להיכנס.",
+    "Microsoft tenant ID": "מזהה Tenant של Microsoft",
+    "Add tenant ID": "הוסף מזהה Tenant",
+    "Enter a valid tenant ID (GUID)": "הזן מזהה Tenant תקין (GUID)",
+    "Before users can sign in, a Microsoft administrator of the tenant must grant consent:": "לפני שמשתמשים יוכלו להיכנס, מנהל Microsoft של ה-Tenant צריך לתת הסכמה:",
+    "Grant admin consent": "מתן הסכמת מנהל",
+    "Microsoft sign-in is not configured on this Nubo server. Contact your Nubo administrator.": "כניסה עם Microsoft אינה מוגדרת בשרת Nubo זה. פנה למנהל Nubo שלך."
 }

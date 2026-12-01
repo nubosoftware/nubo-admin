@@ -632,5 +632,14 @@
     "Sync only the selected groups?": "Sync only the selected groups?",
     "At the next sync, the Entra groups synced to Nubo are kept with their apps, but their members are removed. Every user of the tenant in the allowed email domains is synced. Guest users are not synced, and existing guest users will be disabled.": "At the next sync, the Entra groups synced to Nubo are kept with their apps, but their members are removed. Every user of the tenant in the allowed email domains is synced. Guest users are not synced, and existing guest users will be disabled.",
     "At the next sync, users who are not in a selected group will be disabled.": "At the next sync, users who are not in a selected group will be disabled.",
-    "Continue": "Continue"
+    "Continue": "Continue",
+    "Microsoft sign-in (mobile apps)": "Microsoft sign-in (mobile apps)",
+    "Allow Microsoft sign-in in the Nubo apps": "Allow Microsoft sign-in in the Nubo apps",
+    "Users of your organization can activate the Nubo app by signing in with Microsoft. Only users already defined in Nubo can sign in.": "Users of your organization can activate the Nubo app by signing in with Microsoft. Only users already defined in Nubo can sign in.",
+    "Microsoft tenant ID": "Microsoft tenant ID",
+    "Add tenant ID": "Add tenant ID",
+    "Enter a valid tenant ID (GUID)": "Enter a valid tenant ID (GUID)",
+    "Before users can sign in, a Microsoft administrator of the tenant must grant consent:": "Before users can sign in, a Microsoft administrator of the tenant must grant consent:",
+    "Grant admin consent": "Grant admin consent",
+    "Microsoft sign-in is not configured on this Nubo server. Contact your Nubo administrator.": "Microsoft sign-in is not configured on this Nubo server. Contact your Nubo administrator."
 }
