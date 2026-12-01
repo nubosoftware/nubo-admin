@@ -62,5 +62,19 @@
     "Sync completed": "הסנכרון הושלם",
     "A sync is already running": "סנכרון כבר רץ",
     "Sync failed": "הסנכרון נכשל",
-    "Entra configuration removed": "הגדרות Entra הוסרו"
+    "Entra configuration removed": "הגדרות Entra הוסרו",
+    "Required": "שדה חובה",
+    "{n} members": "{n} חברים",
+    "new": "חדשים",
+    "updated": "עודכנו",
+    "disabled": "הושבתו",
+    "skipped": "דולגו",
+    "mode": "מצב",
+    "full": "מלא",
+    "delta": "דלתא",
+    "auto": "אוטומטי",
+    "ok": "הצליח",
+    "error": "שגיאה",
+    "busy": "תפוס",
+    "blocked": "נחסם"
 }

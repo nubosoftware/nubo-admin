@@ -39,7 +39,7 @@
 
         <h3 class="mb-2">{{ $t("Email domains") }}</h3>
         <div class="mb-2" data-test="entra-domains">
-          <v-chip v-for="d in domains" :key="d" class="mr-1 mb-1" :close="canEditDomains" @click:close="removeDomain(d)">{{ d }}</v-chip>
+          <v-chip v-for="d in domains" :key="d" class="mr-1 mb-1" :close="canEditDomains && !isMainDomain(d)" :data-test="'entra-domain-' + d" @click:close="removeDomain(d)">{{ d }}</v-chip>
           <span v-if="domains.length == 0">{{ appData.mainDomain }} ({{ $t("organization domain") }})</span>
         </div>
         <div v-if="canEditDomains" class="d-flex align-center">
@@ -78,7 +78,7 @@
           data-test="entra-group-search"
         ></v-autocomplete>
         <div class="mt-2" data-test="entra-selected-groups">
-          <v-chip v-for="id in selectedGroups" :key="id" class="mr-1 mb-1" close @click:close="askRemoveGroup(id)">{{ groupName(id) }}</v-chip>
+          <v-chip v-for="id in selectedGroups" :key="id" class="mr-1 mb-1" close @click:close="askRemoveGroup(id)">{{ groupLabel(id) }}</v-chip>
           <span v-if="selectedGroups.length == 0" class="text--secondary">{{ $t("No groups selected") }}</span>
         </div>
 
@@ -92,8 +92,8 @@
       <h3 class="mb-2">{{ $t("Synchronization") }}</h3>
       <div v-if="configured" data-test="entra-last-sync">
         <div v-if="lastSyncTime">
-          {{ $t("Last sync") }}: {{ formatTime(lastSyncTime) }} ({{ lastSyncMode }}) -
-          <b>{{ lastSyncStatus }}</b><span v-if="lastSyncMessage"> - {{ lastSyncMessage }}</span>
+          {{ $t("Last sync") }}: {{ formatTime(lastSyncTime) }} - {{ $t("mode") }}: {{ $t(lastSyncMode || "") }},
+          <b>{{ $t(lastSyncStatus || "") }}</b><span v-if="lastSyncMessage"> - {{ lastSyncMessage }}</span>
         </div>
         <div v-else>{{ $t("Not synced yet") }}</div>
         <div v-if="lastFullSyncTime">{{ $t("Last full sync") }}: {{ formatTime(lastFullSyncTime) }}</div>
@@ -123,7 +123,7 @@
       <v-card>
         <v-card-title>{{ $t("Remove group from sync?") }}</v-card-title>
         <v-card-text>{{ $t("Users who belong only to this group will be disabled at the next sync.") }}
-          <b>{{ groupName(groupToRemove) }}</b></v-card-text>
+          <b data-test="entra-group-remove-name">{{ groupLabel(groupToRemove) }}</b></v-card-text>
         <v-card-actions>
           <v-spacer></v-spacer>
           <v-btn text @click="groupDialog = false">{{ $t("Cancel") }}</v-btn>
@@ -152,7 +152,6 @@
 import appData from "../modules/appData";
 import appUtils from "../modules/appUtils";
 
-const NAMES_KEY = "entra_group_names";
 
 export default {
   name: "EntraDirectory",
@@ -175,6 +174,7 @@ export default {
     nestedGroups: false,
     selectedGroups: [],
     groupNames: {},
+    groupCounts: {},
     groupItems: [],
     groupSearch: "",
     groupLoading: false,
@@ -193,8 +193,12 @@ export default {
     snackbar: false,
     snackbarText: "",
     searchTimer: null,
-    rules: { required: (v) => !!(v && String(v).trim()) || "Required" },
   }),
+  computed: {
+    rules() {
+      return { required: (v) => !!(v && String(v).trim()) || this.$t("Required") };
+    },
+  },
   watch: {
     groupSearch(val) {
       if (this.searchTimer) clearTimeout(this.searchTimer);
@@ -215,23 +219,30 @@ export default {
       const d = new Date(t);
       return isNaN(d.getTime()) ? String(t) : d.toLocaleString();
     },
+    isMainDomain(d) {
+      return String(d).toLowerCase() === String(appData.mainDomain || "").toLowerCase();
+    },
     groupName(id) {
       return this.groupNames[id] || id;
     },
-    loadNames() {
-      try {
-        this.groupNames = JSON.parse(localStorage.getItem(NAMES_KEY + "_" + appData.mainDomain) || "{}") || {};
-      } catch (e) {
-        this.groupNames = {};
-      }
+    groupLabel(id) {
+      const n = this.groupName(id);
+      const c = this.groupCounts[id];
+      if (c === null || c === undefined) return n;
+      return n + " (" + this.$t("{n} members", { n: c }) + ")";
     },
-    saveNames() {
-      try {
-        localStorage.setItem(NAMES_KEY + "_" + appData.mainDomain, JSON.stringify(this.groupNames));
-      } catch (e) { /* storage unavailable */ }
+    applyGroupsInfo(list) {
+      const names = {}, counts = {};
+      for (const g of list || []) {
+        names[g.id] = g.displayName;
+        counts[g.id] = g.memberCount === undefined ? null : g.memberCount;
+      }
+      this.groupNames = Object.assign({}, this.groupNames, names);
+      this.groupCounts = counts;
     },
     applyConfig(r) {
       this.canEditDomains = !!r.canEditDomains;
+      this.applyGroupsInfo(r.selectedGroupsInfo);
       const c = r.config;
       this.configured = !!c;
       if (!c) return;
@@ -248,6 +259,27 @@ export default {
       this.lastSyncMode = c.lastSyncMode;
       this.lastSyncStatus = c.lastSyncStatus;
       this.lastSyncMessage = c.lastSyncMessage;
+    },
+    refreshLastSync() {
+      return appUtils.get({ url: "api/entra" }).then((response) => {
+        const c = response.data && response.data.status == 1 && response.data.config;
+        if (!c) return;
+        this.lastSyncTime = c.lastSyncTime;
+        this.lastFullSyncTime = c.lastFullSyncTime;
+        this.lastSyncMode = c.lastSyncMode;
+        this.lastSyncStatus = c.lastSyncStatus;
+        this.lastSyncMessage = c.lastSyncMessage;
+      }).catch(() => {});
+    },
+    formatCounts(c) {
+      if (!c) return "";
+      const parts = [];
+      const add = (n, key) => { if (n) parts.push(n + " " + this.$t(key)); };
+      add(c.created, "new");
+      add(c.updated, "updated");
+      add(c.disabled, "disabled");
+      add(c.skipped, "skipped");
+      return parts.length ? " (" + parts.join(", ") + ")" : "";
     },
     load() {
       this.loading = true;
@@ -273,7 +305,6 @@ export default {
           if (response.data.status == 1) {
             this.groupItems = response.data.groups || [];
             for (const g of this.groupItems) this.groupNames[g.id] = g.displayName;
-            this.saveNames();
           } else {
             this.notify(this.errText(null, response));
           }
@@ -310,7 +341,7 @@ export default {
         .put({ url: "api/entra", data: body })
         .then((response) => {
           if (response.data.status == 1) {
-            this.applyConfig({ config: response.data.config, canEditDomains: this.canEditDomains });
+            this.applyConfig({ config: response.data.config, selectedGroupsInfo: response.data.selectedGroupsInfo, canEditDomains: this.canEditDomains });
             this.notify(this.$t("Saved"));
           } else {
             this.notify(this.errText(null, response));
@@ -353,7 +384,7 @@ export default {
             return;
           }
           const r = response.data.result || {};
-          const counts = r.counts ? " " + JSON.stringify(r.counts) : "";
+          const counts = this.formatCounts(r.counts);
           if (r.status == "ok") {
             this.syncResult = { type: "success", text: this.$t("Sync completed") + counts };
           } else if (r.status == "busy") {
@@ -365,7 +396,7 @@ export default {
           } else {
             this.syncResult = { type: "error", text: r.message || this.$t("Sync failed") };
           }
-          return this.load();
+          return this.refreshLastSync();
         })
         .catch((error) => {
           this.syncResult = { type: "error", text: this.errText(error, error.response) };
@@ -399,7 +430,6 @@ export default {
       { text: appData.productName, to: "/", disabled: false },
       { text: this.$t("Microsoft Entra ID"), to: "/Entra", disabled: false },
     ]);
-    this.loadNames();
     this.load();
   },
 };

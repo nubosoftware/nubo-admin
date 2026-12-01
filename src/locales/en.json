@@ -605,5 +605,18 @@
     "Sync completed": "Sync completed",
     "A sync is already running": "A sync is already running",
     "Sync failed": "Sync failed",
-    "Entra configuration removed": "Entra configuration removed"
+    "Entra configuration removed": "Entra configuration removed",
+    "{n} members": "{n} members",
+    "new": "new",
+    "updated": "updated",
+    "disabled": "disabled",
+    "skipped": "skipped",
+    "mode": "mode",
+    "full": "full",
+    "delta": "delta",
+    "auto": "auto",
+    "ok": "ok",
+    "error": "error",
+    "busy": "busy",
+    "blocked": "blocked"
 }
