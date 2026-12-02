@@ -115,5 +115,11 @@
     "Add a Certificate issuer scoping policy for the Nubo CA, scoped to the Nubo users group.": "הוסף מדיניות Certificate issuer scoping עבור ה-CA של Nubo, המוגבלת לקבוצת משתמשי Nubo.",
     "Conditional Access must be used, not Security Defaults.": "יש להשתמש ב-Conditional Access ולא ב-Security Defaults.",
     "Active certificates": "תעודות פעילות",
-    "Revoked certificates": "תעודות שבוטלו"
+    "Revoked certificates": "תעודות שבוטלו",
+    "Turn off": "כבה",
+    "Turn off single sign-on?": "לכבות כניסה יחידה?",
+    "Turn off Microsoft 365 sign-in inside sessions? All certificates issued to this organization's users are revoked. Users stay signed in to Microsoft apps until their Microsoft sessions expire.": "לכבות את הכניסה ל-Microsoft 365 בתוך הסשן? כל התעודות שהונפקו למשתמשי הארגון יבוטלו. המשתמשים יישארו מחוברים ליישומי Microsoft עד שפג תוקף הסשנים שלהם ב-Microsoft.",
+    "Saved": "נשמר",
+    "Error": "שגיאה",
+    "Cancel": "ביטול"
 }

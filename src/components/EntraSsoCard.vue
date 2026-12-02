@@ -43,6 +43,17 @@
         {{ $t("Revoked certificates") }}: <b data-test="entra-sso-revoked">{{ counts.revoked }}</b>
       </div>
     </div>
+    <v-dialog v-model="offDialog" max-width="460" persistent>
+      <v-card>
+        <v-card-title>{{ $t("Turn off single sign-on?") }}</v-card-title>
+        <v-card-text data-test="entra-sso-off-text">{{ $t("Turn off Microsoft 365 sign-in inside sessions? All certificates issued to this organization's users are revoked. Users stay signed in to Microsoft apps until their Microsoft sessions expire.") }}</v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn text @click="cancelOff" data-test="entra-sso-off-cancel">{{ $t("Cancel") }}</v-btn>
+          <v-btn color="error" text @click="confirmOff" data-test="entra-sso-off-ok">{{ $t("Turn off") }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
     <v-snackbar v-model="snackbar" :timeout="3000">{{ snackbarText }}</v-snackbar>
   </v-card-text>
 </template>
@@ -60,6 +71,7 @@ export default {
     loading: true,
     loadError: "",
     saving: false,
+    offDialog: false,
     downloading: false,
     enabled: false,
     crlUrl: "",
@@ -102,6 +114,21 @@ export default {
         .finally(() => (this.loading = false));
     },
     toggle(value) {
+      if (value === false) {
+        this.offDialog = true; // turning off revokes every certificate: ask first
+        return;
+      }
+      this.save(true);
+    },
+    cancelOff() {
+      this.offDialog = false;
+      this.enabled = true;
+    },
+    confirmOff() {
+      this.offDialog = false;
+      this.save(false);
+    },
+    save(value) {
       this.saving = true;
       appUtils
         .put({ url: "api/entra/sso", data: { enabled: !!value } })

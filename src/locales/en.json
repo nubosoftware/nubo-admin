@@ -657,5 +657,8 @@
     "Add a Certificate issuer scoping policy for the Nubo CA, scoped to the Nubo users group.": "Add a Certificate issuer scoping policy for the Nubo CA, scoped to the Nubo users group.",
     "Conditional Access must be used, not Security Defaults.": "Conditional Access must be used, not Security Defaults.",
     "Active certificates": "Active certificates",
-    "Revoked certificates": "Revoked certificates"
+    "Revoked certificates": "Revoked certificates",
+    "Turn off": "Turn off",
+    "Turn off single sign-on?": "Turn off single sign-on?",
+    "Turn off Microsoft 365 sign-in inside sessions? All certificates issued to this organization's users are revoked. Users stay signed in to Microsoft apps until their Microsoft sessions expire.": "Turn off Microsoft 365 sign-in inside sessions? All certificates issued to this organization's users are revoked. Users stay signed in to Microsoft apps until their Microsoft sessions expire."
 }
