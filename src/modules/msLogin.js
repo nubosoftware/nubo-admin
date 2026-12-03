@@ -1,9 +1,9 @@
 import appData from "./appData";
 import appUtils from "./appUtils";
-import { PublicClientApplication } from "@azure/msal-browser";
 
 // Microsoft sign-in to the admin portal (MSAL popup). The id token is returned to the caller and
 // never stored here (MSAL runs with an in-memory cache). Never log it.
+// MSAL is loaded on demand (separate chunk), so the login page does not ship it when the feature is off.
 
 function fail(code) {
   const e = new Error(code);
@@ -44,6 +44,7 @@ export default {
       throw fail("nonce_unavailable");
     }
     try {
+      const { PublicClientApplication } = await import(/* webpackChunkName: "msal" */ "@azure/msal-browser");
       const pca = new PublicClientApplication({
         auth: {
           clientId: cfg.clientId,

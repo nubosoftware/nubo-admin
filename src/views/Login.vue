@@ -239,7 +239,8 @@ export default {
                 } else {
                   appData.adminSecurityConfig = {};
                 }
-                if (response.data.resetpasscode != 1) {
+                // Microsoft path: no set-password step (an activation left with resetpasscode=1 is ignored there)
+                if (response.data.resetpasscode != 1 || thisPage.msToken) {
                   thisPage.validationWait = false;
                   thisPage.messageText = thisPage.$t("Log in to the Admin Control Panel");
                   thisPage.msgType = "info";
@@ -489,20 +490,24 @@ export default {
       this.msToken = "";
     },
     msSignIn: async function () {
+      // busy (button disabled) until the whole sign-in, including the api/auth request, has settled: no double click
+      if (this.msBusy) return;
       this.msBusy = true;
       this.messageText = "";
       this.msToken = "";
       try {
-        this.msToken = await msLogin.signIn(this.msConfig);
-      } catch (err) {
+        try {
+          this.msToken = await msLogin.signIn(this.msConfig);
+        } catch (err) {
+          this.msError(err && err.code);
+          return;
+        }
+        this.messageText = this.$t("Checking login information");
+        this.msgType = "info";
+        await this.submitMs();
+      } finally {
         this.msBusy = false;
-        this.msError(err && err.code);
-        return;
       }
-      this.msBusy = false;
-      this.messageText = this.$t("Checking login information");
-      this.msgType = "info";
-      return this.submitMs();
     },
     msError: function (code) {
       this.msToken = "";
