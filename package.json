@@ -9,6 +9,7 @@
     "i18n:report": "vue-cli-service i18n:report --src \"./src/**/*.?(js|vue)\" --locales \"./src/locales/**/*.json\""
   },
   "dependencies": {
+    "@azure/msal-browser": "4.28.2",
     "@kugatsu/vuenotification": "^1.1.4",
     "artplayer": "4.3.7",
     "axios": "^0.24.0",
