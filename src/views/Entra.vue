@@ -123,7 +123,7 @@
 
     <v-card-text data-test="entra-signin-card">
       <v-divider class="mb-6"></v-divider>
-      <h3 class="mb-2">{{ $t("Microsoft sign-in (mobile apps)") }}</h3>
+      <h3 class="mb-2">{{ $t("Microsoft sign-in") }}</h3>
       <v-progress-linear v-if="signinLoading" indeterminate></v-progress-linear>
       <v-alert v-if="signinLoadError" type="error" dense data-test="entra-signin-load-error">{{ signinLoadError }}</v-alert>
       <div v-if="!signinLoading && !signinLoadError">
@@ -134,6 +134,14 @@
           data-test="entra-signin-enabled"></v-switch>
         <div class="text--secondary text-caption mb-2">
           {{ $t("Users of your organization can activate the Nubo app by signing in with Microsoft. Only users already defined in Nubo can sign in.") }}
+        </div>
+        <v-switch v-model="signinAdminEnabled" dense hide-details class="mt-0" :label="$t('Allow Microsoft sign-in to the admin portal')"
+          data-test="entra-signin-admin-enabled"></v-switch>
+        <v-alert v-if="!signinAdminLoginConfigured" type="warning" text dense class="mt-2" data-test="entra-signin-admin-notconfigured">
+          {{ $t("Microsoft sign-in to the admin portal is not configured on this Nubo server. Contact your Nubo administrator.") }}
+        </v-alert>
+        <div class="text--secondary text-caption mb-2">
+          {{ $t("Nubo administrators of your organization can sign in to the admin portal with Microsoft. Only users already defined as administrators in Nubo can sign in.") }}
         </div>
         <v-form ref="signinForm" v-model="signinValid" @submit.prevent="saveSignin">
           <div v-for="(t, i) in signinTenants" :key="i" class="d-flex align-start">
@@ -287,6 +295,8 @@ export default {
     signinSaving: false,
     signinValid: true,
     signinEnabled: false,
+    signinAdminEnabled: false,
+    signinAdminLoginConfigured: true,
     signinTenants: [""],
     signinClientIdConfigured: true,
     signinConsentClientId: null,
@@ -300,7 +310,7 @@ export default {
       return this.signinTenants.map((t) => String(t || "").trim().toLowerCase()).filter((t) => t);
     },
     signinCanSave() {
-      return !this.signinEnabled || this.signinIds.length > 0;
+      return !(this.signinEnabled || this.signinAdminEnabled) || this.signinIds.length > 0;
     },
     // one admin-consent link per (distinct, valid) tenant id: each tenant's administrator must consent
     signinConsentLinks() {
@@ -520,6 +530,8 @@ export default {
             return;
           }
           this.signinEnabled = !!r.enabled;
+          this.signinAdminEnabled = !!r.adminEnabled;
+          this.signinAdminLoginConfigured = r.adminLoginConfigured !== false;
           let ids = r.tenantIds || [];
           if (ids.length == 0 && r.suggestedTenantId) ids = [r.suggestedTenantId];
           this.signinTenants = ids.length ? ids.slice() : [""];
@@ -536,7 +548,7 @@ export default {
       this.signinSaving = true;
       const ids = this.signinIds;
       appUtils
-        .put({ url: "api/entra/signin", data: { enabled: !!this.signinEnabled, tenantIds: ids } })
+        .put({ url: "api/entra/signin", data: { enabled: !!this.signinEnabled, adminEnabled: !!this.signinAdminEnabled, tenantIds: ids } })
         .then((response) => {
           if (response.data.status == 1) {
             this.signinTenants = ids.length ? ids : [""];

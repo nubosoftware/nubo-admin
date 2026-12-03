@@ -659,5 +659,16 @@
     "Revoked certificates": "Revoked certificates",
     "Turn off": "Turn off",
     "Turn off single sign-on?": "Turn off single sign-on?",
-    "Turn off Microsoft 365 sign-in inside sessions? All certificates issued to this organization's users are revoked. Users stay signed in to Microsoft apps until their Microsoft sessions expire.": "Turn off Microsoft 365 sign-in inside sessions? All certificates issued to this organization's users are revoked. Users stay signed in to Microsoft apps until their Microsoft sessions expire."
+    "Turn off Microsoft 365 sign-in inside sessions? All certificates issued to this organization's users are revoked. Users stay signed in to Microsoft apps until their Microsoft sessions expire.": "Turn off Microsoft 365 sign-in inside sessions? All certificates issued to this organization's users are revoked. Users stay signed in to Microsoft apps until their Microsoft sessions expire.",
+    "Microsoft sign-in": "Microsoft sign-in",
+    "Allow Microsoft sign-in to the admin portal": "Allow Microsoft sign-in to the admin portal",
+    "Microsoft sign-in to the admin portal is not configured on this Nubo server. Contact your Nubo administrator.": "Microsoft sign-in to the admin portal is not configured on this Nubo server. Contact your Nubo administrator.",
+    "Nubo administrators of your organization can sign in to the admin portal with Microsoft. Only users already defined as administrators in Nubo can sign in.": "Nubo administrators of your organization can sign in to the admin portal with Microsoft. Only users already defined as administrators in Nubo can sign in.",
+    "Sign in with Microsoft": "Sign in with Microsoft",
+    "or": "or",
+    "Microsoft sign-in is not available": "Microsoft sign-in is not available",
+    "Microsoft sign-in failed": "Microsoft sign-in failed",
+    "Your organization does not allow Microsoft sign-in to the admin portal": "Your organization does not allow Microsoft sign-in to the admin portal",
+    "No Nubo administrator matches this Microsoft account": "No Nubo administrator matches this Microsoft account",
+    "Microsoft sign-in was cancelled": "Microsoft sign-in was cancelled"
 }

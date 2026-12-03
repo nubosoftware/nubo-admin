@@ -120,5 +120,16 @@
     "Turn off Microsoft 365 sign-in inside sessions? All certificates issued to this organization's users are revoked. Users stay signed in to Microsoft apps until their Microsoft sessions expire.": "לכבות את הכניסה ל-Microsoft 365 בתוך הסשן? כל התעודות שהונפקו למשתמשי הארגון יבוטלו. המשתמשים יישארו מחוברים ליישומי Microsoft עד שפג תוקף הסשנים שלהם ב-Microsoft.",
     "Saved": "נשמר",
     "Error": "שגיאה",
-    "Cancel": "ביטול"
+    "Cancel": "ביטול",
+    "Microsoft sign-in": "כניסה עם Microsoft",
+    "Allow Microsoft sign-in to the admin portal": "אפשר כניסה עם Microsoft לפורטל הניהול",
+    "Microsoft sign-in to the admin portal is not configured on this Nubo server. Contact your Nubo administrator.": "כניסה עם Microsoft לפורטל הניהול אינה מוגדרת בשרת Nubo זה. פנה למנהל Nubo שלך.",
+    "Nubo administrators of your organization can sign in to the admin portal with Microsoft. Only users already defined as administrators in Nubo can sign in.": "מנהלי Nubo בארגון שלך יכולים להיכנס לפורטל הניהול באמצעות Microsoft. רק משתמשים שכבר הוגדרו כמנהלים ב-Nubo יכולים להיכנס.",
+    "Sign in with Microsoft": "כניסה עם Microsoft",
+    "or": "או",
+    "Microsoft sign-in is not available": "כניסה עם Microsoft אינה זמינה",
+    "Microsoft sign-in failed": "הכניסה עם Microsoft נכשלה",
+    "Your organization does not allow Microsoft sign-in to the admin portal": "הארגון שלך אינו מאפשר כניסה עם Microsoft לפורטל הניהול",
+    "No Nubo administrator matches this Microsoft account": "אין מנהל Nubo התואם לחשבון Microsoft זה",
+    "Microsoft sign-in was cancelled": "הכניסה עם Microsoft בוטלה"
 }

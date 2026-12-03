@@ -76,7 +76,7 @@
               </v-form>
               <v-layout v-else justify-space-between>
                   <v-btn
-                    @click="validationWait=false"
+                    @click="cancelWait"
                     color="warning"
                     >{{ $t("Cancel") }}</v-btn
                   >
@@ -87,6 +87,20 @@
                     >{{ $t("Resend Unlock Email") }}</v-btn
                   >
                 </v-layout>
+              <div v-if="msConfig.microsoftLogin && !validationWait && !resetPassword && !setPassword" class="mt-4" data-test="ms-login">
+                <div class="d-flex align-center mb-4">
+                  <v-divider></v-divider>
+                  <span class="mx-3 text--secondary">{{ $t("or") }}</span>
+                  <v-divider></v-divider>
+                </div>
+                <v-btn block outlined :loading="msBusy" :disabled="msBusy" @click="msSignIn" data-test="ms-login-btn">
+                  <svg class="mr-2" width="18" height="18" viewBox="0 0 21 21" aria-hidden="true">
+                    <rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/>
+                    <rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
+                  </svg>
+                  {{ $t("Sign in with Microsoft") }}
+                </v-btn>
+              </div>
             </div>
           </v-card-text>
         </v-card>
@@ -139,6 +153,7 @@
 import appData from "../modules/appData";
 import appUtils from "../modules/appUtils";
 import CryptoJS from 'crypto-js';
+import msLogin from "../modules/msLogin";
 
 export default {
   name: "LoginPage",
@@ -171,6 +186,11 @@ export default {
     showLogoutDialog: false,
     deleteCurrentLogin: false,
     accountLocked: false,
+    msConfig: { microsoftLogin: false },
+    msBusy: false,
+    // Microsoft id token: held only here (never appData/storage) for the activation wait and the
+    // other-session retry; cleared on success, error and beforeDestroy
+    msToken: "",
   }),
   computed: {
     password: {
@@ -307,6 +327,9 @@ export default {
       return password;
     },
     submit: async function () {
+      if (this.msToken) {
+        return this.submitMs();
+      }
       console.log("submit. password length: " + this.password?.length);
       if (!this.password) {
         return;
@@ -381,57 +404,7 @@ export default {
                 this.msgType = "error";
                 console.log("Error");
               } else {
-                this.messageText = this.$t("Login successful");
-                this.msgType = "success";
-                appData.isAuthenticated = true;
-                appData.adminLoginToken = response.data.loginToken;
-                appData.mainDomain = response.data.mainDomain;
-                appData.firstname = response.data.firstname;
-                appData.lastname = response.data.lastname;
-                appData.imageurl = response.data.imageurl;
-                appData.email = this.email;
-                appData.activePlugins = response.data.activePlugins || [];
-                appData.resetOrgs(response.data.orgs);
-
-                appData.siteAdmin = response.data.siteAdmin;
-                appData.siteAdminDomain = response.data.siteAdminDomain;
-                try {
-                  appData.permissions =  JSON.parse(response.data.permissions);
-                } catch (err) {
-                  console.log("Error parse permissions",err);
-                  appData.permissions = {};
-                }
-                console.log(
-                  "appData.permissions: " + JSON.stringify(appData.permissions, null, 2)
-                );
-                appData.orgname =
-                  response.data.orgname && response.data.orgname != ""
-                    ? response.data.orgname
-                    : response.data.mainDomain;
-                appData.edition = response.data.edition;
-                if (!appData.edition) {
-                   appData.edition = "enterprise"; // default value for old systems
-                }
-                if (response.data.pluginsEnabled != undefined  && typeof response.data.pluginsEnabled == "boolean") {
-                  appData.pluginsEnabled = response.data.pluginsEnabled;
-                } else {
-                  appData.pluginsEnabled = false;
-                }
-                appData.productName = response.data.productName;
-                if (!appData.productName) {
-                  // if (appData.pluginsEnabled)
-                  //   appData.productName = this.$t("workspace-hub");
-                  // else
-                  appData.productName = this.$t("control-panel");
-                }
-                appData.deviceTypes = response.data.deviceTypes;
-                if (!appData.deviceTypes) {
-                  appData.deviceTypes = ["mobile"]; // default value for old systems
-                }
-                appData.commit();
-                this.$emit("checkLoginLoop", response.data.loginToken);
-                this.$emit("updatePermissions");
-                this.$router.push("/");
+                this.onLoginSuccess(response.data);
               }
             })
             .catch((error) => {
@@ -445,6 +418,146 @@ export default {
         this.messageText = this.$t("Authentication error occurred");
         this.msgType = "error";
         this.clearSensitiveData();
+      }
+    },
+    onLoginSuccess: function (data) {
+      this.messageText = this.$t("Login successful");
+      this.msgType = "success";
+      appData.isAuthenticated = true;
+      appData.adminLoginToken = data.loginToken;
+      appData.mainDomain = data.mainDomain;
+      appData.firstname = data.firstname;
+      appData.lastname = data.lastname;
+      appData.imageurl = data.imageurl;
+      appData.email = this.email;
+      appData.activePlugins = data.activePlugins || [];
+      appData.resetOrgs(data.orgs);
+
+      appData.siteAdmin = data.siteAdmin;
+      appData.siteAdminDomain = data.siteAdminDomain;
+      try {
+        appData.permissions =  JSON.parse(data.permissions);
+      } catch (err) {
+        console.log("Error parse permissions",err);
+        appData.permissions = {};
+      }
+      console.log(
+        "appData.permissions: " + JSON.stringify(appData.permissions, null, 2)
+      );
+      appData.orgname =
+        data.orgname && data.orgname != ""
+          ? data.orgname
+          : data.mainDomain;
+      appData.edition = data.edition;
+      if (!appData.edition) {
+         appData.edition = "enterprise"; // default value for old systems
+      }
+      if (data.pluginsEnabled != undefined  && typeof data.pluginsEnabled == "boolean") {
+        appData.pluginsEnabled = data.pluginsEnabled;
+      } else {
+        appData.pluginsEnabled = false;
+      }
+      appData.productName = data.productName;
+      if (!appData.productName) {
+        // if (appData.pluginsEnabled)
+        //   appData.productName = this.$t("workspace-hub");
+        // else
+        appData.productName = this.$t("control-panel");
+      }
+      appData.deviceTypes = data.deviceTypes;
+      if (!appData.deviceTypes) {
+        appData.deviceTypes = ["mobile"]; // default value for old systems
+      }
+      appData.commit();
+      this.$emit("checkLoginLoop", data.loginToken);
+      this.$emit("updatePermissions");
+      this.$router.push("/");
+    },
+    cancelWait: function () {
+      this.validationWait = false;
+      this.msToken = "";
+    },
+    msSignIn: async function () {
+      this.msBusy = true;
+      this.messageText = "";
+      this.msToken = "";
+      try {
+        this.msToken = await msLogin.signIn(this.msConfig);
+      } catch (err) {
+        this.msBusy = false;
+        this.msError(err && err.code);
+        return;
+      }
+      this.msBusy = false;
+      this.messageText = this.$t("Checking login information");
+      this.msgType = "info";
+      return this.submitMs();
+    },
+    msError: function (code) {
+      this.msToken = "";
+      this.msgType = "error";
+      if (code === "cancelled") {
+        this.msgType = "info";
+        this.messageText = this.$t("Microsoft sign-in was cancelled");
+      } else if (code === "nonce_unavailable" || code === 40) {
+        this.messageText = this.$t("Microsoft sign-in is not available");
+      } else if (code === 42) {
+        this.messageText = this.$t("Your organization does not allow Microsoft sign-in to the admin portal");
+      } else if (code === 43) {
+        this.messageText = this.$t("No Nubo administrator matches this Microsoft account");
+      } else {
+        this.messageText = this.$t("Microsoft sign-in failed");
+      }
+    },
+    submitMs: async function () {
+      const data = {
+        entraIdToken: this.msToken,
+        deviceid: appData.deviceid,
+        deviceName: appData.deviceName,
+        activationkey: appData.activationkey,
+        selectedDomain: appData.mainDomain,
+      };
+      if (this.deleteCurrentLogin) {
+        data.deleteCurrentLogin = true;
+      }
+      try {
+        const response = await appUtils.post({ url: "api/auth", data });
+        const r = response.data;
+        const st = r.status;
+        if (st == 200) {
+          appData.activationkey = r.activationkey;
+          if (r.email) {
+            appData.email = r.email;
+            this.email = r.email;
+          }
+          this.validationWait = true;
+          this.messageText = this.$t("A verification messaage has been sent to your email address. Please click the verification link in that email.");
+          this.msgType = "info";
+          this.checkValidationLoop();
+        } else if (st == 203) {
+          this.showLogoutDialog = true;
+        } else if (st == 4) {
+          if (r.email) {
+            appData.email = r.email;
+            this.email = r.email;
+          }
+          this.validationWait = true;
+          this.accountLocked = true;
+          this.messageText = this.$t("Account is locked. An unlock verification link has been sent to your email address. Please click the link in that email to unlock your account.");
+          this.msgType = "error";
+          this.checkValidationLoop();
+        } else if (st == 1) {
+          this.msToken = "";
+          if (r.email) {
+            this.email = r.email;
+          }
+          this.onLoginSuccess(r);
+        } else {
+          this.msError(st);
+        }
+      } catch (error) {
+        console.log(error);
+        this.msError("failed");
       }
     },
     submitWithLogout: function() {
@@ -578,6 +691,9 @@ export default {
     }
   },
   created: function () {
+    msLogin.getConfig().then((cfg) => {
+      this.msConfig = cfg;
+    });
     this.validationWait = appData.validationWait;
     this.email = appData.email;
     if (this.validationWait) {
@@ -600,6 +716,7 @@ export default {
     this.$emit("updatePage", "Login");
   },
   beforeDestroy() {
+    this.msToken = "";
     this.clearSensitiveData();
   },
 };
