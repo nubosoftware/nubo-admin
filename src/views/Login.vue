@@ -51,7 +51,7 @@
                 ></v-text-field>
                 <v-layout justify-space-between  v-if="!resetPassword">
                   <v-btn
-                    @click="submit"
+                    @click="passwordSubmit"
                     :disabled="!valid"
                     :class="{
                       'blue darken-4 white--text': valid,
@@ -123,7 +123,7 @@
         </v-card-text>
         <v-card-actions>
           <v-spacer></v-spacer>
-          <v-btn color="warning" text @click="showLogoutDialog = false">
+          <v-btn color="warning" text @click="cancelLogoutDialog">
             {{ $t("Cancel") }}
           </v-btn>
           <v-btn color="primary" @click="submitWithLogout">
@@ -473,6 +473,17 @@ export default {
       this.$emit("updatePermissions");
       this.$router.push("/");
     },
+    // the "Log in" button is always the password path: never reuse a Microsoft token
+    passwordSubmit: function () {
+      this.msToken = "";
+      this.deleteCurrentLogin = false;
+      return this.submit();
+    },
+    cancelLogoutDialog: function () {
+      this.showLogoutDialog = false;
+      this.msToken = "";
+      this.deleteCurrentLogin = false;
+    },
     cancelWait: function () {
       this.validationWait = false;
       this.msToken = "";
@@ -556,7 +567,8 @@ export default {
           this.msError(st);
         }
       } catch (error) {
-        console.log(error);
+        // never log the error object: an axios error carries the request body (entraIdToken)
+        console.log("Microsoft sign-in request failed");
         this.msError("failed");
       }
     },
