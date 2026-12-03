@@ -645,7 +645,7 @@
     "Microsoft 365 sign-in inside sessions (certificate)": "Microsoft 365 sign-in inside sessions (certificate)",
     "Allow single sign-on to Microsoft 365 inside sessions": "Allow single sign-on to Microsoft 365 inside sessions",
     "Requires Microsoft Entra ID P1 (Microsoft 365 Business Premium, E3 or E5) with Conditional Access. Not supported with Security Defaults.": "Requires Microsoft Entra ID P1 (Microsoft 365 Business Premium, E3 or E5) with Conditional Access. Not supported with Security Defaults.",
-    "These apps are not installed in the Nubo image, so single sign-on will not work in them:": "These apps are not installed in the Nubo image, so single sign-on will not work in them:",
+    "These apps are missing from the organization's apps, so single sign-on will not work in them:": "These apps are missing from the organization's apps, so single sign-on will not work in them:",
     "Download CA certificate (.cer)": "Download CA certificate (.cer)",
     "CRL URL": "CRL URL",
     "Copy": "Copy",

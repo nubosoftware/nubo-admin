@@ -12,7 +12,7 @@
       </div>
 
       <v-alert v-if="missingApps.length" type="warning" text dense data-test="entra-sso-missing-apps">
-        {{ $t("These apps are not installed in the Nubo image, so single sign-on will not work in them:") }}
+        {{ $t("These apps are missing from the organization's apps, so single sign-on will not work in them:") }}
         <b data-test="entra-sso-missing-list">{{ missingApps.join(", ") }}</b>
       </v-alert>
 

@@ -103,7 +103,7 @@
     "Microsoft 365 sign-in inside sessions (certificate)": "כניסה ל-Microsoft 365 בתוך הסשן (באמצעות תעודה)",
     "Allow single sign-on to Microsoft 365 inside sessions": "אפשר כניסה יחידה (SSO) ל-Microsoft 365 בתוך הסשן",
     "Requires Microsoft Entra ID P1 (Microsoft 365 Business Premium, E3 or E5) with Conditional Access. Not supported with Security Defaults.": "דורש Microsoft Entra ID P1 (Microsoft 365 Business Premium, E3 או E5) עם Conditional Access. אינו נתמך עם Security Defaults.",
-    "These apps are not installed in the Nubo image, so single sign-on will not work in them:": "האפליקציות הבאות אינן מותקנות בתמונת Nubo, ולכן כניסה יחידה לא תפעל בהן:",
+    "These apps are missing from the organization's apps, so single sign-on will not work in them:": "האפליקציות הבאות חסרות באפליקציות של הארגון, ולכן כניסה יחידה לא תפעל בהן:",
     "Download CA certificate (.cer)": "הורד את תעודת ה-CA (‎.cer)",
     "CRL URL": "כתובת CRL",
     "Copy": "העתק",
