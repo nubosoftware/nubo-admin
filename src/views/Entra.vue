@@ -156,6 +156,8 @@
       </div>
     </v-card-text>
 
+    <entra-sso-card></entra-sso-card>
+
     <v-dialog v-model="removeDialog" max-width="420">
       <v-card>
         <v-card-title>{{ $t("Remove Entra configuration?") }}</v-card-title>
@@ -227,12 +229,14 @@
 <script>
 import appData from "../modules/appData";
 import appUtils from "../modules/appUtils";
+import EntraSsoCard from "../components/EntraSsoCard.vue";
 
 
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export default {
   name: "EntraDirectory",
+  components: { EntraSsoCard },
   data: () => ({
     appData,
     loading: true,
