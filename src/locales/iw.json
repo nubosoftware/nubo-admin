@@ -109,7 +109,6 @@
     "Copy": "העתק",
     "Copied": "הועתק",
     "Set up your Microsoft tenant": "הגדרת ה-Tenant של Microsoft",
-    "setup guide": "מדריך הגדרה",
     "Upload the CA certificate to Entra \"Certificate authorities\" and set the CRL URL above.": "העלה את תעודת ה-CA אל \"Certificate authorities\" ב-Entra והגדר את כתובת ה-CRL שלמעלה.",
     "Enable Certificate-based authentication for the Nubo users group, with protection level Multi-factor and username binding PrincipalName to userPrincipalName.": "הפעל Certificate-based authentication עבור קבוצת משתמשי Nubo, ברמת הגנה Multi-factor וקישור שם משתמש PrincipalName אל userPrincipalName.",
     "Add a Certificate issuer scoping policy for the Nubo CA, scoped to the Nubo users group.": "הוסף מדיניות Certificate issuer scoping עבור ה-CA של Nubo, המוגבלת לקבוצת משתמשי Nubo.",

@@ -651,7 +651,6 @@
     "Copy": "Copy",
     "Copied": "Copied",
     "Set up your Microsoft tenant": "Set up your Microsoft tenant",
-    "setup guide": "setup guide",
     "Upload the CA certificate to Entra \"Certificate authorities\" and set the CRL URL above.": "Upload the CA certificate to Entra \"Certificate authorities\" and set the CRL URL above.",
     "Enable Certificate-based authentication for the Nubo users group, with protection level Multi-factor and username binding PrincipalName to userPrincipalName.": "Enable Certificate-based authentication for the Nubo users group, with protection level Multi-factor and username binding PrincipalName to userPrincipalName.",
     "Add a Certificate issuer scoping policy for the Nubo CA, scoped to the Nubo users group.": "Add a Certificate issuer scoping policy for the Nubo CA, scoped to the Nubo users group.",

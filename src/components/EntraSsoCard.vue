@@ -29,7 +29,6 @@
 
       <div class="mt-3 mb-1 font-weight-medium">
         {{ $t("Set up your Microsoft tenant") }}
-        (<a :href="guideUrl" target="_blank" rel="noopener noreferrer" data-test="entra-sso-guide">{{ $t("setup guide") }}</a>)
       </div>
       <ol class="text-body-2" data-test="entra-sso-steps">
         <li>{{ $t('Upload the CA certificate to Entra "Certificate authorities" and set the CRL URL above.') }}</li>
@@ -61,13 +60,9 @@
 <script>
 import appUtils from "../modules/appUtils";
 
-// Setup guide written separately; keep the URL in one place.
-const GUIDE_URL = "https://docs.nubosoftware.com/entra-sso-setup";
-
 export default {
   name: "EntraSsoCard",
   data: () => ({
-    guideUrl: GUIDE_URL,
     loading: true,
     loadError: "",
     saving: false,
