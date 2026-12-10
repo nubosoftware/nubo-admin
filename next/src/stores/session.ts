@@ -78,7 +78,7 @@ export const useSessionStore = defineStore('session', {
     displayName: (s) => `${s.firstname} ${s.lastname}`.trim(),
     checkPermission:
       (s) =>
-      (perm: string, access: 'r' | 'w' | 'rw'): boolean => {
+      (perm: string, access: 'r' | 'w' | 'rw' | 'i'): boolean => {
         const perms = s.permissions
         if (!perms || !s.isAuthenticated) return false
         const root = perms['@/'] ? perms['@/'] : perms['/']
