@@ -151,4 +151,15 @@ describe('PlatformPage', () => {
     await mountPage()
     expect(w.text()).toContain('Platform not found')
   })
+
+  it('Save still reports success when the re-read afterwards fails, keeping the typed values', async () => {
+    await mountPage()
+    await q('platform-ip').setValue('9.9.9.9')
+    h.get.mockRejectedValue(new Error('net'))
+    await q('platform-save').trigger('click')
+    await flushPromises()
+    expect(toast.success).toHaveBeenCalledWith('Static Parameters Saved', expect.anything())
+    expect(toast.error).not.toHaveBeenCalled()
+    expect((q('platform-ip').element as HTMLInputElement).value).toBe('9.9.9.9')
+  })
 })

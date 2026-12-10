@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
@@ -14,7 +14,7 @@ import { useActions } from '@/composables/useActions'
 import { useConfirm } from '@/composables/useConfirm'
 import { usePolling } from '@/composables/usePolling'
 import { disablePlatform, enablePlatform, listPlatforms, startPlatform, stopPlatform, type PlatformRow, type PlatId } from '@/api/platforms'
-import { getLongOperation } from '@/api/longOperations'
+import { waitOperation } from './longOps'
 import { bytes, fromNow, percent } from '@/lib/format'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
@@ -88,34 +88,6 @@ const canStart = computed(() => eligible(STARTABLE).length > 0)
 const canStop = computed(() => eligible(RUNNING).length > 0)
 const canEnable = computed(() => eligible(['not_available']).length > 0)
 const canDisable = computed(() => eligible(['not_available'], true).length > 0)
-
-// Long operations: one shared 5 s loop over all pending tokens; a promise per token resolves with the outcome.
-interface Pending {
-  title: string
-  resolve: (ok: boolean) => void
-}
-const pending = new Map<string, Pending>()
-const opPoll = usePolling(async () => {
-  for (const [token, p] of [...pending]) {
-    const r = await getLongOperation(token)
-    if (Number(r.status) === 50) continue
-    pending.delete(token)
-    const good = Number(r.status) === 1
-    stickyToast({ title: p.title, description: r.message, tone: good ? 'success' : 'error' })
-    p.resolve(good)
-  }
-  if (pending.size === 0) opPoll.stop()
-}, { intervalMs: 5000, immediate: false })
-function waitOperation(token: string, title: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    pending.set(token, { title, resolve })
-    if (!opPoll.running.value) opPoll.start()
-  })
-}
-onScopeDispose(() => {
-  for (const p of pending.values()) p.resolve(false)
-  pending.clear()
-})
 
 const label = (key: string, id: PlatId) => `${t(key)} ${id}`
 
@@ -270,7 +242,7 @@ const columns = computed<ColumnDef<Row>[]>(() => [
   { id: 'created', accessorFn: (r) => r.params?.created_sessions_cnt ?? 0, header: t('Created Sessions') },
   { id: 'memAvailable', accessorFn: (r) => r.mem ?? -1, header: t('Available Memory'), cell: ({ row }) => bytes(row.original.mem) },
   { id: 'cpu', accessorFn: (r) => r.cpu ?? -1, header: t('CPU Load'), cell: ({ row }) => percent(row.original.cpu) },
-  { id: 'uptime', accessorFn: (r) => (r.started === null ? Number.MAX_SAFE_INTEGER : r.started), header: t('Up Time'), cell: ({ row }) => (row.original.started === null ? '' : fromNow(row.original.started)) },
+  { id: 'uptime', accessorFn: (r) => (r.started === null ? undefined : Date.now() - r.started), sortUndefined: 'last', header: t('Up Time'), cell: ({ row }) => (row.original.started === null ? '' : fromNow(row.original.started)) },
   { id: 'ip', accessorFn: (r) => r.platform_ip ?? '', header: t('IP Address') },
   { id: 'actions', header: t('Actions'), enableSorting: false },
 ])

@@ -105,7 +105,7 @@ async function save() {
     if (my !== gen) return
     if (ok(r)) {
       toast.success(t('Static Parameters Saved'), TOAST)
-      await load(true)
+      await load(true).catch(() => undefined) // the save succeeded; a failed re-read keeps the old values
     } else {
       toast.error(t('Error'), TOAST)
     }

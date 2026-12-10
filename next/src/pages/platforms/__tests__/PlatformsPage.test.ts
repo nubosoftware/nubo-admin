@@ -25,6 +25,7 @@ vi.mock('@/components/app/stickyToast', () => ({ stickyToast: (...a: unknown[]) 
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import PlatformsPage from '@/pages/platforms/PlatformsPage.vue'
+import { MAX_ATTEMPTS, resetLongOps } from '@/pages/platforms/longOps'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
 import { toast } from 'vue-sonner'
@@ -71,6 +72,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   w?.unmount()
+  resetLongOps()
   vi.useRealTimers()
   document.body.innerHTML = ''
 })
@@ -239,5 +241,56 @@ describe('PlatformsPage', () => {
     await vi.advanceTimersByTimeAsync(5000)
     await flushPromises()
     expect(h.sticky).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', description: 'boom' }))
+  })
+
+  it('stop and disable completes after the page is left: disable once, sticky toast shown', async () => {
+    h.actions.mockResolvedValue('stopDisable')
+    let done = false
+    const disables: string[] = []
+    h.get.mockImplementation(async (url: string) => {
+      if (url === 'api/platforms') return { status: 1, platforms: list }
+      if (url.startsWith('api/longOperations/')) return done ? { status: 1, message: 'stopped' } : { status: 50 }
+      if (url.endsWith('/disable')) {
+        disables.push(url)
+        return { status: 1 }
+      }
+      throw new Error(url)
+    })
+    await mountPage()
+    await q('platforms-table-stop-1').trigger('click')
+    await flushPromises()
+    w.unmount()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(disables).toHaveLength(0)
+    done = true
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(disables).toEqual(['api/platforms/1/disable'])
+    expect(h.sticky).toHaveBeenCalledWith(expect.objectContaining({ tone: 'success' }))
+  })
+
+  it('one failing token does not block another, and a token gives up after the max attempts', async () => {
+    const { waitOperation } = await import('@/pages/platforms/longOps')
+    h.get.mockImplementation(async (url: string) => {
+      if (url === 'api/longOperations/bad') throw new Error('net')
+      if (url === 'api/longOperations/good') return { status: 1, message: 'ok' }
+      throw new Error(url)
+    })
+    const bad = waitOperation('bad', 'Bad op')
+    const good = waitOperation('good', 'Good op')
+    await vi.advanceTimersByTimeAsync(5000)
+    await expect(good).resolves.toBe(true)
+    await vi.advanceTimersByTimeAsync(5000 * (MAX_ATTEMPTS + 1))
+    await expect(bad).resolves.toBe(false)
+    expect(h.sticky).toHaveBeenCalledWith(expect.objectContaining({ title: 'Bad op', tone: 'error' }))
+  })
+
+  it('sorts Up Time by duration with unknown start times last', async () => {
+    list = [row(1, 'running', 1, { startTime: Date.now() - 1000 }), row(2, 'running', 1, { startTime: undefined }), row(3, 'running', 1, { startTime: Date.now() - 500000 })]
+    await mountPage()
+    await q('platforms-table-sort-uptime').trigger('click') // numeric: descending first = longest running first
+    expect(ids()).toEqual(['3', '1', '2'])
+    await q('platforms-table-sort-uptime').trigger('click')
+    expect(ids()).toEqual(['1', '3', '2'])
   })
 })
