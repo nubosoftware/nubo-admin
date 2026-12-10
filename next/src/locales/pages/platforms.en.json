@@ -1,1 +1,17 @@
-{}
+{
+  "Send logs": "Send logs",
+  "Start Selected": "Start Selected",
+  "Stop Selected": "Stop Selected",
+  "Enable Selected": "Enable Selected",
+  "Disable Selected": "Disable Selected",
+  "Start selected platforms?": "Start selected platforms?",
+  "Stop selected platforms?": "Stop selected platforms?",
+  "Enable selected platforms?": "Enable selected platforms?",
+  "Disable selected platforms?": "Disable selected platforms?",
+  "Platform not found": "Platform not found",
+  "End this session?": "End this session?",
+  "End session description": "The user's session on this platform will be terminated.",
+  "Platform type": "Platform type",
+  "Static Parameters": "Static Parameters",
+  "Platform status": "Platform status"
+}

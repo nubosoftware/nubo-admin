@@ -1,0 +1,243 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+
+const h = vi.hoisted(() => ({
+  get: vi.fn(),
+  put: vi.fn(),
+  del: vi.fn(),
+  push: vi.fn(),
+  actions: vi.fn(),
+  confirm: vi.fn(),
+  sticky: vi.fn(),
+}))
+vi.mock('@/api/client', () => ({
+  api: {
+    get: (...a: unknown[]) => h.get(...a),
+    put: (...a: unknown[]) => h.put(...a),
+    del: (...a: unknown[]) => h.del(...a),
+  },
+}))
+vi.mock('vue-router', () => ({ useRoute: () => ({ params: {} }), useRouter: () => ({ push: h.push }) }))
+vi.mock('@/composables/useActions', () => ({ useActions: () => h.actions }))
+vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => h.confirm }))
+vi.mock('@/components/app/stickyToast', () => ({ stickyToast: (...a: unknown[]) => h.sticky(...a) }))
+vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+import PlatformsPage from '@/pages/platforms/PlatformsPage.vue'
+import i18n from '@/i18n'
+import { useSessionStore } from '@/stores/session'
+import { toast } from 'vue-sonner'
+
+const row = (platID: number, status: string, memAvailable = 1024, extra = {}) => ({
+  platID,
+  status,
+  sessions: 0,
+  platform_ip: `10.0.0.${platID}`,
+  params: { created_sessions_cnt: 3, startTime: Date.now() - 60000, currentLoad: 12.34, memAvailable, ...extra },
+})
+let list: ReturnType<typeof row>[] = []
+let w: VueWrapper
+
+function listCalls() {
+  return h.get.mock.calls.filter((c) => c[0] === 'api/platforms').length
+}
+async function mountPage() {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const s = useSessionStore()
+  s.isAuthenticated = true
+  s.productName = 'Nubo'
+  w = mount(PlatformsPage, { attachTo: document.body, global: { plugins: [pinia, i18n] } })
+  await vi.advanceTimersByTimeAsync(0)
+  await flushPromises()
+  return w
+}
+const q = (sel: string) => w.find(`[data-test="${sel}"]`)
+const ids = () => w.findAll('[data-test="platforms-table-row"]').map((r) => r.text().split(/\s+/)[0])
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  list = [row(1, 'running', 9 * 1024 ** 3), row(2, 'available', 10 * 1024 ** 3), row(3, 'not_available', 1024)]
+  Object.values(h).forEach((m) => m.mockReset())
+  h.get.mockImplementation(async (url: string) => {
+    if (url === 'api/platforms') return { status: 1, platforms: list }
+    if (url.startsWith('api/longOperations/')) return { status: 1, message: 'done' }
+    if (url.endsWith('/enable') || url.endsWith('/disable')) return { status: 1 }
+    throw new Error(url)
+  })
+  h.put.mockResolvedValue({ status: 1, notifToken: 'tk-start' })
+  h.del.mockResolvedValue({ status: 1, notifToken: 'tk-stop' })
+})
+afterEach(() => {
+  w?.unmount()
+  vi.useRealTimers()
+  document.body.innerHTML = ''
+})
+
+describe('PlatformsPage', () => {
+  it('lists platforms and opens the detail page on row click', async () => {
+    await mountPage()
+    expect(w.findAll('[data-test="platforms-table-row"]')).toHaveLength(3)
+    await w.findAll('[data-test="platforms-table-row"]')[1]!.trigger('click')
+    expect(h.push).toHaveBeenCalledWith('/Platform/2')
+  })
+
+  it('sorts memory on the raw number, not the formatted string', async () => {
+    await mountPage()
+    await q('platforms-table-sort-memAvailable').trigger('click') // numeric columns sort descending first
+    // 10 gb, 9 gb, 1 kb; as strings "9.0 gb" would sort before "10.0 gb" in descending order
+    expect(ids()).toEqual(['2', '1', '3'])
+    await q('platforms-table-sort-memAvailable').trigger('click')
+    expect(ids()).toEqual(['3', '1', '2'])
+  })
+
+  it('polls every 5 s and one loop survives leaving and returning (single loop)', async () => {
+    await mountPage()
+    expect(listCalls()).toBe(1)
+    w.unmount()
+    await mountPage()
+    expect(listCalls()).toBe(2)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(listCalls()).toBe(3)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(listCalls()).toBe(4)
+  })
+
+  it('keeps polling after a failed poll and shows the next data', async () => {
+    let fail = true
+    h.get.mockImplementation(async (url: string) => {
+      if (url === 'api/platforms') {
+        if (fail) throw new Error('net')
+        return { status: 1, platforms: list }
+      }
+      throw new Error(url)
+    })
+    await mountPage()
+    expect(w.findAll('[data-test="platforms-table-row"]')).toHaveLength(0)
+    fail = false
+    await vi.advanceTimersByTimeAsync(20000)
+    await flushPromises()
+    expect(w.findAll('[data-test="platforms-table-row"]')).toHaveLength(3)
+  })
+
+  it('re-evaluates the bulk selection against refreshed statuses (selection by platID)', async () => {
+    await mountPage()
+    await w.findAll('[data-test="platforms-table-select"]')[1]!.trigger('click') // platform 2: available
+    await flushPromises()
+    expect(q('platforms-start-selected').exists()).toBe(true)
+    expect(q('platforms-stop-selected').exists()).toBe(false)
+    list = [row(1, 'running'), row(2, 'running'), row(3, 'not_available')]
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(q('platforms-stop-selected').exists()).toBe(true)
+    expect(q('platforms-start-selected').exists()).toBe(false)
+  })
+
+  it('bulk disable stops first and disables only after the stop long operation finishes', async () => {
+    const order: string[] = []
+    h.del.mockImplementation(async (url: string) => {
+      order.push(`stop ${url}`)
+      return { status: 1, notifToken: 'tk-stop' }
+    })
+    let polls = 0
+    h.get.mockImplementation(async (url: string) => {
+      if (url === 'api/platforms') return { status: 1, platforms: list }
+      if (url.startsWith('api/longOperations/')) {
+        order.push('longop')
+        return ++polls < 2 ? { status: 50 } : { status: 1, message: 'stopped' }
+      }
+      if (url.endsWith('/disable')) {
+        order.push(`disable ${url}`)
+        return { status: 1 }
+      }
+      throw new Error(url)
+    })
+    h.confirm.mockResolvedValue(true)
+    await mountPage()
+    await w.findAll('[data-test="platforms-table-select"]')[0]!.trigger('click') // platform 1: running
+    await flushPromises()
+    await q('platforms-disable-selected').trigger('click')
+    await flushPromises()
+    expect(h.del).toHaveBeenCalledWith('api/platforms/1', { params: { gracefully: 'N' } })
+    expect(order.some((o) => o.startsWith('disable'))).toBe(false)
+    await vi.advanceTimersByTimeAsync(5000) // first long-operation poll: pending
+    await flushPromises()
+    expect(order.some((o) => o.startsWith('disable'))).toBe(false)
+    await vi.advanceTimersByTimeAsync(5000) // second: done
+    await flushPromises()
+    const stopIdx = order.findIndex((o) => o.startsWith('stop'))
+    const disIdx = order.findIndex((o) => o.startsWith('disable'))
+    expect(stopIdx).toBeGreaterThanOrEqual(0)
+    expect(disIdx).toBeGreaterThan(order.lastIndexOf('longop'))
+    expect(order[disIdx]).toBe('disable api/platforms/1/disable')
+    expect(h.sticky).toHaveBeenCalledWith(expect.objectContaining({ tone: 'success' }))
+  })
+
+  it('dialog Stop and Disable on a running row stops then disables (no concurrent disable)', async () => {
+    h.actions.mockResolvedValue('stopDisable')
+    await mountPage()
+    await q('platforms-table-stop-1').trigger('click')
+    await flushPromises()
+    expect(h.actions).toHaveBeenCalled()
+    const opts = h.actions.mock.calls[0]![0] as { actions: { id: string }[] }
+    expect(opts.actions.map((a) => a.id)).toEqual(['cancel', 'graceful', 'now', 'stopDisable'])
+    expect(h.del).toHaveBeenCalledWith('api/platforms/1', { params: { gracefully: 'N' } })
+    expect(h.get.mock.calls.some((c) => String(c[0]).endsWith('/disable'))).toBe(false)
+  })
+
+  it('enable with a non-1 status shows Error, not success', async () => {
+    h.get.mockImplementation(async (url: string) => {
+      if (url === 'api/platforms') return { status: 1, platforms: list }
+      if (url.endsWith('/enable')) return { status: 0 }
+      throw new Error(url)
+    })
+    await mountPage()
+    await q('platforms-table-enable-3').trigger('click')
+    await flushPromises()
+    expect(toast.error).toHaveBeenCalledWith('Error', expect.anything())
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('start on a disabled row enables first and does not start when enable fails', async () => {
+    h.get.mockImplementation(async (url: string) => {
+      if (url === 'api/platforms') return { status: 1, platforms: list }
+      if (url.endsWith('/enable')) return { status: 0 }
+      throw new Error(url)
+    })
+    await mountPage()
+    await q('platforms-table-start-3').trigger('click')
+    await flushPromises()
+    expect(h.put).not.toHaveBeenCalled()
+  })
+
+  it('Start New Platform starts the first available row, or says none', async () => {
+    await mountPage()
+    await q('platforms-start-new').trigger('click')
+    await flushPromises()
+    expect(h.put).toHaveBeenCalledWith('api/platforms/2')
+    h.put.mockClear()
+    list = [row(1, 'running')]
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    await q('platforms-start-new').trigger('click')
+    await flushPromises()
+    expect(h.put).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('Cannot find available platform', expect.anything())
+  })
+
+  it('a failed long operation raises an error sticky toast (status 2 is an error here)', async () => {
+    h.actions.mockResolvedValue('now')
+    h.get.mockImplementation(async (url: string) => {
+      if (url === 'api/platforms') return { status: 1, platforms: list }
+      if (url.startsWith('api/longOperations/')) return { status: 2, message: 'boom' }
+      throw new Error(url)
+    })
+    await mountPage()
+    await q('platforms-table-stop-1').trigger('click')
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(h.sticky).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error', description: 'boom' }))
+  })
+})
