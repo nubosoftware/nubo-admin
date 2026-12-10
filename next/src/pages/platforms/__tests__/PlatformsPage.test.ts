@@ -338,4 +338,25 @@ describe('PlatformsPage', () => {
     await vi.advanceTimersByTimeAsync(20000)
     expect(h.get.mock.calls.filter((c) => String(c[0]).startsWith('api/longOperations/')).length).toBe(calls)
   })
+
+  it('a reset while a long-op call is in flight: later tokens not polled, no toast for the stopped token', async () => {
+    const { waitOperation } = await import('@/pages/platforms/longOps')
+    let release!: (v: unknown) => void
+    h.get.mockImplementation((url: string) => {
+      if (url === 'api/longOperations/a') return new Promise((r) => (release = r))
+      return Promise.resolve({ status: 50 })
+    })
+    const a = waitOperation('a', 'Op A')
+    const b = waitOperation('b', 'Op B')
+    await vi.advanceTimersByTimeAsync(5000) // tick: call for "a" is now in flight
+    resetLongOps(true)
+    expect(h.sticky).toHaveBeenCalledTimes(1) // "Operation tracking stopped"
+    release({ status: 1, message: 'late' })
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(20000)
+    await expect(a).resolves.toBe(false)
+    await expect(b).resolves.toBe(false)
+    expect(h.sticky).toHaveBeenCalledTimes(1)
+    expect(h.get.mock.calls.some((c) => c[0] === 'api/longOperations/b')).toBe(false)
+  })
 })

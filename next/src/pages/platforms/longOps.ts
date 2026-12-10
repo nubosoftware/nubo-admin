@@ -24,8 +24,10 @@ const scope = effectScope(true)
 
 async function tick() {
   for (const [token, p] of [...pending]) {
+    if (pending.get(token) !== p) continue // stopped by a reset (or replaced) since the snapshot
     try {
       const r = await getLongOperation(token)
+      if (pending.get(token) !== p) continue // reset while the call was in flight: no toast, no resolve
       if (Number(r.status) !== 50) {
         const good = Number(r.status) === 1
         pending.delete(token)
@@ -34,6 +36,7 @@ async function tick() {
         continue
       }
     } catch {
+      if (pending.get(token) !== p) continue
       p.failures++ // transient: retried next round, other tokens are unaffected
     }
     if ((p.failures >= MAX_FAILURES || Date.now() - p.startedAt >= MAX_TOTAL_MS) && pending.delete(token)) {
