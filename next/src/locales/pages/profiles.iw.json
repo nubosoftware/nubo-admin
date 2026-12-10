@@ -1,1 +1,9 @@
-{}
+{
+  "Enabled": "Enabled",
+  "Admin": "Admin",
+  "Export CSV": "Export CSV",
+  "Approve": "Approve",
+  "Disapprove": "Disapprove",
+  "Unlock Admin": "Unlock Admin",
+  "profiles-device-id": "Device ID: {id}"
+}
