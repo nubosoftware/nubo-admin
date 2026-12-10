@@ -25,7 +25,6 @@ import {
 import type { GroupRef } from '@/api/groups'
 import type { StatusReply } from '@/api/util'
 import { enc } from '@/api/util'
-import { isHttpError } from '@/lib/httpError'
 import { usePageState } from '@/composables/usePageState'
 import { usePolling } from '@/composables/usePolling'
 import { useSessionStore } from '@/stores/session'
@@ -92,24 +91,46 @@ watch(
 )
 
 // Network errors throw (the poller backs off and keeps the shown data); only a failing first load leaves the page.
+// 'notfound' = the module answered status != 1 on the first load (incl. "Firewall not found!"); auth failures
+// are handled by the session watch, not here. 'error' = first load failed on the network (Retry).
+const polling = usePolling(() => load(), { intervalMs: 5000, paused: dialogOpen })
+const failure = ref<'notfound' | 'error' | null>(null)
+let seq = 0
 async function load() {
   const my = id.value
-  const d = await getFirewall(my)
-  if (my !== id.value) return
+  const mine = ++seq
+  let d: FirewallDetails
+  try {
+    d = await getFirewall(my)
+  } catch (e) {
+    if (my === id.value && !loaded.value) failure.value = 'error'
+    throw e
+  }
+  // A newer request (e.g. the reload after a mutation) wins over this older response.
+  if (my !== id.value || mine !== seq) return
   if (d.status == 1) {
     const first = !loaded.value
     fw.value = d
     loaded.value = true
+    failure.value = null
     if (first) nameInput.value = d.firewall_name ?? ''
-  } else if (!loaded.value) router.push('/Login')
+  } else if (!loaded.value) {
+    failure.value = 'notfound'
+    polling.stop()
+  }
 }
 
-const polling = usePolling(load, { intervalMs: 5000, paused: dialogOpen })
+function retry() {
+  failure.value = null
+  polling.start()
+}
+
 watch(
   id,
   () => {
     fw.value = { status: 1 }
     loaded.value = false
+    failure.value = null
     nameInput.value = ''
     if (session.isEnterprise && id.value) polling.start()
   },
@@ -125,8 +146,8 @@ async function mutate(fn: () => Promise<StatusReply>, okMsg: string): Promise<bo
       return false
     }
     toast.success(t(okMsg), TOAST)
-  } catch (e) {
-    if (isHttpError(e)) toast.error(t('Error'), TOAST)
+  } catch {
+    toast.error(t('Error'), TOAST)
     return false
   }
   try {
@@ -192,6 +213,38 @@ async function assignProfiles(emails: string[]): Promise<boolean> {
       :description="t('Firewalls are part of the Enterprise edition.')"
       data-test="firewall-gate"
     />
+    <EmptyState
+      v-else-if="failure === 'notfound'"
+      :icon="ShieldCheck"
+      :title="t('Firewall not found')"
+      data-test="firewall-notfound"
+    >
+      <template #action>
+        <Button
+          variant="outline"
+          data-test="firewall-back"
+          @click="router.push('/Firewalls')"
+        >
+          {{ t('Back to Firewalls') }}
+        </Button>
+      </template>
+    </EmptyState>
+    <EmptyState
+      v-else-if="failure === 'error' && !loaded"
+      :icon="ShieldCheck"
+      :title="t('Could not load the firewall')"
+      data-test="firewall-error"
+    >
+      <template #action>
+        <Button
+          variant="outline"
+          data-test="firewall-retry"
+          @click="retry"
+        >
+          {{ t('Retry') }}
+        </Button>
+      </template>
+    </EmptyState>
     <template v-else>
       <div
         class="rounded-xl border bg-card text-card-foreground"

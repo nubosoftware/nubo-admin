@@ -15,7 +15,6 @@ import EmptyState from '@/components/app/EmptyState.vue'
 import PageHeader from '@/components/app/PageHeader.vue'
 import { addFirewall, deleteFirewall, listFirewalls, type FirewallListItem } from '@/api/firewalls'
 import { useConfirm } from '@/composables/useConfirm'
-import { isHttpError } from '@/lib/httpError'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import type { TableState } from '@/lib/tableQuery'
@@ -29,6 +28,7 @@ const TOAST = { duration: 2000 }
 
 const rows = ref<FirewallListItem[]>([])
 const loading = ref(true)
+const loadFailed = ref(false)
 const state = ref<TableState>({ pageIndex: 0, pageSize: 10, sorting: [], globalFilter: '' })
 const addOpen = ref(false)
 const newName = ref('')
@@ -44,12 +44,13 @@ const columns = computed<ColumnDef<FirewallListItem>[]>(() => [
 
 async function load() {
   loading.value = true
+  loadFailed.value = false
   try {
     const d = await listFirewalls()
     if (d.status == 1) rows.value = d.results
-    else router.push('/Login')
+    else loadFailed.value = true
   } catch {
-    /* network errors are surfaced by the shared client; stay on the page */
+    loadFailed.value = true
   } finally {
     loading.value = false
   }
@@ -76,8 +77,8 @@ async function add() {
       addOpen.value = false
       router.push(`/Firewall/${encodeURIComponent(String(d.firewall?.firewall_id))}`)
     } else toast.error(t('Error'), TOAST)
-  } catch (e) {
-    if (isHttpError(e)) toast.error(t('Error'), TOAST)
+  } catch {
+    toast.error(t('Error'), TOAST)
   } finally {
     adding.value = false
   }
@@ -97,8 +98,8 @@ async function remove(f: FirewallListItem) {
       toast.success(t('Firewall removed'), TOAST)
       await load()
     } else toast.error(t('Error'), TOAST)
-  } catch (e) {
-    if (isHttpError(e)) toast.error(t('Error'), TOAST)
+  } catch {
+    toast.error(t('Error'), TOAST)
   }
 }
 </script>
@@ -125,6 +126,22 @@ async function remove(f: FirewallListItem) {
       :description="t('Firewalls are part of the Enterprise edition.')"
       data-test="firewalls-gate"
     />
+    <EmptyState
+      v-else-if="loadFailed"
+      :icon="ShieldCheck"
+      :title="t('Could not load the firewalls')"
+      data-test="firewalls-error"
+    >
+      <template #action>
+        <Button
+          variant="outline"
+          data-test="firewalls-retry"
+          @click="load"
+        >
+          {{ t('Retry') }}
+        </Button>
+      </template>
+    </EmptyState>
     <DataTable
       v-else
       v-model:state="state"

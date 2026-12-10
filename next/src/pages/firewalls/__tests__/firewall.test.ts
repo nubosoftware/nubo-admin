@@ -261,6 +261,72 @@ describe('FirewallPage', () => {
     expect(h.success).toHaveBeenCalledWith('Added', expect.anything())
   })
 
+  it('first load status 0 (not found): EmptyState with link back, no /Login', async () => {
+    h.get.mockResolvedValue({ status: '0', message: 'Firewall not found!' })
+    const w = mountFw()
+    await flushPromises()
+    expect(w.find('[data-test="firewall-notfound"]').exists()).toBe(true)
+    expect(w.find('[data-test="firewall-header"]').exists()).toBe(false)
+    await w.find('[data-test="firewall-back"]').trigger('click')
+    expect(h.push).toHaveBeenCalledWith('/Firewalls')
+    expect(h.push).not.toHaveBeenCalledWith('/Login')
+  })
+
+  it('first load network error: error state, Retry loads', async () => {
+    h.get.mockRejectedValueOnce(new AxiosError('Network Error'))
+    const w = mountFw()
+    await flushPromises()
+    expect(w.find('[data-test="firewall-error"]').exists()).toBe(true)
+    await w.find('[data-test="firewall-retry"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-test="firewall-error"]').exists()).toBe(false)
+    expect(w.find('h1').text()).toBe('Office')
+  })
+
+  it('an older in-flight response cannot overwrite the reload after a mutation', async () => {
+    const w = mountFw()
+    await flushPromises()
+    await tab(w, 'rules')
+    let release!: (v: unknown) => void
+    h.get.mockImplementationOnce(() => new Promise((r) => (release = r))) // a poll in flight
+    await w.find('[data-test="firewall-tab-details"]').trigger('click')
+    await new Promise((r) => setTimeout(r, 5100))
+    await tab(w, 'rules')
+    h.del.mockResolvedValueOnce(ok())
+    h.get.mockResolvedValueOnce(fw({ rules: [] })) // reload after the mutation
+    await w.findAll('[data-test="firewall-rule-delete"]')[0]!.trigger('click')
+    await flushPromises()
+    expect(w.findAll('[data-test="firewall-rules-table-row"]')).toHaveLength(0)
+    release(fw()) // stale response (2 rules) arrives late
+    await flushPromises()
+    expect(w.findAll('[data-test="firewall-rules-table-row"]')).toHaveLength(0)
+  }, 15000)
+
+  it('network error on a mutation toasts Error', async () => {
+    const w = mountFw()
+    await flushPromises()
+    await tab(w, 'rules')
+    h.del.mockRejectedValueOnce(new AxiosError('Network Error'))
+    await w.findAll('[data-test="firewall-rule-delete"]')[0]!.trigger('click')
+    await flushPromises()
+    expect(h.error).toHaveBeenCalledWith('Error', expect.anything())
+  })
+
+  it('status 0 on profile and group removal toasts Error, not Removed', async () => {
+    const w = mountFw()
+    await flushPromises()
+    await tab(w, 'profiles')
+    h.del.mockResolvedValueOnce(fail)
+    await w.find('[data-test="firewall-user-delete"]').trigger('click')
+    await flushPromises()
+    await tab(w, 'groups')
+    h.del.mockResolvedValueOnce(fail)
+    await w.findAll('[data-test="firewall-group-delete"]')[0]!.trigger('click')
+    await flushPromises()
+    expect(h.error).toHaveBeenCalledTimes(2)
+    expect(h.success).not.toHaveBeenCalled()
+  })
+
   describe('polling', () => {
     beforeEach(() => vi.useFakeTimers())
     afterEach(() => vi.useRealTimers())

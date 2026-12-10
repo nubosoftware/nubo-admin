@@ -7,5 +7,10 @@
   "{n} of {m} added": "{n} of {m} added",
   "Add Groups": "Add Groups",
   "Firewall": "Firewall",
-  "Removed": "Removed"
+  "Removed": "Removed",
+  "Firewall not found": "Firewall not found",
+  "Back to Firewalls": "Back to Firewalls",
+  "Could not load the firewall": "Could not load the firewall",
+  "Could not load the firewalls": "Could not load the firewalls",
+  "Retry": "Retry"
 }
