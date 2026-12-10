@@ -1,0 +1,54 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import MockAdapter from 'axios-mock-adapter'
+import { api, http } from '@/api/client'
+import { useSessionStore } from '@/stores/session'
+import { useUiStore } from '@/stores/ui'
+
+let mock: MockAdapter
+
+beforeEach(() => {
+  localStorage.clear()
+  setActivePinia(createPinia())
+  mock = new MockAdapter(http)
+})
+
+afterEach(() => vi.unstubAllEnvs())
+
+describe('api client', () => {
+  it('adds OAuth header when token set', async () => {
+    useSessionStore().adminLoginToken = 'tok123'
+    mock.onGet('api/ping').reply((cfg) => [200, { auth: cfg.headers?.Authorization }])
+    expect(await api.get<{ auth: string }>('api/ping')).toEqual({ auth: 'OAuth tok123' })
+  })
+
+  it('no Authorization when token empty', async () => {
+    useSessionStore().adminLoginToken = ''
+    mock.onGet('api/ping').reply((cfg) => [200, { auth: cfg.headers?.Authorization ?? null }])
+    expect(await api.get<{ auth: null }>('api/ping')).toEqual({ auth: null })
+  })
+
+  it('resolves api/x to the origin root /api/x when VITE_API_BASE is unset', async () => {
+    vi.stubEnv('VITE_API_BASE', '')
+    mock.onPost('api/x').reply((cfg) => [200, { path: http.getUri(cfg) }])
+    expect((await api.post<{ path: string }>('api/x', { a: 1 })).path).toBe('/api/x')
+  })
+
+  it('prefixes VITE_API_BASE when set', async () => {
+    vi.stubEnv('VITE_API_BASE', 'http://dev:8080/')
+    mock.onGet('api/x').reply((cfg) => [200, { path: http.getUri(cfg) }])
+    expect((await api.get<{ path: string }>('api/x')).path).toBe('http://dev:8080/api/x')
+  })
+
+  it('network error sets ui.networkError and rejects', async () => {
+    mock.onGet('api/down').networkError()
+    await expect(api.get('api/down')).rejects.toBeTruthy()
+    expect(useUiStore().networkError).toBe(true)
+  })
+
+  it('HTTP 500 rejects without networkError', async () => {
+    mock.onGet('api/boom').reply(500, {})
+    await expect(api.get('api/boom')).rejects.toBeTruthy()
+    expect(useUiStore().networkError).toBe(false)
+  })
+})
