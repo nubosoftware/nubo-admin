@@ -7,7 +7,7 @@
     "Are you sure you want to remove app from": "Are you sure you want to remove app from {name}?",
     "Are you sure you want to add app to the selected profiles": "Are you sure you want to add app to the {addItemLabel}?",
     "selected group": "selected group {groupName}",
-    "Admin List": "Adminstrators' List",
+    "Admin List": "Administrators",
     "Admin added": "Administrator was added successfully",
     "Admin removed": "Administrator was removed successfully",
     "App uninstaled": "App was uninstalled successfully",

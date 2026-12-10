@@ -23,6 +23,13 @@ describe('i18n', () => {
     expect(i18n.global.t('Dashboard')).toBe('Dashboard')
   })
 
+  it('area files do not rename shared labels (old wording kept)', async () => {
+    const { default: i18n } = await loadModule()
+    expect(i18n.global.t('Office Phone')).toBe('Office Number')
+    expect(i18n.global.t('Mobile Phone')).toBe('Mobile Number')
+    expect(i18n.global.t('Admin List')).toBe('Administrators')
+  })
+
   it('merges window.customLocales into the messages of that locale', async () => {
     const { default: i18n } = await loadModule({ en: { Foo: 'Bar' } })
     expect(i18n.global.t('Foo')).toBe('Bar')
