@@ -52,7 +52,7 @@ async function openAdd() {
     if (mine === seq) loading.value = false
   }
 }
-// A row click opens the install dialog straight away (old page); the list closes after the call.
+// A row click goes straight to the install confirmation (old page); the page closes this list before it opens.
 function pick(g: GroupRef) {
   emit('pick', g)
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
@@ -151,20 +151,26 @@ async function runInstall(call: () => Promise<{ status: string | number }>): Pro
   return true
 }
 
-/** PickProfilesDialog `assign`: false (cancelled) keeps the picker open. */
+/**
+ * PickProfilesDialog `assign`: the picker closes first, then the install confirmation opens (never two dialogs at
+ * once); resolves after the whole flow. Cancel assigns nothing; the picker can be opened again.
+ */
 async function assignProfiles(emails: string[]): Promise<boolean> {
   if (!loaded.value) return false
+  pickOpen.value = false
+  await nextTick()
   const c = await chooseInstall(t('selected profiles'))
-  if (!c) return false
+  if (!c) return true
   return runInstall(() => installAppToProfiles(pkg.value, emails, c === 'store'))
 }
 
 async function pickGroup(g: GroupRef) {
   if (!loaded.value) return
+  groupsTab.value?.closeAdd() // close the list first: the confirmation is then the only dialog
+  await nextTick()
   const c = await chooseInstall(t('selected group', { groupName: g.groupName }))
   if (!c) return
   await runInstall(() => installAppToGroup(pkg.value, g.groupName, g.adDomain ?? '', c === 'store'))
-  groupsTab.value?.closeAdd()
 }
 
 async function uninstall(label: string, call: () => Promise<{ status: string | number }>) {

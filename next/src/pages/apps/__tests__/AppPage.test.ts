@@ -157,21 +157,28 @@ describe('Profiles tab', () => {
     expect(qa('app-profiles-row')).toHaveLength(1)
     await pickAnn()
     await click('addprofiles-assign')
+    // The picker closes first; the install confirmation is then the only dialog (no stacked overlays).
+    expect(q('addprofiles-dialog')).toBeNull()
     expect(q('action-dialog')!.textContent).toContain('selected profiles')
+    expect(h.installAppToProfiles).not.toHaveBeenCalled()
     await click('action-dialog-install')
     expect(h.installAppToProfiles).toHaveBeenCalledWith('com.a', ['ann@nubo0.com'], false)
     expect(h.success).toHaveBeenCalledWith('Added', { duration: 2000 })
     expect(q('addprofiles-dialog')).toBeNull() // picker closed after the call
   })
 
-  it('Add to Appstore sends appStoreOnly, Cancel keeps the picker open', async () => {
+  it('Cancel assigns nothing and the picker can be reopened; Add to Appstore sends appStoreOnly', async () => {
     h.installAppToProfiles.mockResolvedValue({ status: 1 })
     await toProfiles()
     await pickAnn()
     await click('addprofiles-assign')
     await click('action-dialog-cancel')
     expect(h.installAppToProfiles).not.toHaveBeenCalled()
+    expect(q('addprofiles-dialog')).toBeNull()
+    expect(q('action-dialog')).toBeNull()
+    await pickAnn()
     expect(q('addprofiles-dialog')).not.toBeNull()
+    expect((q('addprofiles-assign') as HTMLButtonElement).disabled).toBe(false)
     await click('addprofiles-assign')
     await click('action-dialog-store')
     expect(h.installAppToProfiles).toHaveBeenCalledWith('com.a', ['ann@nubo0.com'], true)
@@ -222,6 +229,7 @@ describe('Groups tab', () => {
     await click('app-add-groups')
     qa('app-addgroups-table-row')[1]!.click()
     await flushPromises()
+    expect(q('app-addgroups-dialog')).toBeNull() // the list closes before the confirmation opens
     expect(q('action-dialog')!.textContent).toContain('selected group AD1')
     await click('action-dialog-install')
     expect(h.installAppToGroup).toHaveBeenCalledWith('com.a', 'AD1', 'corp', false)
