@@ -1,1 +1,19 @@
-{ "App uninstalled": "האפליקציה הוסרה", "Separate": "נפרד" }
+{
+  "App uninstalled": "האפליקציה הוסרה",
+  "Separate": "נפרד",
+  "Separate names by comma": "Separate names by comma",
+  "App included in base image": "App included in base image",
+  "App not found": "App not found",
+  "The app does not exist or was removed.": "The app does not exist or was removed.",
+  "Are you sure you want to add app to the": "Are you sure you want to add app to the {what}?",
+  "Icon (PNG)": "Icon (PNG)",
+  "Sending web app information..": "Sending web app information...",
+  "URL is required": "URL is required",
+  "URL must be valid": "URL must be valid",
+  "Web App URL": "Web App URL",
+  "Web app was generated successfully": "Web app was generated successfully",
+  "Server Rendering for iOS only": "Server Rendering for iOS only",
+  "Unknown status": "Unknown status",
+  "Installing web app...": "Installing web app...",
+  "The server keeps building the app in the background; it appears in the list when done.": "The server keeps building the app in the background; it appears in the list when done."
+}

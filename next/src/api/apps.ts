@@ -39,7 +39,8 @@ export const deleteApp = (pkg: string, rebuildImage: boolean) =>
 // reply `{status, uploadFileName, message}`) is the kit's `uploadFile` (src/api/upload.ts), not here.
 
 export interface InstallUploadBody {
-  fileName: string
+  /** Omitted for a DEB installed by APT package name (no upload; server: debs.js uploadApp). */
+  fileName?: string
   packageName: string
   appType: string
   rebuildImage: boolean
