@@ -11,7 +11,8 @@ describe('formatStorage', () => {
 describe('gb', () => {
   it('undefined', () => expect(gb(undefined)).toBe('—'))
   it('NaN', () => expect(gb(NaN)).toBe('—'))
-  it('1 decimal', () => expect(gb(1536)).toBe('1.5'))
+  it('1 decimal', () => expect(gb(9339)).toBe('9.3'))
+  it('decimal GB', () => expect(gb(1000)).toBe('1.0'))
 })
 describe('formatDateTime', () => {
   it('empty', () => {

@@ -20,8 +20,8 @@ export function formatDateTime(v?: string | number | Date | null): string {
   return isValid(d) ? format(d, 'PPp') : String(v)
 }
 
-/** MB to GB with one decimal; missing -> em dash. */
+/** MB to GB (decimal, MB / 1000 as the old dashboard) with one decimal; missing -> em dash. */
 export function gb(mb?: number): string {
   if (mb === undefined || mb === null || !Number.isFinite(mb)) return '—'
-  return (mb / 1024).toFixed(1)
+  return (mb / 1000).toFixed(1)
 }
