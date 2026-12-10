@@ -3,6 +3,8 @@ import { useSessionStore } from '@/stores/session'
 
 // Microsoft sign-in to the admin portal (MSAL popup), port of the old src/modules/msLogin.js.
 // The id token is returned to the caller and never stored here (MSAL runs with an in-memory cache). Never log it.
+// @azure/msal-browser is pinned to 4.28.2 (as in the old app): the blank public/msal-redirect.html only works with MSAL 4.x popups.
+// Upgrading to MSAL 5 requires changing that page (broadcastResponseToMainFrame()).
 // MSAL is loaded on demand (separate chunk), so the login page does not ship it when the feature is off.
 
 export type MsConfig = { microsoftLogin: false } | { microsoftLogin: true; clientId: string; authority: string }

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import html from '../../index.html?raw'
+import customizations from '../../public/customization/load-customizations.js?raw'
+import pkgJson from '../../package.json?raw'
 
 
 function headScript(): string {
@@ -46,5 +48,24 @@ describe('index.html head script', () => {
     } finally {
       Object.defineProperty(window, 'localStorage', orig)
     }
+  })
+})
+
+describe('index.html site customisations', () => {
+  it('loads customization/load-customizations.js before the app module', () => {
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    const scripts = Array.from(doc.querySelectorAll('script[src]'))
+    const iCustom = scripts.findIndex((e) => e.getAttribute('src') === './customization/load-customizations.js')
+    const iMain = scripts.findIndex((e) => e.getAttribute('type') === 'module')
+    expect(iCustom).toBeGreaterThanOrEqual(0)
+    expect(scripts[iCustom].hasAttribute('type')).toBe(false)
+    expect(iMain).toBeGreaterThan(iCustom)
+  })
+
+  it('ships the customization file and pins MSAL 4.x to match the blank redirect page', () => {
+    expect(customizations).toContain('customDisabledMenuItems')
+    expect(customizations).toContain('customLocales')
+    const pkg = JSON.parse(pkgJson)
+    expect(pkg.dependencies['@azure/msal-browser']).toBe('4.28.2')
   })
 })
