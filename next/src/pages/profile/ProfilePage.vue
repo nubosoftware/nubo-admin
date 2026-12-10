@@ -8,12 +8,16 @@ import ActionMenu, { type ActionMenuItem } from '@/components/app/ActionMenu.vue
 import { useConfirm } from '@/composables/useConfirm'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
-import { createProfile, deleteProfile, getProfile, inviteProfile, updateProfile, type ProfileBody } from '@/api/profiles'
+import { createProfile, deleteProfile, getProfile, inviteProfile, updateProfile, type ProfileBody, type ProfileDetails } from '@/api/profiles'
 import { deleteStorage, getStorage } from '@/api/storage'
 import { enc } from '@/api/util'
 import { formatStorage } from '@/lib/format'
 import ProfileDetailsTab from './ProfileDetailsTab.vue'
 import ProfileDeleteDialog from './ProfileDeleteDialog.vue'
+import ProfileActivityTab from './ProfileActivityTab.vue'
+import ProfileAppsTab from './ProfileAppsTab.vue'
+import ProfileDevicesTab from './ProfileDevicesTab.vue'
+import ProfileGroupsTab from './ProfileGroupsTab.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -44,7 +48,7 @@ const tabLabels: Record<Tab, string> = {
 }
 
 const details = ref<Record<string, unknown>>({ isActive: true })
-const profile = ref<{ apps: unknown[]; devices: unknown[]; groups: unknown[] }>({ apps: [], devices: [], groups: [] })
+const profile = ref<Required<Pick<ProfileDetails, 'apps' | 'devices' | 'groups'>>>({ apps: [], devices: [], groups: [] })
 const generalSize = ref('')
 const totalSize = ref('')
 const saving = ref(false)
@@ -81,9 +85,14 @@ async function loadSizes(email: string) {
 }
 
 async function load() {
-  const email = id.value
   tab.value = 'details'
   setCrumbs()
+  await fetchProfile()
+}
+
+/** Reload profile data without touching the tab (after device/app mutations, inv §3.2 #1). */
+async function fetchProfile() {
+  const email = id.value
   if (!email) {
     details.value = { isActive: true }
     profile.value = { apps: [], devices: [], groups: [] }
@@ -233,10 +242,26 @@ const menuItems = computed<ActionMenuItem[]>(() => [
       @reset-general="resetStorage('general')"
       @reset-all="resetStorage('all')"
     />
-    <!-- Task 7 fills these: Activity / Apps / Devices / Groups (one component file each, using `profile` and `load`). -->
-    <div
+    <ProfileActivityTab
+      v-else-if="tab === 'activity'"
+      :email="id"
+      :details="details"
+    />
+    <ProfileAppsTab
+      v-else-if="tab === 'apps'"
+      :email="id"
+      :apps="profile.apps"
+      @reload="fetchProfile"
+    />
+    <ProfileDevicesTab
+      v-else-if="tab === 'devices'"
+      :email="id"
+      :devices="profile.devices"
+      @reload="fetchProfile"
+    />
+    <ProfileGroupsTab
       v-else
-      :data-test="`profile-content-${tab}`"
+      :groups="profile.groups"
     />
 
     <ProfileDeleteDialog
