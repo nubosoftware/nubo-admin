@@ -685,5 +685,8 @@
     "Logout": "Logout",
     "Login": "Login",
     "Group": "Group",
-    "About": "About"
+    "About": "About",
+    "Resend Unlock Email": "Resend Unlock Email",
+    "Show password": "Show password",
+    "Hide password": "Hide password"
 }

@@ -13,7 +13,7 @@ const NotMigrated = () => import('@/pages/NotMigrated.vue')
 /** Every route of the old admin, same paths and names. Only Home and Login are migrated in M0. */
 export const routes: RouteRecordRaw[] = [
   { path: '/', name: 'Home', component: () => import('@/pages/DashboardPlaceholder.vue'), meta: { titleKey: 'Dashboard', group: 'overview' } },
-  { path: '/Login', name: 'Login', component: () => import('@/pages/LoginPlaceholder.vue'), meta: { titleKey: 'Login' } },
+  { path: '/Login', name: 'Login', component: () => import('@/pages/LoginPage.vue'), meta: { titleKey: 'Login' } },
   { path: '/Profiles', name: 'Profiles', component: NotMigrated, meta: { titleKey: 'Profiles', group: 'users' } },
   { path: '/Profile/:id', name: 'ProfileEdit', component: NotMigrated, meta: { titleKey: 'Profile', group: 'users' } },
   { path: '/Profile/', name: 'Profile', component: NotMigrated, meta: { titleKey: 'Profile', group: 'users' } },
