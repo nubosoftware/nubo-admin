@@ -6,6 +6,7 @@ import type { ColumnDef } from '@tanstack/vue-table'
 import { RefreshCw, Trash2 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import DataTable from '@/components/app/DataTable.vue'
+import SectionCard from '@/components/app/SectionCard.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { deleteAppFromProfile, reinstallApp } from '@/api/apps'
 import type { ProfileDetails } from '@/api/profiles'
@@ -67,10 +68,10 @@ async function remove(a: App) {
 </script>
 
 <template>
-  <div class="grid gap-2">
-    <h2 class="text-lg font-medium">
-      {{ t('App List') }}
-    </h2>
+  <SectionCard
+    :title="t('App List')"
+    data-test="apps-card"
+  >
     <DataTable
       v-model:state="state"
       :columns="columns"
@@ -107,5 +108,5 @@ async function remove(a: App) {
         </div>
       </template>
     </DataTable>
-  </div>
+  </SectionCard>
 </template>

@@ -3,8 +3,10 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
-import PageHeader from '@/components/app/PageHeader.vue'
+import { Mail, UserPlus } from 'lucide-vue-next'
 import ActionMenu, { type ActionMenuItem } from '@/components/app/ActionMenu.vue'
+import PageTabs, { type PageTab } from '@/components/app/PageTabs.vue'
+import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/composables/useConfirm'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
@@ -61,6 +63,26 @@ const deleteOpen = ref(false)
 const title = computed(() =>
   isNew.value ? t('New Profile') : `${details.value.firstname ?? ''} ${details.value.lastname ?? ''}`.trim(),
 )
+const initials = computed(() => {
+  const f = String(details.value.firstname ?? '').trim()
+  const l = String(details.value.lastname ?? '').trim()
+  return ((f[0] ?? '') + (l[0] ?? '')).toUpperCase() || (id.value[0] ?? '').toUpperCase()
+})
+const on = (v: unknown) => v === true || v === 'true' || Number(v) === 1
+const enabled = computed(() => {
+  const a = details.value.isActive
+  return a === undefined ? true : on(a)
+})
+const online = computed(() => profile.value.devices.some((d) => on((d as { isOnline?: unknown }).isOnline)))
+// Counts come from the loaded profile; shown only once it loaded (no misleading 0 while loading).
+const pageTabs = computed<PageTab[]>(() =>
+  tabs.value.map((k) => ({
+    value: k,
+    label: t(tabLabels[k]),
+    count: loaded.value && (k === 'apps' || k === 'devices' || k === 'groups') ? profile.value[k].length : undefined,
+  })),
+)
+const tabModel = computed({ get: () => tab.value, set: (v: string) => (tab.value = v as Tab) })
 
 function setCrumbs() {
   ui.setBreadcrumbs([
@@ -208,42 +230,86 @@ async function resetStorage(kind: 'general' | 'all') {
 }
 
 const menuItems = computed<ActionMenuItem[]>(() => [
-  { label: t('Send invitation'), onSelect: invite, dataTest: 'profile-invite' },
   { label: t('Delete profile'), onSelect: () => (deleteOpen.value = true), destructive: true, dataTest: 'profile-delete' },
 ])
+const pill = 'inline-flex items-center gap-1.5 rounded-full border px-2 py-px text-xs font-medium'
 </script>
 
 <template>
-  <div data-test="profile-page">
-    <PageHeader :title="title">
-      <template
-        v-if="!isNew && canWrite && loaded"
-        #actions
-      >
-        <ActionMenu
-          :items="menuItems"
-          data-test="profile-menu"
-        />
-      </template>
-    </PageHeader>
-
+  <div
+    class="grid gap-4"
+    data-test="profile-page"
+  >
     <div
-      class="mb-4 inline-flex rounded-lg bg-muted p-1"
-      role="tablist"
+      class="rounded-xl border bg-card text-card-foreground"
+      data-test="profile-header"
     >
-      <button
-        v-for="k in tabs"
-        :key="k"
-        type="button"
-        role="tab"
-        :aria-selected="tab === k"
-        :data-test="`profile-tab-${k}`"
-        class="rounded-md px-3 py-1 text-sm font-medium"
-        :class="tab === k ? 'bg-background shadow-sm' : 'text-muted-foreground'"
-        @click="tab = k"
-      >
-        {{ t(tabLabels[k]) }}
-      </button>
+      <div class="flex flex-wrap items-center gap-4 px-6 py-5">
+        <div
+          class="grid size-12 shrink-0 place-items-center rounded-full bg-primary text-base font-semibold text-primary-foreground"
+          aria-hidden="true"
+          data-test="profile-avatar"
+        >
+          <UserPlus
+            v-if="isNew"
+            class="size-5"
+          />
+          <template v-else>
+            {{ initials }}
+          </template>
+        </div>
+        <div class="min-w-0">
+          <h1 class="truncate text-xl font-semibold tracking-tight">
+            {{ title }}
+          </h1>
+          <div
+            v-if="!isNew"
+            class="mt-0.5 flex flex-wrap items-center gap-2.5 text-sm text-muted-foreground"
+          >
+            <span class="truncate">{{ id }}</span>
+            <template v-if="loaded">
+              <span
+                :class="[pill, enabled ? 'border-success/35 bg-success/10 text-success' : 'border-destructive/35 bg-destructive/10 text-destructive']"
+                data-test="profile-badge-enabled"
+              >
+                <span class="size-1.5 rounded-full bg-current" />{{ t(enabled ? 'Enabled' : 'Disabled') }}
+              </span>
+              <span
+                :class="[pill, online ? 'border-success/35 bg-success/10 text-success' : 'text-foreground']"
+                data-test="profile-badge-online"
+              >
+                <span
+                  class="size-1.5 rounded-full"
+                  :class="online ? 'bg-current' : 'bg-muted-foreground'"
+                />{{ t(online ? 'Online' : 'Offline') }}
+              </span>
+            </template>
+          </div>
+        </div>
+        <div
+          v-if="!isNew && canWrite && loaded"
+          class="ms-auto flex items-center gap-2"
+        >
+          <Button
+            variant="outline"
+            data-test="profile-invite"
+            @click="invite"
+          >
+            <Mail class="size-4" />{{ t('Send invitation') }}
+          </Button>
+          <ActionMenu
+            :items="menuItems"
+            data-test="profile-menu"
+          />
+        </div>
+      </div>
+      <PageTabs
+        v-if="!isNew"
+        v-model="tabModel"
+        class="border-t"
+        :tabs="pageTabs"
+        data-test="profile-tab"
+      />
     </div>
 
     <ProfileDetailsTab

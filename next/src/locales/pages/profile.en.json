@@ -17,5 +17,14 @@
   "Notification Error": "Notification Error",
   "App deleted": "App deleted",
   "App re-installed": "App re-installed",
-  "Reinstall": "Reinstall"
+  "Reinstall": "Reinstall",
+  "Personal information": "Personal information",
+  "Name and contact details shown to administrators": "Name and contact details shown to administrators",
+  "Save changes": "Save changes",
+  "Account": "Account",
+  "Disabled profiles cannot sign in": "Disabled profiles cannot sign in",
+  "Data stored for this user on the platform": "Data stored for this user on the platform",
+  "Reset": "Reset",
+  "Total (incl. devices)": "Total (incl. devices)",
+  "Reset all": "Reset all"
 }

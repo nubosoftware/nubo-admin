@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import type { ColumnDef } from '@tanstack/vue-table'
 import DataTable from '@/components/app/DataTable.vue'
+import SectionCard from '@/components/app/SectionCard.vue'
 import { enc } from '@/api/util'
 import type { ProfileDetails } from '@/api/profiles'
 
@@ -31,12 +32,17 @@ function open(g: Group) {
 </script>
 
 <template>
-  <DataTable
-    :columns="columns"
-    :data="groups"
-    mode="client"
-    :row-key="(g) => `${g.groupName}|${g.adDomain ?? ''}`"
-    data-test="groups-table"
-    @row-click="open"
-  />
+  <SectionCard
+    :title="t('Groups')"
+    data-test="groups-card"
+  >
+    <DataTable
+      :columns="columns"
+      :data="groups"
+      mode="client"
+      :row-key="(g) => `${g.groupName}|${g.adDomain ?? ''}`"
+      data-test="groups-table"
+      @row-click="open"
+    />
+  </SectionCard>
 </template>

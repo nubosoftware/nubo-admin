@@ -5,6 +5,7 @@ import { toast } from 'vue-sonner'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { Button } from '@/components/ui/button'
 import DataTable from '@/components/app/DataTable.vue'
+import SectionCard from '@/components/app/SectionCard.vue'
 import StatusBadge from '@/components/app/StatusBadge.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { addDevice, deleteDevice, deviceAction, type DeviceAction } from '@/api/devices'
@@ -124,18 +125,22 @@ async function onAdd(name: string, uid: string) {
 </script>
 
 <template>
-  <div class="grid gap-3">
-    <div
+  <SectionCard
+    :title="t('Devices')"
+    data-test="devices-card"
+  >
+    <template
       v-if="canWrite"
-      class="flex justify-end"
+      #actions
     >
       <Button
+        size="sm"
         data-test="devices-add"
         @click="addOpen = true"
       >
         {{ t('Add Device') }}
       </Button>
-    </div>
+    </template>
     <DataTable
       :columns="columns"
       :data="devices"
@@ -223,5 +228,5 @@ async function onAdd(name: string, uid: string) {
       v-model:open="addOpen"
       @save="onAdd"
     />
-  </div>
+  </SectionCard>
 </template>

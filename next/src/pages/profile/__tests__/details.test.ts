@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { AxiosError } from 'axios'
 
 const h = vi.hoisted(() => ({
   get: vi.fn(),
@@ -92,16 +93,23 @@ beforeEach(() => {
 afterEach(() => w?.unmount())
 
 describe('new profile', () => {
-  it('shows only Details, email editable, bad email gives the message, Save PUTs', async () => {
+  it('same cards without tabs, Storage or badges; email editable, bad email gives the message, Save PUTs', async () => {
     await mountPage('')
-    expect(q('profile-tab-details').exists()).toBe(true)
-    for (const t of ['activity', 'apps', 'devices', 'groups']) expect(q(`profile-tab-${t}`).exists()).toBe(false)
+    for (const t of ['details', 'activity', 'apps', 'devices', 'groups']) expect(q(`profile-tab-${t}`).exists()).toBe(false)
+    expect(q('profile-header').text()).toContain('New Profile')
+    expect(q('profile-card-personal').exists()).toBe(true)
+    expect(q('profile-card-account').exists()).toBe(true)
+    expect(q('profile-card-storage').exists()).toBe(false)
+    expect(q('profile-badge-enabled').exists()).toBe(false)
+    expect(q('profile-badge-online').exists()).toBe(false)
+    expect(q('profile-invite').exists()).toBe(false)
     expect(q('profile-menu').exists()).toBe(false)
     expect(h.get).not.toHaveBeenCalled()
     expect(input('email').readOnly).toBe(false)
     await q('profile-field-firstname').setValue('A')
     await q('profile-field-lastname').setValue('B')
     await q('profile-field-email').setValue('bad')
+    await q('profile-enabled').trigger('click') // Account card fields are saved by the Personal card's Save
     await submit()
     expect(q('profile-field-email-error').text()).toBe('Email must be valid')
     expect(h.put).not.toHaveBeenCalled()
@@ -115,7 +123,7 @@ describe('new profile', () => {
       country: '',
       officePhone: '',
       mobilePhone: '',
-      isActive: true,
+      isActive: false,
     })
     expect(toast.success).toHaveBeenCalledWith('Profile Added', expect.anything())
     expect(h.replace).toHaveBeenCalledWith('/Profile/a.b%40x.com')
@@ -142,6 +150,13 @@ describe('existing profile', () => {
     expect(input('userName').readOnly).toBe(true)
     expect(q('profile-storage-total').text()).toBe('2.00 MB')
     expect(w.find('h1').text()).toBe('Ann Lee')
+    expect(q('profile-avatar').text()).toBe('AL')
+    expect(q('profile-header').text()).toContain('a+b@x.com')
+    expect(q('profile-badge-enabled').text()).toBe('Enabled')
+    expect(q('profile-badge-online').text()).toBe('Offline')
+    expect(q('profile-card-personal').text()).toContain('Office Number')
+    expect(q('profile-card-personal').text()).toContain('Mobile Number')
+    expect(q('profile-save').text()).toBe('Save changes')
     h.post.mockResolvedValue(ok)
     await q('profile-field-manager').setValue('Zed')
     await submit()
@@ -155,6 +170,53 @@ describe('existing profile', () => {
       isActive: true,
     })
     expect(toast.success).toHaveBeenCalledWith('Profile Saved', expect.anything())
+  })
+  it('header: Disabled and Online badges, tab counts from the loaded profile', async () => {
+    await mountPage('a@x.com', { '/profiles': 'rw' }, {})
+    w.unmount()
+    h.get.mockImplementation(async (url: string) => {
+      if (url.startsWith('api/storage/')) return storage
+      return {
+        ...details({ isActive: 0 }),
+        apps: [{ packageName: 'p1', appName: 'A' }, { packageName: 'p2', appName: 'B' }],
+        devices: [{ IMEI: 'd1', isOnline: 0 }, { IMEI: 'd2', isOnline: 1 }, { IMEI: 'd3', isOnline: 0 }],
+        groups: [{ groupName: 'All' }],
+      }
+    })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const s = useSessionStore()
+    s.isAuthenticated = true
+    s.permissions = { '/profiles': 'rw' }
+    w = mount(ProfilePage, { attachTo: document.body, global: { plugins: [pinia, i18n] } })
+    await flushPromises()
+    expect(q('profile-badge-enabled').text()).toBe('Disabled')
+    expect(q('profile-badge-online').text()).toBe('Online')
+    expect(q('profile-tab-apps-count').text()).toBe('2')
+    expect(q('profile-tab-devices-count').text()).toBe('3')
+    expect(q('profile-tab-groups-count').text()).toBe('1')
+    expect(q('profile-tab-details-count').exists()).toBe(false)
+    expect(q('profile-tab-details').attributes('aria-selected')).toBe('true')
+    await q('profile-tab-details').trigger('keydown', { key: 'ArrowRight' })
+    expect(q('profile-tab-activity').attributes('aria-selected')).toBe('true')
+  })
+  it('Cancel resets every card to the loaded values (incl. Enabled)', async () => {
+    await mountPage('a@x.com')
+    await q('profile-field-firstname').setValue('Zed')
+    await q('profile-enabled').trigger('click')
+    expect(q('profile-enabled').attributes('data-state')).toBe('unchecked')
+    await q('profile-cancel').trigger('click')
+    await flushPromises()
+    expect(input('firstname').value).toBe('Ann')
+    expect(q('profile-enabled').attributes('data-state')).toBe('checked')
+    expect(h.post).not.toHaveBeenCalled()
+  })
+  it('save failing with HTTP 403 toasts Error', async () => {
+    await mountPage('a@x.com')
+    vi.mocked(toast.error).mockClear()
+    h.post.mockRejectedValue(new AxiosError('forbidden', '403', undefined, undefined, { status: 403 } as never))
+    await submit()
+    expect(toast.error).toHaveBeenCalledWith('Error', expect.anything())
   })
   it('save with non-1 status toasts Error', async () => {
     await mountPage('a@x.com')
@@ -185,6 +247,8 @@ describe('read-only admin', () => {
     await mountPage('a@x.com', { '/profiles': 'r' })
     expect(input('firstname').disabled).toBe(true)
     expect(q('profile-save').exists()).toBe(false)
+    expect(q('profile-cancel').exists()).toBe(false)
+    expect(q('profile-invite').exists()).toBe(false)
     expect(q('profile-menu').exists()).toBe(false)
     expect(q('profile-reset-general').exists()).toBe(false)
     expect(q('profile-reset-all').exists()).toBe(false)
@@ -198,11 +262,10 @@ describe('menu, delete and resets', () => {
   }
   const body = (sel: string) => document.body.querySelector(`[data-test="${sel}"]`) as HTMLElement | null
 
-  it('invite calls PUT invite and toasts', async () => {
+  it('invite (header button) calls PUT invite and toasts', async () => {
     await mountPage('a+b@x.com')
     h.put.mockResolvedValue(ok)
-    await openMenu()
-    body('profile-invite')!.click()
+    await q('profile-invite').trigger('click')
     await flushPromises()
     expect(h.put).toHaveBeenCalledWith('api/profiles/a%2Bb%40x.com/invite')
     expect(toast.success).toHaveBeenCalledWith('Invitation sent', expect.anything())
@@ -322,6 +385,8 @@ describe('load safety (fix round 1)', () => {
       expect(saveDisabled()).toBe(true)
       expect((q('profile-reset-all').element as HTMLButtonElement).disabled).toBe(true)
       expect(q('profile-menu').exists()).toBe(false)
+      expect(q('profile-invite').exists()).toBe(false)
+      expect(q('profile-badge-enabled').exists()).toBe(false)
       await submit()
       await q('profile-save').trigger('click')
       expect(h.post).not.toHaveBeenCalled()

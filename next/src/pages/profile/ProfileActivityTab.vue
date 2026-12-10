@@ -6,6 +6,7 @@ import type { ColumnDef } from '@tanstack/vue-table'
 import { Button } from '@/components/ui/button'
 import DataTable from '@/components/app/DataTable.vue'
 import ReadonlyField from '@/components/app/ReadonlyField.vue'
+import SectionCard from '@/components/app/SectionCard.vue'
 import { getLogs, type LogRow } from '@/api/logs'
 import { sendTestNotification } from '@/api/notifications'
 import { formatDateTime } from '@/lib/format'
@@ -55,42 +56,51 @@ async function notify() {
 </script>
 
 <template>
-  <div class="grid gap-6">
-    <div class="grid max-w-3xl gap-4 sm:grid-cols-2">
-      <ReadonlyField
-        :label="t('Last Login')"
-        :value="when('lastActivityTime')"
-        data-test="activity-lastActivityTime"
-      />
-      <ReadonlyField
-        :label="t('Data Center')"
-        :value="text('dataCenter')"
-        data-test="activity-dataCenter"
-      />
-      <ReadonlyField
-        :label="t('Storage Usage')"
-        :value="text('storageUsage')"
-        data-test="activity-storageUsage"
-      />
-      <ReadonlyField
-        :label="t('EWS Subscription')"
-        :value="when('subscriptionUpdateDate')"
-        data-test="activity-subscriptionUpdateDate"
-      />
-    </div>
-    <div v-if="canWrite">
-      <Button
-        variant="outline"
-        data-test="activity-notify"
-        @click="notify"
+  <div class="grid gap-4">
+    <SectionCard
+      :title="t('Activity')"
+      data-test="activity-card"
+    >
+      <template
+        v-if="canWrite"
+        #actions
       >
-        {{ t('Notification Test') }}
-      </Button>
-    </div>
-    <div>
-      <h2 class="mb-2 text-lg font-medium">
-        {{ t('Activity Log') }}
-      </h2>
+        <Button
+          variant="outline"
+          size="sm"
+          data-test="activity-notify"
+          @click="notify"
+        >
+          {{ t('Notification Test') }}
+        </Button>
+      </template>
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ReadonlyField
+          :label="t('Last Login')"
+          :value="when('lastActivityTime')"
+          data-test="activity-lastActivityTime"
+        />
+        <ReadonlyField
+          :label="t('Data Center')"
+          :value="text('dataCenter')"
+          data-test="activity-dataCenter"
+        />
+        <ReadonlyField
+          :label="t('Storage Usage')"
+          :value="text('storageUsage')"
+          data-test="activity-storageUsage"
+        />
+        <ReadonlyField
+          :label="t('EWS Subscription')"
+          :value="when('subscriptionUpdateDate')"
+          data-test="activity-subscriptionUpdateDate"
+        />
+      </div>
+    </SectionCard>
+    <SectionCard
+      :title="t('Activity Log')"
+      data-test="activity-log-card"
+    >
       <DataTable
         v-model:state="state"
         :columns="columns"
@@ -101,6 +111,6 @@ async function notify() {
         :row-key="(r) => `${r.Time}|${r.ComponentType}|${r.Message}`"
         data-test="activity-logs"
       />
-    </div>
+    </SectionCard>
   </div>
 </template>
