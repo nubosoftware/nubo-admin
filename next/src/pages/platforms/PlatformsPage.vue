@@ -4,14 +4,15 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import type { ColumnDef } from '@tanstack/vue-table'
-import { Ban, Check, Play, Square } from 'lucide-vue-next'
+import { Ban, Check, Play, ShieldAlert, Square } from 'lucide-vue-next'
 import DataTable from '@/components/app/DataTable.vue'
+import EmptyState from '@/components/app/EmptyState.vue'
 import PageHeader from '@/components/app/PageHeader.vue'
 import StatusBadge from '@/components/app/StatusBadge.vue'
 import { Button } from '@/components/ui/button'
 import { useActions } from '@/composables/useActions'
 import { useConfirm } from '@/composables/useConfirm'
-import { usePolling } from '@/composables/usePolling'
+import { isForbidden, usePolling } from '@/composables/usePolling'
 import { disablePlatform, enablePlatform, listPlatforms, startPlatform, stopPlatform, type PlatformRow, type PlatId } from '@/api/platforms'
 import { isPlatformBusy, waitOperation, withPlatformBusy } from './longOps'
 import { bytes, fromNow, percent } from '@/lib/format'
@@ -66,15 +67,27 @@ async function refresh() {
     : []
   loading.value = false
 }
+// A 403 (e.g. a domain admin who opened /Platforms by URL) stops the loop: repeating it every 5 s cannot help.
+const denied = ref(false)
 const poll = usePolling(async () => {
   try {
     await refresh()
   } catch (e) {
     loading.value = false
+    if (isForbidden(e)) {
+      denied.value = true
+      poll.stop()
+      return
+    }
     throw e // backoff + retry in usePolling
   }
 }, { intervalMs: 5000 })
 poll.start()
+function retry() {
+  denied.value = false
+  loading.value = true
+  poll.start()
+}
 
 // Selection is kept by platID; the rows it refers to are always the freshest ones.
 const selectedRows = computed(() => rows.value.filter((r) => selected.value.includes(String(r.platID))))
@@ -277,7 +290,25 @@ const iconBtn = 'size-8'
         </Button>
       </template>
     </PageHeader>
+    <EmptyState
+      v-if="denied"
+      :icon="ShieldAlert"
+      :title="t('Not permitted')"
+      :description="t('Your administrator role does not allow viewing platforms.')"
+      data-test="platforms-denied"
+    >
+      <template #action>
+        <Button
+          variant="outline"
+          data-test="platforms-retry"
+          @click="retry"
+        >
+          {{ t('Retry') }}
+        </Button>
+      </template>
+    </EmptyState>
     <DataTable
+      v-else
       v-model:selected="selected"
       :columns="columns"
       :data="rows"

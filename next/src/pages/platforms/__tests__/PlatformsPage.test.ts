@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { AxiosError } from 'axios'
 
 const h = vi.hoisted(() => ({
   get: vi.fn(),
@@ -418,5 +419,27 @@ describe('PlatformsPage', () => {
     await q('platforms-start-new').trigger('click')
     await flushPromises()
     expect(h.put).toHaveBeenCalledTimes(2)
+  })
+
+  it('a 403 on the list stops polling and shows "not permitted" with Retry (no 5 s repeat)', async () => {
+    let denied = true
+    h.get.mockImplementation(async (url: string) => {
+      if (url === 'api/platforms') {
+        if (denied) throw new AxiosError('Forbidden', 'ERR_BAD_REQUEST', undefined, undefined, { status: 403 } as never)
+        return { status: 1, platforms: list }
+      }
+      throw new Error(url)
+    })
+    await mountPage()
+    expect(q('platforms-denied').exists()).toBe(true)
+    expect(q('platforms-table').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(30000)
+    expect(listCalls()).toBe(1)
+    denied = false
+    await q('platforms-retry').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    await flushPromises()
+    expect(q('platforms-denied').exists()).toBe(false)
+    expect(w.findAll('[data-test="platforms-table-row"]')).toHaveLength(3)
   })
 })

@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import type { ColumnDef } from '@tanstack/vue-table'
-import { Server, Square } from 'lucide-vue-next'
+import { Server, ShieldAlert, Square } from 'lucide-vue-next'
 import DataTable from '@/components/app/DataTable.vue'
 import DescriptionList from '@/components/app/DescriptionList.vue'
 import EmptyState from '@/components/app/EmptyState.vue'
@@ -15,7 +15,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useConfirm } from '@/composables/useConfirm'
-import { usePolling } from '@/composables/usePolling'
+import { isForbidden, usePolling } from '@/composables/usePolling'
 import { endSession, getPlatform, savePlatform, type PlatformDetails, type PlatformSession } from '@/api/platforms'
 import { enc } from '@/api/util'
 import { bytes, dateTimeSeconds, fromNow, percent } from '@/lib/format'
@@ -65,7 +65,19 @@ function fillFields(d: PlatformDetails) {
 /** Reads the platform; static fields are (re)filled on the first load and when `refill` (after Save), never by polls. */
 async function load(refill = false) {
   const my = gen
-  const d = await getPlatform(id.value)
+  let d: PlatformDetails
+  try {
+    d = await getPlatform(id.value)
+  } catch (e) {
+    if (my !== gen) return
+    if (isForbidden(e)) {
+      // 403: polling again every 10 s cannot help; show "not permitted" with Retry instead.
+      denied.value = true
+      poll.stop()
+      return
+    }
+    throw e
+  }
   if (my !== gen) return // stale: the platform changed meanwhile
   if (!ok(d)) {
     if (!loaded.value) notFound.value = true
@@ -78,6 +90,12 @@ async function load(refill = false) {
 }
 
 const poll = usePolling(() => load(), { intervalMs: 10_000, immediate: false })
+const denied = ref(false)
+function retry() {
+  denied.value = false
+  load().catch(() => undefined)
+  poll.start()
+}
 
 watch(
   id,
@@ -85,6 +103,7 @@ watch(
     gen++
     loaded.value = false
     notFound.value = false
+    denied.value = false
     details.value = null
     ip.value = vmname.value = ''
     sendLogs.value = false
@@ -188,7 +207,24 @@ const columns = computed<ColumnDef<PlatformSession>[]>(() => [
     data-test="platform-page"
   >
     <EmptyState
-      v-if="notFound"
+      v-if="denied"
+      :icon="ShieldAlert"
+      :title="t('Not permitted')"
+      :description="t('Your administrator role does not allow viewing platforms.')"
+      data-test="platform-denied"
+    >
+      <template #action>
+        <Button
+          variant="outline"
+          data-test="platform-retry"
+          @click="retry"
+        >
+          {{ t('Retry') }}
+        </Button>
+      </template>
+    </EmptyState>
+    <EmptyState
+      v-else-if="notFound"
       :icon="Server"
       :title="t('Platform not found')"
     />

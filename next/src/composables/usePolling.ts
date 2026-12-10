@@ -18,6 +18,11 @@ export function isNetworkError(e: unknown): boolean {
   return axios.isAxiosError(e) && (!e.response || e.code === 'ERR_NETWORK')
 }
 
+/** The server answered 403 (the admin's role may not read this): polling again will not help. */
+export function isForbidden(e: unknown): boolean {
+  return axios.isAxiosError(e) && e.response?.status === 403
+}
+
 /**
  * One polling loop: calls never overlap, a re-`start()` replaces the loop, network errors back off (x2 up to
  * `maxBackoffMs`) and keep polling (other errors keep the interval), a restart waits for an in-flight call, success resets the delay, and the loop stops with the owning scope.

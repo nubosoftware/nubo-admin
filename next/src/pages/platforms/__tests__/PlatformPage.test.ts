@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { AxiosError } from 'axios'
 
 const h = vi.hoisted(() => ({
   get: vi.fn(),
@@ -161,5 +162,21 @@ describe('PlatformPage', () => {
     expect(toast.success).toHaveBeenCalledWith('Static Parameters Saved', expect.anything())
     expect(toast.error).not.toHaveBeenCalled()
     expect((q('platform-ip').element as HTMLInputElement).value).toBe('9.9.9.9')
+  })
+
+  it('a 403 stops polling and shows "not permitted" with Retry (no 10 s repeat)', async () => {
+    h.get.mockRejectedValue(new AxiosError('Forbidden', 'ERR_BAD_REQUEST', undefined, undefined, { status: 403 } as never))
+    await mountPage()
+    expect(q('platform-denied').exists()).toBe(true)
+    expect(q('platform-header').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(getCalls()).toBe(1)
+    h.get.mockReset()
+    h.get.mockImplementation(async () => server)
+    await q('platform-retry').trigger('click')
+    await vi.advanceTimersByTimeAsync(0)
+    await flushPromises()
+    expect(q('platform-denied').exists()).toBe(false)
+    expect(q('platform-header').text()).toContain('7')
   })
 })
