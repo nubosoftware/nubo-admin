@@ -1,0 +1,39 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+type I18nModule = typeof import('@/i18n')
+
+async function loadModule(custom?: Record<string, Record<string, unknown>>): Promise<I18nModule> {
+  vi.resetModules()
+  if (custom) window.customLocales = custom
+  else delete window.customLocales
+  return await import('@/i18n')
+}
+
+describe('i18n', () => {
+  beforeEach(() => {
+    document.documentElement.removeAttribute('dir')
+  })
+
+  afterEach(() => {
+    delete window.customLocales
+  })
+
+  it('translates a bundled English key', async () => {
+    const { default: i18n } = await loadModule()
+    expect(i18n.global.t('Dashboard')).toBe('Dashboard')
+  })
+
+  it('merges window.customLocales into the messages of that locale', async () => {
+    const { default: i18n } = await loadModule({ en: { Foo: 'Bar' } })
+    expect(i18n.global.t('Foo')).toBe('Bar')
+    expect(i18n.global.t('Dashboard')).toBe('Dashboard')
+  })
+
+  it('sets document dir to rtl for Hebrew (iw) and ltr otherwise', async () => {
+    const { setLocale } = await loadModule()
+    setLocale('iw')
+    expect(document.documentElement.dir).toBe('rtl')
+    setLocale('en')
+    expect(document.documentElement.dir).toBe('ltr')
+  })
+})
