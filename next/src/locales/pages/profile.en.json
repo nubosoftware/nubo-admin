@@ -1,1 +1,18 @@
-{}
+{
+  "Enabled": "Enabled",
+  "General Storage Size": "General Storage Size",
+  "Total Storage Size": "Total Storage Size",
+  "Reset General Storage": "Reset General Storage",
+  "Reset All Storage": "Reset All Storage",
+  "Office Phone": "Office Phone",
+  "Mobile Phone": "Mobile Phone",
+  "N/A": "N/A",
+  "General storage data reset successfully": "General storage data reset successfully",
+  "All storage data reset successfully": "All storage data reset successfully",
+  "Error resetting general storage data": "Error resetting general storage data",
+  "Error resetting all storage data": "Error resetting all storage data",
+  "Are you sure you want to reset general storage data?": "Are you sure you want to reset general storage data?",
+  "This will permanently delete all general storage data for this user (excluding device storage).": "This will permanently delete all general storage data for this user (excluding device storage).",
+  "Are you sure you want to reset all storage data?": "Are you sure you want to reset all storage data?",
+  "This will permanently delete ALL storage data for this user, including general storage and all device storage.": "This will permanently delete ALL storage data for this user, including general storage and all device storage."
+}
