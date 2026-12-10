@@ -1,1 +1,15 @@
-{}
+{
+    "Dashboard subtitle": "What is happening in your organization right now",
+    "Users online": "Users online",
+    "Platforms running": "Platforms running",
+    "Devices online": "Devices online",
+    "Storage used": "Storage",
+    "GB used out of": "GB used out of {total} GB",
+    "Online sessions over time": "Online sessions over time",
+    "Devices by model": "Devices by model",
+    "Devices by model subtitle": "Top 10 models, online and offline",
+    "No data yet": "No data yet",
+    "Dashboard load failed": "Could not load the dashboard",
+    "Dashboard load failed hint": "Check your connection and try again.",
+    "Retry": "Retry"
+}
