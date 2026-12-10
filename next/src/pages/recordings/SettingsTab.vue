@@ -37,7 +37,7 @@ async function loadOrg() {
     if (Number(d.status) !== 1) return
     const org = d.orgs?.length === 1 ? d.orgs[0] : undefined
     details.value = org ?? { maindomain: session.mainDomain }
-    recordAll.value = !!org?.recordingall
+    recordAll.value = Number(org?.recordingall) === 1
     retention.value = org?.recordingretentiondays == null ? '' : String(org.recordingretentiondays)
     loaded.value = !!org
   } catch {
@@ -146,7 +146,7 @@ const recorded = computed(() => new Set(profiles.value.map((p) => p.email)))
         </div>
         <Button
           type="submit"
-          :disabled="saving"
+          :disabled="saving || !loaded"
           data-test="rec-save"
         >
           {{ t('Save') }}

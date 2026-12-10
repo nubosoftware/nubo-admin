@@ -73,6 +73,13 @@ describe('MediaPlayer', () => {
     expect(instances[0].destroy).toHaveBeenCalledTimes(1)
   })
 
+  it('rebuilds when only startTime changes', async () => {
+    const w = mk()
+    await w.setProps({ startTime: '2026-02-02T10:00:00.000Z' })
+    expect(instances).toHaveLength(2)
+    expect(instances[0].destroy).toHaveBeenCalledTimes(1)
+  })
+
   it('rebuilds (destroying the old one) when src changes, and never leaks', async () => {
     const w = mk()
     await w.setProps({ src: '/api/y.mp4' })

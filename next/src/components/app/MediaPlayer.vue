@@ -56,7 +56,7 @@ function create() {
 }
 
 onMounted(create)
-watch(() => props.src, () => {
+watch(() => [props.src, props.startTime], () => {
   destroy()
   create()
 })

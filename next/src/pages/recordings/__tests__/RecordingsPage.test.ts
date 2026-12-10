@@ -293,8 +293,15 @@ describe('Settings tab', () => {
   it('save is off until the org loaded (never posts a blank org)', async () => {
     getOrg.mockResolvedValue({ status: 0 })
     await settings()
+    expect($('[data-test="rec-save"]')!.hasAttribute('disabled')).toBe(true)
     await click('[data-test="rec-save"]')
     expect(saveOrg).not.toHaveBeenCalled()
+  })
+
+  it('recordingall "0" (string) is not record-all', async () => {
+    getOrg.mockResolvedValue({ status: 1, orgs: [{ maindomain: 'nubo0.com', recordingall: '0' }] })
+    await settings()
+    expect($('[data-test="rec-profiles"]')).not.toBeNull()
   })
 
   it('a save error toasts Error', async () => {
