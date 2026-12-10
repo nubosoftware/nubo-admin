@@ -37,6 +37,15 @@ function parseJson<T>(key: string, fallback: T): T {
   }
 }
 
+// crypto.randomUUID is secure-context only; getRandomValues works over plain http too
+function uuidv4(): string {
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6]! & 0x0f) | 0x40
+  b[8] = (b[8]! & 0x3f) | 0x80
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
+
 const str = (key: string): string => localStorage.getItem(key) ?? ''
 
 export const useSessionStore = defineStore('session', {
@@ -115,7 +124,7 @@ export const useSessionStore = defineStore('session', {
       this.orgs = Array.isArray(orgs) ? (orgs as Org[]) : []
       this.deviceid = str('deviceid')
       if (!this.deviceid) {
-        this.deviceid = crypto.randomUUID()
+        this.deviceid = uuidv4()
         localStorage.setItem('deviceid', this.deviceid)
       }
       this.deviceName = str('deviceName')

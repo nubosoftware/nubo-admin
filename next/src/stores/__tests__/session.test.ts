@@ -26,9 +26,13 @@ describe('checkPermission', () => {
     expect(s.checkPermission('/profiles', 'r')).toBe(true)
     expect(s.checkPermission('@/', 'rw')).toBe(true)
   })
-  it('"@/" without rw does not grant "@/"', () => {
+  it('"/" r does not grant "@/" rw', () => {
     const s = authed({ '/': 'r' })
     expect(s.checkPermission('@/', 'rw')).toBe(false)
+  })
+  it('"@/" r takes precedence as root over "/" rw', () => {
+    const s = authed({ '@/': 'r', '/': 'rw' })
+    expect(s.checkPermission('/apps', 'r')).toBe(false)
   })
   it('"/" rw grants /apps r', () => {
     expect(authed({ '/': 'rw' }).checkPermission('/apps', 'r')).toBe(true)
@@ -69,6 +73,17 @@ describe('load', () => {
     expect(localStorage.getItem('deviceid')).toBe(s.deviceid)
     expect(s.deviceName).not.toBe('')
     expect(localStorage.getItem('deviceName')).toBe(s.deviceName)
+  })
+  it('works when crypto.randomUUID is unavailable (plain http)', () => {
+    const orig = crypto.randomUUID
+    Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })
+    try {
+      const s = useSessionStore()
+      s.load()
+      expect(s.deviceid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    } finally {
+      Object.defineProperty(crypto, 'randomUUID', { value: orig, configurable: true })
+    }
   })
   it('survives corrupt JSON', () => {
     localStorage.setItem('permissions', '{bad')
