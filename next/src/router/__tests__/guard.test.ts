@@ -76,4 +76,12 @@ describe('breadcrumbs reset', () => {
     await r.push('/Message')
     expect(ui.breadcrumbs).toEqual([])
   })
+  it('keeps breadcrumbs on same-route navigation', async () => {
+    const r = setup(true)
+    const ui = useUiStore()
+    await r.push('/About')
+    ui.setBreadcrumbs([{ title: 'Nubo', to: '/' }, { title: 'About' }])
+    await r.push({ path: '/About', query: { a: '1' } })
+    expect(ui.breadcrumbs).toHaveLength(2)
+  })
 })

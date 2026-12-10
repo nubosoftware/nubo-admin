@@ -14,8 +14,10 @@ export function createAppRouter(history: RouterHistory = createWebHashHistory())
     }
   })
   // Pages set breadcrumbs after load; clear them so the next page starts from route meta.
-  router.afterEach(() => {
-    useUiStore().setBreadcrumbs([])
+  // Only when the route record changes: same-route navigation (query/hash/param) reuses the page,
+  // whose setup does not run again, so its crumbs must stay.
+  router.afterEach((to, from) => {
+    if (to.name !== from.name) useUiStore().setBreadcrumbs([])
   })
   return router
 }
