@@ -25,7 +25,7 @@ vi.mock('@/components/app/stickyToast', () => ({ stickyToast: (...a: unknown[]) 
 vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import PlatformsPage from '@/pages/platforms/PlatformsPage.vue'
-import { MAX_ATTEMPTS, resetLongOps } from '@/pages/platforms/longOps'
+import { MAX_FAILURES, MAX_TOTAL_MS, resetLongOps } from '@/pages/platforms/longOps'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
 import { toast } from 'vue-sonner'
@@ -280,7 +280,7 @@ describe('PlatformsPage', () => {
     const good = waitOperation('good', 'Good op')
     await vi.advanceTimersByTimeAsync(5000)
     await expect(good).resolves.toBe(true)
-    await vi.advanceTimersByTimeAsync(5000 * (MAX_ATTEMPTS + 1))
+    await vi.advanceTimersByTimeAsync(5000 * (MAX_FAILURES + 1))
     await expect(bad).resolves.toBe(false)
     expect(h.sticky).toHaveBeenCalledWith(expect.objectContaining({ title: 'Bad op', tone: 'error' }))
   })
@@ -292,5 +292,50 @@ describe('PlatformsPage', () => {
     expect(ids()).toEqual(['3', '1', '2'])
     await q('platforms-table-sort-uptime').trigger('click')
     expect(ids()).toEqual(['1', '3', '2'])
+  })
+
+  it('in-progress polls do not count toward the failure cap; the overall 30 min limit ends them', async () => {
+    const { waitOperation } = await import('@/pages/platforms/longOps')
+    h.get.mockImplementation(async () => ({ status: 50 }))
+    const p = waitOperation('slow', 'Slow op')
+    let settled = false
+    void p.then(() => (settled = true))
+    await vi.advanceTimersByTimeAsync(5000 * (MAX_FAILURES + 5)) // 10+ minutes of "in progress"
+    expect(settled).toBe(false)
+    await vi.advanceTimersByTimeAsync(MAX_TOTAL_MS)
+    await expect(p).resolves.toBe(false)
+    expect(h.sticky).toHaveBeenCalledWith(expect.objectContaining({ title: 'Slow op', tone: 'error' }))
+  })
+
+  it('logout stops tracking: pending resolves false, one notice, no further calls', async () => {
+    const { waitOperation } = await import('@/pages/platforms/longOps')
+    h.get.mockImplementation(async () => ({ status: 50 }))
+    await mountPage()
+    const p = waitOperation('t1', 'Op')
+    await vi.advanceTimersByTimeAsync(5000)
+    useSessionStore().logout()
+    await expect(p).resolves.toBe(false)
+    expect(h.sticky).toHaveBeenCalledTimes(1)
+    expect(h.sticky).toHaveBeenCalledWith(expect.objectContaining({ title: 'Operation tracking stopped' }))
+    const calls = h.get.mock.calls.filter((c) => String(c[0]).startsWith('api/longOperations/')).length
+    await vi.advanceTimersByTimeAsync(20000)
+    expect(h.get.mock.calls.filter((c) => String(c[0]).startsWith('api/longOperations/')).length).toBe(calls)
+  })
+
+  it('an organization switch stops tracking; nothing pending means no notice', async () => {
+    const { waitOperation } = await import('@/pages/platforms/longOps')
+    h.get.mockImplementation(async () => ({ status: 50 }))
+    await mountPage()
+    useSessionStore().mainDomain = 'idle.example'
+    await flushPromises()
+    expect(h.sticky).not.toHaveBeenCalled()
+    const p = waitOperation('t2', 'Op')
+    await vi.advanceTimersByTimeAsync(5000)
+    useSessionStore().mainDomain = 'other.example'
+    await expect(p).resolves.toBe(false)
+    expect(h.sticky).toHaveBeenCalledTimes(1)
+    const calls = h.get.mock.calls.filter((c) => String(c[0]).startsWith('api/longOperations/')).length
+    await vi.advanceTimersByTimeAsync(20000)
+    expect(h.get.mock.calls.filter((c) => String(c[0]).startsWith('api/longOperations/')).length).toBe(calls)
   })
 })

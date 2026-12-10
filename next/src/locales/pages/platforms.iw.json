@@ -13,5 +13,6 @@
   "End session description": "The user's session on this platform will be terminated.",
   "Platform type": "Platform type",
   "Static Parameters": "Static Parameters",
-  "Platform status": "Platform status"
+  "Platform status": "Platform status",
+  "Operation tracking stopped": "Operation tracking stopped"
 }

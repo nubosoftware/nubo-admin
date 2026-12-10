@@ -1,18 +1,22 @@
-import { effectScope } from 'vue'
+import { effectScope, watch, type WatchHandle } from 'vue'
 import { stickyToast } from '@/components/app/stickyToast'
 import { usePolling } from '@/composables/usePolling'
 import { getLongOperation } from '@/api/longOperations'
+import i18n from '@/i18n'
+import { useSessionStore } from '@/stores/session'
 
 /**
  * App-level tracker of long operations (start/stop). It outlives the Platforms page, so a stop-then-disable still
  * completes (and its sticky toast shows) after the admin navigates away. One loop (usePolling in a detached scope).
  */
 const INTERVAL_MS = 5000
-export const MAX_ATTEMPTS = 120 // 10 minutes per token
+export const MAX_FAILURES = 120 // failed/thrown polls per token (in-progress polls do not count)
+export const MAX_TOTAL_MS = 30 * 60_000 // overall limit per token
 
 interface Pending {
   title: string
-  attempts: number
+  failures: number
+  startedAt: number
   resolve: (ok: boolean) => void
 }
 const pending = new Map<string, Pending>()
@@ -20,7 +24,6 @@ const scope = effectScope(true)
 
 async function tick() {
   for (const [token, p] of [...pending]) {
-    p.attempts++
     try {
       const r = await getLongOperation(token)
       if (Number(r.status) !== 50) {
@@ -31,9 +34,9 @@ async function tick() {
         continue
       }
     } catch {
-      /* transient: retried on the next round, other tokens are unaffected */
+      p.failures++ // transient: retried next round, other tokens are unaffected
     }
-    if (p.attempts >= MAX_ATTEMPTS && pending.delete(token)) {
+    if ((p.failures >= MAX_FAILURES || Date.now() - p.startedAt >= MAX_TOTAL_MS) && pending.delete(token)) {
       stickyToast({ title: p.title, tone: 'error' })
       p.resolve(false)
     }
@@ -43,17 +46,38 @@ async function tick() {
 
 const poll = scope.run(() => usePolling(tick, { intervalMs: INTERVAL_MS, immediate: false }))!
 
-/** Resolves true when the operation finished with status 1; false on failure or after MAX_ATTEMPTS. */
+// Tracking ends with the admin session: logout or an organization switch drops everything pending.
+let watched: ReturnType<typeof useSessionStore> | undefined
+let handle: WatchHandle | undefined
+function watchSession() {
+  const store = useSessionStore()
+  if (store === watched) return
+  handle?.stop()
+  watched = store
+  handle = scope.run(() =>
+    watch(
+      () => [store.isAuthenticated, store.mainDomain] as const,
+      (now, old) => {
+        if (now[0] !== old[0] || now[1] !== old[1]) resetLongOps(true)
+      },
+    ),
+  )
+}
+
+/** Resolves true when the operation finished with status 1; false on failure, timeout or session end. */
 export function waitOperation(token: string, title: string): Promise<boolean> {
+  watchSession()
   return new Promise((resolve) => {
-    pending.set(token, { title, attempts: 0, resolve })
+    pending.set(token, { title, failures: 0, startedAt: Date.now(), resolve })
     if (!poll.running.value) poll.start()
   })
 }
 
-/** Test helper: drop everything pending. */
-export function resetLongOps() {
+/** Stop polling and resolve everything pending as failed; one sticky notice when `notify` and something was pending. */
+export function resetLongOps(notify = false) {
   poll.stop()
+  const had = pending.size > 0
   for (const p of pending.values()) p.resolve(false)
   pending.clear()
+  if (notify && had) stickyToast({ title: i18n.global.t('Operation tracking stopped'), tone: 'error' })
 }
