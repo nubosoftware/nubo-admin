@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
 const h = vi.hoisted(() => ({
@@ -30,6 +30,7 @@ import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 
+enableAutoUnmount(afterEach)
 const ok = (o: object = {}) => ({ status: '1', ...o })
 const people = [
   { email: 'me@nubo0.com', firstName: 'Me', lastName: 'Self' },
@@ -221,17 +222,18 @@ describe('AdminPage', () => {
   })
 
   it('a slow response for a does not overwrite b', async () => {
-    let release!: (v: unknown) => void
+    const pendingA: ((v: unknown) => void)[] = []
     h.get.mockImplementation((url: string) =>
       url.endsWith('a%40nubo0.com')
-        ? new Promise((r) => { release = r })
+        ? new Promise((r) => { pendingA.push(r) })
         : Promise.resolve(ok({ details: { admin: { permissions: JSON.stringify({ '/reports': 'r' }) } } })))
     h.route.params = { email: 'a@nubo0.com' }
     const w = mountPage(AdminPage, setup())
     await flushPromises()
+    expect(h.get.mock.calls.filter((c) => String(c[0]).endsWith('a%40nubo0.com'))).toHaveLength(1)
     h.route.params = { email: 'b@nubo0.com' }
     await flushPromises()
-    release(ok({ details: { admin: { permissions: JSON.stringify({ '/profiles': 'rw' }) } } }))
+    pendingA[0]!(ok({ details: { admin: { permissions: JSON.stringify({ '/profiles': 'rw' }) } } }))
     await flushPromises()
     expect(w.find('[data-test="admin-module-profiles"]').attributes('data-state')).toBe('unchecked')
     expect(w.find('[data-test="admin-module-reports"]').attributes('data-state')).toBe('checked')

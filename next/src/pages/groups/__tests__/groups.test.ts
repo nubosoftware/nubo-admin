@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
 const h = vi.hoisted(() => ({
@@ -30,6 +30,7 @@ import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 
+enableAutoUnmount(afterEach)
 const ok = (o: object = {}) => ({ status: '1', ...o })
 const people = [
   { email: 'a@nubo0.com', firstName: 'Ann', lastName: 'Adler' },
@@ -269,16 +270,17 @@ describe('GroupPage', () => {
   })
 
   it('a stale members response does not overwrite the new group', async () => {
-    let release!: (v: unknown) => void
+    const pendingA: ((v: unknown) => void)[] = []
     h.get.mockImplementation((url: string) =>
       url === 'api/groups/a'
-        ? new Promise((r) => { release = r })
+        ? new Promise((r) => { pendingA.push(r) })
         : Promise.resolve(ok({ profiles: [people[1]] })))
     const w = mountPage(GroupPage, setup({ groupName: 'a' }))
     await flushPromises()
+    expect(h.get.mock.calls.filter((c) => c[0] === 'api/groups/a')).toHaveLength(1)
     h.route.params = { groupName: 'b' }
     await flushPromises()
-    release(ok({ profiles: [people[0]] }))
+    pendingA[0]!(ok({ profiles: [people[0]] }))
     await flushPromises()
     expect(w.findAll('[data-test="group-members-row"]').map((r) => r.text())).toEqual([expect.stringContaining('b@nubo0.com')])
     w.unmount()
