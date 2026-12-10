@@ -179,6 +179,7 @@ describe('Devices tab', () => {
     expect(d1!.text()).toContain('Online')
     expect(d2!.text()).toContain('Offline')
     expect(d3!.text()).toContain('Disabled')
+    expect(d3!.text()).not.toContain('Offline') // offline + disabled shows only Disabled
   })
   it('read-only admin: no actions, no Add Device', async () => {
     await mountPage({ '/profiles': 'r' })

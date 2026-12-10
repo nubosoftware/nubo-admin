@@ -151,7 +151,7 @@ async function onAdd(name: string, uid: string) {
             :label="t('Online')"
           />
           <StatusBadge
-            v-else
+            v-else-if="on(row.isActive)"
             tone="neutral"
             :label="t('Offline')"
           />
