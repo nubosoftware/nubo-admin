@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import axios from 'axios'
 import MockAdapter from 'axios-mock-adapter'
 import { api, http } from '@/api/client'
 import { useSessionStore } from '@/stores/session'
@@ -44,6 +45,12 @@ describe('api client', () => {
     mock.onGet('api/down').networkError()
     await expect(api.get('api/down')).rejects.toBeTruthy()
     expect(useUiStore().networkError).toBe(true)
+  })
+
+  it('a cancelled request does not set ui.networkError', async () => {
+    mock.onGet('api/slow').reply(() => Promise.reject(new axios.CanceledError('cancelled')))
+    await expect(api.get('api/slow')).rejects.toBeTruthy()
+    expect(useUiStore().networkError).toBe(false)
   })
 
   it('HTTP 500 rejects without networkError', async () => {

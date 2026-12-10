@@ -52,6 +52,20 @@ describe('routes', () => {
   })
 })
 
+describe('M1 page routes', () => {
+  const pages: Record<string, string[]> = {
+    Home: ['/'], Profiles: ['Profiles'], ProfileEdit: ['Profile'], Profile: ['Profile'], Groups: ['Groups'],
+    GroupAD: ['Group'], GroupName: ['Group'], Group: ['Group'], Admins: ['Admins'], Admin: ['Admin'],
+    Orgs: ['Orgs'], OrgDomain: ['Org'], Org: ['Org'],
+  }
+  it.each(Object.keys(pages))('%s lazy-loads a stub page, not NotMigrated', async (name) => {
+    const route = routes.find((r) => r.name === name)!
+    const mod = await (route.component as () => Promise<{ default: { __file?: string } }>)()
+    expect(mod.default.__file ?? '').not.toContain('NotMigrated')
+    expect(mod.default.__file ?? '').toMatch(/pages\/(dashboard|profiles|profile|groups|admins|orgs)\//)
+  })
+})
+
 describe('breadcrumbs reset', () => {
   it('afterEach clears ui.breadcrumbs on navigation', async () => {
     const r = setup(true)

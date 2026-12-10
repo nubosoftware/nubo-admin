@@ -36,4 +36,11 @@ describe('i18n', () => {
     setLocale('en')
     expect(document.documentElement.dir).toBe('ltr')
   })
+
+  it('resolves a key from a per-area pages file and lets customLocales override it', async () => {
+    const { loadMessages } = await loadModule()
+    expect((loadMessages(undefined, { './locales/pages/zz.en.json': { default: { PagesKey: 'From page' } } }).en as Record<string, string>).PagesKey).toBe('From page')
+    const over = loadMessages({ en: { PagesKey: 'Site' } }, { './locales/pages/zz.en.json': { default: { PagesKey: 'From page' } } })
+    expect((over.en as Record<string, string>).PagesKey).toBe('Site')
+  })
 })

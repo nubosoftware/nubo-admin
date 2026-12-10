@@ -17,6 +17,8 @@ http.interceptors.response.use(
   (res) => res,
   (err) => {
     // No response at all = request failed / no reply; HTTP error statuses are not network errors.
+    // A cancelled request (navigation away, superseded search) is not a network failure.
+    if (axios.isCancel(err) || err?.code === 'ERR_CANCELED') return Promise.reject(err)
     if (axios.isAxiosError(err) && !err.response) useUiStore().networkError = true
     return Promise.reject(err)
   },
