@@ -6,11 +6,13 @@ import { nextTick, ref, type Ref } from 'vue'
 const h = vi.hoisted(() => ({ query: undefined as unknown as Ref<string> }))
 const profiles = ref<{ email: string; firstName?: string; lastName?: string }[]>([])
 const groups = ref<{ groupName: string; adDomain?: string }[]>([])
+const apps = ref<{ appName?: string; packageName: string }[]>([])
+const platforms = ref<{ platID: string | number; params?: { platname?: string } }[]>([])
 const orgs = ref<{ maindomain: string; orgname?: string }[]>([])
 vi.mock('@/composables/useEntitySearch', () => ({
   useEntitySearch: (q: Ref<string>) => {
     h.query = q
-    return { profiles, groups, orgs, loading: ref(false) }
+    return { profiles, groups, orgs, apps, platforms, loading: ref(false) }
   },
 }))
 const push = vi.fn()
@@ -27,6 +29,8 @@ beforeEach(() => {
   profiles.value = []
   groups.value = []
   orgs.value = []
+  apps.value = []
+  platforms.value = []
   push.mockReset()
   Element.prototype.scrollIntoView = vi.fn()
 })
@@ -82,6 +86,25 @@ describe('CommandPalette', () => {
     await w.setProps({ open: false })
     await flushPromises()
     expect(h.query.value).toBe('')
+    w.unmount()
+  })
+  it('navigates to an app with an encoded package name', async () => {
+    const w = await openPalette()
+    await type('com')
+    apps.value = [{ appName: 'Chrome', packageName: 'com.a/b' }]
+    await flushPromises(); await nextTick()
+    q('[data-test="cmdk-app"]')!.click(); await flushPromises()
+    expect(push).toHaveBeenCalledWith('/App/com.a%2Fb')
+    w.unmount()
+  })
+  it('navigates to a platform with an encoded id', async () => {
+    const w = await openPalette()
+    await type('x')
+    platforms.value = [{ platID: 'x y', params: { platname: 'Alpha' } }]
+    await flushPromises(); await nextTick()
+    expect(q('[data-test="cmdk-platform-name"]')!.textContent).toBe('Alpha')
+    q('[data-test="cmdk-platform"]')!.click(); await flushPromises()
+    expect(push).toHaveBeenCalledWith('/Platform/x%20y')
     w.unmount()
   })
 })

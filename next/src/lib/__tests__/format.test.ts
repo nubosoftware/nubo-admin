@@ -22,3 +22,36 @@ describe('formatDateTime', () => {
   it('formats', () => expect(formatDateTime('2026-03-04T10:20:00')).toMatch(/2026/))
   it('invalid returns input', () => expect(formatDateTime('garbage')).toBe('garbage'))
 })
+
+import { bytes, dateTimeSeconds, fromNow, percent } from '@/lib/format'
+describe('bytes (printMem)', () => {
+  it('units', () => {
+    expect(bytes(512)).toBe('512 bytes')
+    expect(bytes(2048)).toBe('2.0 kb')
+    expect(bytes(5 * 1024 * 1024)).toBe('5.0 mb')
+    expect(bytes(3.5 * 1024 ** 3)).toBe('3.5 gb')
+  })
+  it('NaN/empty -> empty', () => {
+    expect(bytes(NaN)).toBe('')
+    expect(bytes(undefined)).toBe('')
+  })
+})
+describe('percent', () => {
+  it('one decimal', () => expect(percent(12.345)).toBe('12.3%'))
+  it('string number', () => expect(percent('7')).toBe('7.0%'))
+  it('invalid -> empty', () => expect(percent(undefined)).toBe(''))
+})
+describe('fromNow', () => {
+  it('relative', () => {
+    const now = new Date('2026-12-10T12:00:00Z')
+    expect(fromNow(new Date('2026-12-10T10:00:00Z'), now)).toBe('about 2 hours ago')
+    expect(fromNow('', now)).toBe('')
+  })
+})
+describe('dateTimeSeconds', () => {
+  it('has seconds', () => expect(dateTimeSeconds('2026-03-04T10:20:33')).toMatch(/10:20:33/))
+  it('empty / invalid', () => {
+    expect(dateTimeSeconds(null)).toBe('')
+    expect(dateTimeSeconds('x')).toBe('x')
+  })
+})

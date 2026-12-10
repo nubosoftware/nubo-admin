@@ -13,6 +13,7 @@ import { buttonVariants } from '@/components/ui/button'
 import i18n from '@/i18n'
 import { cn } from '@/lib/utils'
 import { confirmState, settleConfirm } from '@/composables/useConfirm'
+import { KIT_DIALOG_Z, kitOverlayClass } from '@/lib/dialogStack'
 
 const t = i18n.global.t
 
@@ -27,7 +28,11 @@ function onOpenChange(open: boolean) {
     :open="confirmState.open"
     @update:open="onOpenChange"
   >
-    <AlertDialogContent>
+    <AlertDialogContent
+      data-kit-dialog
+      :class="KIT_DIALOG_Z"
+      :overlay-class="kitOverlayClass(confirmState.stacked)"
+    >
       <AlertDialogHeader>
         <AlertDialogTitle>{{ confirmState.options.title }}</AlertDialogTitle>
         <AlertDialogDescription v-if="confirmState.options.description">

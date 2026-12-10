@@ -23,7 +23,7 @@ import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import { isHttpError } from '@/lib/httpError'
 import type { TableState } from '@/lib/tableQuery'
-import AddProfilesDialog from './AddProfilesDialog.vue'
+import PickProfilesDialog from '@/components/app/PickProfilesDialog.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -234,7 +234,7 @@ async function removeSelected() {
         />
       </template>
     </DataTable>
-    <AddProfilesDialog
+    <PickProfilesDialog
       v-model:open="dialogOpen"
       :title="t('Add Profiles')"
       :exclude="existing"

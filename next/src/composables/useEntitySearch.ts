@@ -1,6 +1,8 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import { listProfiles, type ProfileRow } from '@/api/profiles'
 import { listGroups, type GroupRef } from '@/api/groups'
+import { listApps, type AppRow } from '@/api/apps'
+import { listPlatforms, type PlatformRow } from '@/api/platforms'
 import { useSessionStore } from '@/stores/session'
 
 type OrgRef = { maindomain: string; orgname?: string }
@@ -15,16 +17,22 @@ export function useEntitySearch(query: Ref<string>) {
   const profiles = ref<ProfileRow[]>([])
   const groups = ref<GroupRef[]>([])
   const orgs = ref<OrgRef[]>([])
+  const apps = ref<AppRow[]>([])
+  const platforms = ref<PlatformRow[]>([])
   const loading = ref(false)
 
   let timer: ReturnType<typeof setTimeout> | undefined
   let seq = 0
   let groupsCache: Promise<GroupRef[]> | undefined
+  let appsCache: Promise<AppRow[]> | undefined
+  let platformsCache: Promise<PlatformRow[]> | undefined
 
   const clear = () => {
     profiles.value = []
     groups.value = []
     orgs.value = []
+    apps.value = []
+    platforms.value = []
     loading.value = false
   }
 
@@ -59,6 +67,38 @@ export function useEntitySearch(query: Ref<string>) {
           }),
       )
     } else groups.value = []
+    if (session.checkPermission('/apps', 'r')) {
+      appsCache ??= listApps().then((d) => d.apps ?? [])
+      const cache = appsCache
+      tasks.push(
+        cache
+          .then((all) => {
+            if (my === seq) {
+              apps.value = all.filter((a) => `${a.appName ?? ''} ${a.packageName}`.toLowerCase().includes(needle))
+            }
+          })
+          .catch(() => {
+            if (appsCache === cache) appsCache = undefined
+          }),
+      )
+    } else apps.value = []
+    if (session.checkPermission('@/', 'rw')) {
+      platformsCache ??= listPlatforms().then((d) => d.platforms ?? [])
+      const cache = platformsCache
+      tasks.push(
+        cache
+          .then((all) => {
+            if (my === seq) {
+              platforms.value = all.filter((p) =>
+                `${p.platID} ${p.params?.platname ?? ''} ${p.platform_ip ?? ''}`.toLowerCase().includes(needle),
+              )
+            }
+          })
+          .catch(() => {
+            if (platformsCache === cache) platformsCache = undefined
+          }),
+      )
+    } else platforms.value = []
     if (!tasks.length) return
     loading.value = true
     try {
@@ -77,7 +117,18 @@ export function useEntitySearch(query: Ref<string>) {
     }
     timer = setTimeout(() => void search(q), DEBOUNCE_MS)
   })
+  // An org switch (or logout, which clears mainDomain) must not show the previous org's apps/platforms/groups.
+  watch(
+    () => [session.mainDomain, session.isAuthenticated] as const,
+    () => {
+      groupsCache = appsCache = platformsCache = undefined
+      clearTimeout(timer)
+      seq++
+      clear()
+      if (query.value.length >= MIN_LENGTH) timer = setTimeout(() => void search(query.value), DEBOUNCE_MS)
+    },
+  )
   onScopeDispose(() => clearTimeout(timer))
 
-  return { profiles, groups, orgs, loading }
+  return { profiles, groups, orgs, apps, platforms, loading }
 }

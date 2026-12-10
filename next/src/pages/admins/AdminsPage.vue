@@ -15,7 +15,7 @@ import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import { isHttpError } from '@/lib/httpError'
 import type { TableState } from '@/lib/tableQuery'
-import AddProfilesDialog from '@/pages/groups/AddProfilesDialog.vue'
+import PickProfilesDialog from '@/components/app/PickProfilesDialog.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -124,7 +124,7 @@ async function remove(email: string) {
         </div>
       </template>
     </DataTable>
-    <AddProfilesDialog
+    <PickProfilesDialog
       v-model:open="dialogOpen"
       :title="t('Add Administrators')"
       admin-filter="N"

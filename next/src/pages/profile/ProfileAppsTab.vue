@@ -5,6 +5,7 @@ import { toast } from 'vue-sonner'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { RefreshCw, Trash2 } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
+import AppIcon from '@/components/app/AppIcon.vue'
 import DataTable from '@/components/app/DataTable.vue'
 import SectionCard from '@/components/app/SectionCard.vue'
 import { useConfirm } from '@/composables/useConfirm'
@@ -29,7 +30,7 @@ const columns = computed<ColumnDef<App>[]>(() => [
     id: 'icon',
     header: t('Icon'),
     enableSorting: false,
-    cell: (c) => h('img', { src: c.row.original.imageUrl, width: 40, height: 40, class: 'size-10 rounded object-cover', alt: '' }),
+    cell: (c) => h(AppIcon, { src: c.row.original.imageUrl, size: 40 }),
   },
   { id: 'appName', accessorKey: 'appName', header: t('Name') },
   { id: 'packageName', accessorKey: 'packageName', header: t('Package') },

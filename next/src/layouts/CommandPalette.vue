@@ -16,7 +16,7 @@ const open = defineModel<boolean>('open', { default: false })
 const { t } = useI18n()
 const router = useRouter()
 const query = ref('')
-const { profiles, groups: groupHits, orgs } = useEntitySearch(query)
+const { profiles, groups: groupHits, orgs, apps: appHits, platforms: platformHits } = useEntitySearch(query)
 
 // The input resets when the dialog closes; reset the entity query too, or the next open shows stale results.
 watch(open, (v) => {
@@ -120,6 +120,44 @@ const groupPath = (g: { groupName: string; adDomain?: string }) =>
         >
           {{ o.orgname || o.maindomain }}
           <span class="text-muted-foreground ms-2 text-xs">{{ o.maindomain }}</span>
+        </CommandItem>
+      </CommandGroup>
+      <CommandGroup
+        v-if="appHits.length"
+        :heading="t('Apps')"
+      >
+        <CommandItem
+          v-for="a in appHits"
+          :key="`a-${a.packageName}`"
+          :value="`app:${a.packageName}`"
+          data-test="cmdk-app"
+          @select="goPath(`/App/${enc(a.packageName)}`)"
+        >
+          {{ a.appName || a.packageName }}
+          <span class="text-muted-foreground ms-2 text-xs">{{ a.packageName }}</span>
+        </CommandItem>
+      </CommandGroup>
+      <CommandGroup
+        v-if="platformHits.length"
+        :heading="t('Platforms')"
+      >
+        <CommandItem
+          v-for="p in platformHits"
+          :key="`pl-${p.platID}`"
+          :value="`platform:${p.platID}`"
+          data-test="cmdk-platform"
+          @select="goPath(`/Platform/${enc(String(p.platID))}`)"
+        >
+          {{ p.platID }}
+          <span
+            v-if="p.params?.platname"
+            class="ms-2"
+            data-test="cmdk-platform-name"
+          >{{ p.params.platname }}</span>
+          <span
+            v-if="p.platform_ip"
+            class="text-muted-foreground ms-2 text-xs"
+          >{{ p.platform_ip }}</span>
         </CommandItem>
       </CommandGroup>
     </CommandList>
