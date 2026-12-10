@@ -688,5 +688,15 @@
     "About": "About",
     "Resend Unlock Email": "Resend Unlock Email",
     "Show password": "Show password",
-    "Hide password": "Hide password"
+    "Hide password": "Hide password",
+    "Rows per page": "Rows per page",
+    "table-range": "{from}-{to} of {total}",
+    "Previous page": "Previous page",
+    "Next page": "Next page",
+    "No results": "No results",
+    "Select all": "Select all",
+    "Select row": "Select row",
+    "Expand row": "Expand row",
+    "Collapse group": "Collapse group",
+    "Expand group": "Expand group"
 }

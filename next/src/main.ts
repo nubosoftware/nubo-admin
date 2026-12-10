@@ -6,6 +6,8 @@ import './styles/globals.css'
 import App from './App.vue'
 import i18n, { setLocale } from './i18n'
 import { useSessionStore } from './stores/session'
+import { VueQueryPlugin } from '@tanstack/vue-query'
+import { queryClient } from './lib/query'
 import { useLoginWatch } from './composables/useLoginWatch'
 
 const pinia = createPinia()
@@ -17,4 +19,4 @@ session.load()
 setLocale(i18n.global.locale.value)
 if (session.isAuthenticated && session.adminLoginToken) useLoginWatch().start(session.adminLoginToken)
 
-app.use(router).use(i18n).mount('#app')
+app.use(router).use(i18n).use(VueQueryPlugin, { queryClient }).mount('#app')
