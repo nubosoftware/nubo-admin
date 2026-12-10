@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
+import { AxiosError } from 'axios'
 import { usePolling } from '@/composables/usePolling'
 
 beforeEach(() => vi.useFakeTimers())
@@ -71,7 +72,7 @@ describe('usePolling', () => {
     p.stop()
   })
   it('backs off on errors (x2, capped) and recovers', async () => {
-    const fn = vi.fn().mockRejectedValue(new Error('net'))
+    const fn = vi.fn().mockRejectedValue(new AxiosError('net', 'ERR_NETWORK'))
     const p = usePolling(fn, { intervalMs: 1000, maxBackoffMs: 4000 })
     p.start()
     await vi.advanceTimersByTimeAsync(0) // call 1 fails -> next in 2000
@@ -99,5 +100,41 @@ describe('usePolling', () => {
     p.stop()
     await vi.advanceTimersByTimeAsync(5000)
     expect(fn).toHaveBeenCalledTimes(1)
+  })
+  it('restart while a call is in flight never overlaps it', async () => {
+    let active = 0
+    let maxActive = 0
+    let release!: () => void
+    const fn = vi.fn(() => {
+      active++
+      maxActive = Math.max(maxActive, active)
+      return new Promise<void>((r) => { release = () => { active--; r() } })
+    })
+    const p = usePolling(fn, { intervalMs: 1000 })
+    p.start()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fn).toHaveBeenCalledTimes(1)
+    p.start()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(fn).toHaveBeenCalledTimes(1)
+    release()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fn).toHaveBeenCalledTimes(2)
+    release()
+    expect(maxActive).toBe(1)
+    p.stop()
+  })
+  it('non-network errors keep the interval and call onError', async () => {
+    const onError = vi.fn()
+    const err = new AxiosError('boom', 'ERR_BAD_RESPONSE', undefined, undefined, { status: 500 } as never)
+    const fn = vi.fn().mockRejectedValue(err)
+    const p = usePolling(fn, { intervalMs: 1000, onError })
+    p.start()
+    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(fn).toHaveBeenCalledTimes(3)
+    expect(onError).toHaveBeenCalledTimes(3)
+    p.stop()
   })
 })

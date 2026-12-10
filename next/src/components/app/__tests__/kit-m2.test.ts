@@ -194,19 +194,22 @@ describe('ActionDialog / useActions', () => {
     body('action-dialog-b')!.click()
     await expect(p).resolves.toBe('b')
   })
-  it('resolves null when dismissed (Escape) and when superseded', async () => {
+  it('resolves null when dismissed (Escape)', async () => {
     mountDialog()
     const p = useActions()({ title: 'Pick', actions })
     await nextTick(); await flushPromises()
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    document.querySelector('[data-test="action-dialog"]')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    document.querySelector('[data-test="action-dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
+    await expect(p).resolves.toBeNull()
+  })
+  it('a superseded request resolves null and the new one its choice', async () => {
+    mountDialog()
     const q = useActions()({ title: 'Second', actions })
     const r = useActions()({ title: 'Third', actions })
     await expect(q).resolves.toBeNull()
+    await nextTick(); await flushPromises()
     body('action-dialog-c')!.click()
     await expect(r).resolves.toBe('c')
-    void p
   })
 })
 

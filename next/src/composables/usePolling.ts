@@ -1,3 +1,4 @@
+import axios from 'axios'
 import { getCurrentScope, onScopeDispose, ref, toValue, type Ref } from 'vue'
 
 export interface PollingOptions {
@@ -8,17 +9,25 @@ export interface PollingOptions {
   paused?: Ref<boolean>
   /** Cap of the error backoff (default 30 s). */
   maxBackoffMs?: number
+  /** Called with every error thrown by `fn` (network or not). */
+  onError?: (e: unknown) => void
+}
+
+/** Request failed without any reply (offline, refused, timeout), as opposed to an HTTP error status. */
+export function isNetworkError(e: unknown): boolean {
+  return axios.isAxiosError(e) && (!e.response || e.code === 'ERR_NETWORK')
 }
 
 /**
- * One polling loop: calls never overlap, a re-`start()` replaces the loop, errors back off (x2 up to
- * `maxBackoffMs`) and keep polling, success resets the delay, and the loop stops with the owning scope.
+ * One polling loop: calls never overlap, a re-`start()` replaces the loop, network errors back off (x2 up to
+ * `maxBackoffMs`) and keep polling (other errors keep the interval), a restart waits for an in-flight call, success resets the delay, and the loop stops with the owning scope.
  */
 export function usePolling(fn: () => Promise<void>, opts: PollingOptions) {
   const running = ref(false)
   const maxBackoff = opts.maxBackoffMs ?? 30_000
   let timer: ReturnType<typeof setTimeout> | undefined
   let gen = 0
+  let inFlight: Promise<unknown> | null = null
 
   function schedule(my: number, delay: number, failures: number) {
     timer = setTimeout(() => tick(my, failures), delay)
@@ -26,13 +35,23 @@ export function usePolling(fn: () => Promise<void>, opts: PollingOptions) {
 
   async function tick(my: number, failures: number) {
     if (my !== gen) return
+    // A call from a replaced loop may still be running: never overlap it.
+    while (inFlight) {
+      await inFlight.catch(() => undefined)
+      if (my !== gen) return
+    }
     let next = failures
     if (!toValue(opts.paused)) {
+      const call = (async () => fn())()
+      inFlight = call
       try {
-        await fn()
+        await call
         next = 0
-      } catch {
-        next = failures + 1
+      } catch (e) {
+        next = isNetworkError(e) ? failures + 1 : 0
+        opts.onError?.(e)
+      } finally {
+        if (inFlight === call) inFlight = null
       }
     }
     if (my !== gen) return
