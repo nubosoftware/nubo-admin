@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h as vh, nextTick } from 'vue'
+import { defineComponent, h as vh, nextTick, ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 
 const h = vi.hoisted(() => ({ post: vi.fn(), success: vi.fn(), error: vi.fn() }))
@@ -124,20 +124,101 @@ describe('DateRangeSelect', () => {
 describe('Combobox', () => {
   const normalize = (v: string) => (/^\s*\d+\s*\(/.test(v) ? v.split('(')[0]!.trim() : v.trim())
   const validate = (v: string) => (v === 'All' || /^\d+$/.test(v) ? null : 'Port number is not valid')
-  it('picking a preset normalises "80 (HTTP)" to "80"', async () => {
-    const w = mount(Combobox, { props: { items: ['All', '80 (HTTP)'], normalize, dataTest: 'cb' }, attachTo: document.body, ...g })
-    await w.find('[data-test="cb"]').trigger('focus')
-    await w.findAll('[data-test="cb-option"]')[1]!.trigger('mousedown')
+  const items = ['All', '22 (SSH)', '80 (HTTP)', '443 (HTTPS)', '8080 (HTTP-alt)']
+  const opts = () => bodyAll('cb-option').map((e) => e.textContent!.trim())
+  const mountCb = (props: Record<string, unknown> = {}) =>
+    mount(Combobox, {
+      props: { items, normalize, dataTest: 'cb', modelValue: '', ...props, 'onUpdate:modelValue': (v: string) => w.setProps({ modelValue: v }) },
+      attachTo: document.body,
+      ...g,
+    })
+  let w: ReturnType<typeof mountCb>
+  it('focus does not open the list; the chevron toggles it', async () => {
+    w = mountCb()
+    const input = w.find('[data-test="cb"]')
+    expect(input.attributes('role')).toBe('combobox')
+    expect(input.attributes('aria-expanded')).toBe('false')
+    await input.trigger('focus')
+    expect(body('cb-list')).toBeNull()
+    await w.find('[data-test="cb-toggle"]').trigger('mousedown')
+    expect(body('cb-list')!.getAttribute('role')).toBe('listbox')
+    expect(input.attributes('aria-expanded')).toBe('true')
+    expect(input.attributes('aria-controls')).toBe(body('cb-list')!.id)
+    expect(bodyAll('cb-option').every((o) => o.getAttribute('role') === 'option')).toBe(true)
+    expect(opts()).toEqual(items)
+    await w.find('[data-test="cb-toggle"]').trigger('mousedown')
+    expect(body('cb-list')).toBeNull()
+  })
+  it('picking a preset (click, not mousedown) normalises "80 (HTTP)" to "80"', async () => {
+    w = mountCb()
+    await w.find('[data-test="cb-toggle"]').trigger('mousedown')
+    const opt = w.findAll('[data-test="cb-option"]')[2]!
+    await opt.trigger('mousedown')
+    expect(w.emitted('update:modelValue')).toBeUndefined()
+    await opt.trigger('click')
     expect(w.emitted('update:modelValue')!.at(-1)).toEqual(['80'])
+    expect(body('cb-list')).toBeNull()
+  })
+  it('ArrowDown opens the list; arrows + Enter pick', async () => {
+    w = mountCb()
+    const input = w.find('[data-test="cb"]')
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expect(opts()).toEqual(items)
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    await input.trigger('keydown', { key: 'ArrowUp' })
+    expect(input.attributes('aria-activedescendant')).toBe(bodyAll('cb-option')[0]!.id)
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(w.emitted('update:modelValue')!.at(-1)).toEqual(['22'])
+    expect(body('cb-list')).toBeNull()
+  })
+  it('typing opens and filters by prefix; no match shows no list', async () => {
+    w = mountCb()
+    const input = w.find('[data-test="cb"]')
+    await input.setValue('8')
+    expect(opts()).toEqual(['80 (HTTP)', '8080 (HTTP-alt)'])
+    await input.setValue('808')
+    expect(opts()).toEqual(['8080 (HTTP-alt)'])
+    await input.setValue('70000')
+    expect(body('cb-list')).toBeNull()
   })
   it('typed free text is normalised on Enter and validated', async () => {
-    const w = mount(Combobox, { props: { items: [], normalize, validate, modelValue: '', dataTest: 'cb' }, ...g })
+    w = mountCb({ items: [], validate })
     const input = w.find('[data-test="cb"]')
     await input.setValue('abc')
     await input.trigger('keydown.enter')
     expect(w.find('[data-test="cb-error"]').text()).toBe('Port number is not valid')
     await w.setProps({ modelValue: '443' })
     expect(w.find('[data-test="cb-error"]').exists()).toBe(false)
+  })
+  it('Escape closes only the list; the dialog stays open, a second Escape closes it', async () => {
+    const { Dialog, DialogContent, DialogDescription, DialogTitle } = await import('@/components/ui/dialog')
+    const open = ref(true)
+    const port = ref('')
+    const Host = {
+      setup: () => () =>
+        vh(Dialog, { open: open.value, 'onUpdate:open': (v: boolean) => (open.value = v) }, () =>
+          vh(DialogContent, { 'data-test': 'dlg' }, () => [
+            vh(DialogTitle, () => 'T'),
+            vh(DialogDescription, () => 'D'),
+            vh(Combobox, { items, dataTest: 'cb', modelValue: port.value, 'onUpdate:modelValue': (v: string) => (port.value = v) }),
+          ]),
+        ),
+    }
+    mount(Host, { attachTo: document.body, ...g })
+    await flushPromises()
+    const input = body('cb')!
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    await nextTick()
+    expect(body('cb-list')).not.toBeNull()
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(body('cb-list')).toBeNull()
+    expect(open.value).toBe(true)
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(open.value).toBe(false)
   })
 })
 

@@ -716,5 +716,6 @@
     "Processing on server": "Processing on server...",
     "Upload failed": "Upload failed",
     "Upload complete": "Complete",
-    "File too large": "File too large"
+    "File too large": "File too large",
+    "Show presets": "Show presets"
 }
