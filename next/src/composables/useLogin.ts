@@ -101,6 +101,8 @@ export function useLogin() {
   // Microsoft id token: held only here for the activation wait and the other-session retry.
   let msToken = ''
   let deleteCurrentLogin = false
+  // A 203 on a set-password post: Proceed must re-send the same set-password request.
+  let retrySetPassword = false
   let pollTimer: ReturnType<typeof setTimeout> | undefined
   let active = true
 
@@ -115,6 +117,7 @@ export function useLogin() {
   function clearSensitive() {
     password = ''
     passwordCheck = ''
+    retrySetPassword = false
   }
 
   function stopPolling() {
@@ -175,7 +178,7 @@ export function useLogin() {
   async function resubmit() {
     if (msToken) return submitMs()
     if (!password) return
-    return submitPassword(step.value === 'setPassword')
+    return submitPassword(retrySetPassword)
   }
 
   async function getSalt(userName: string): Promise<string> {
@@ -214,6 +217,7 @@ export function useLogin() {
       if (deleteCurrentLogin) data.deleteCurrentLogin = true
       r = await api.post<AuthResponse>('api/auth', data)
       keepForRetry = r.status == 203
+      retrySetPassword = keepForRetry && settingPassword
     } catch {
       // network failures raise the global network-error dialog (api client)
       clearSensitive()

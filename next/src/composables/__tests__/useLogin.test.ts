@@ -209,6 +209,26 @@ describe('useLogin: password path', () => {
     expect(push).toHaveBeenCalledWith('/')
   })
 
+  it('203 on a set-password post: Proceed re-posts the same set-password request with deleteCurrentLogin', async () => {
+    const { login } = setup()
+    routes['api/auth'] = () => ({ status: 200, activationkey: 'ak1' })
+    routes['api/auth/validate'] = () => ({ status: 201, resetpasscode: 1 })
+    await login.submit('admin@nubo0.com', 'secret-pw')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(login.step.value).toBe('setPassword')
+    routes['api/auth'] = () => ({ status: 203 })
+    await login.submitNewPassword('long-enough-pw', 'long-enough-pw')
+    expect(login.showLogoutDialog.value).toBe(true)
+    routes['api/auth'] = () => okLogin
+    await login.proceedLogout()
+    const h = CryptoJS.HmacSHA512('long-enough-pw', 'admin@nubo0.com').toString()
+    expect(calls('api/auth')[2]).toMatchObject({
+      userName: 'admin@nubo0.com', passwordHash: h, setPassword: h, setSalt: 'admin@nubo0.com', deleteCurrentLogin: true,
+    })
+    expect(calls('api/auth/salt')).toHaveLength(1)
+    expect(push).toHaveBeenCalledWith('/')
+  })
+
   it('reset password posts api/auth/reset and waits on 200; error otherwise', async () => {
     const { login, session } = setup()
     login.startReset()
