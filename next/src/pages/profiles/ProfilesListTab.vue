@@ -45,6 +45,10 @@ watch(
       }
       rows.value = d.profiles
       total.value = d.totalItems
+      // A restored/stale page beyond the data: jump to the last valid page (one extra request).
+      if (d.totalItems > 0 && d.profiles.length === 0 && options.value.page > 1) {
+        options.value = { ...options.value, page: Math.ceil(d.totalItems / options.value.itemsPerPage) }
+      }
     } catch {
       /* network failures surface through the shell's network dialog */
     } finally {

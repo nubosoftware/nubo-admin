@@ -10,4 +10,7 @@ describe('toCsv', () => {
       'Last\r\n"Doe, J"\r\n"say ""hi"""\r\n"a\nb"\r\n\r\n',
     )
   })
+  it('neutralises formula-looking text cells', () => {
+    expect(toCsv(['A'], [['=1+1'], ['+x'], ['-x'], ['@x'], [-5], ['ok']])).toBe("A\r\n'=1+1\r\n'+x\r\n'-x\r\n'@x\r\n-5\r\nok")
+  })
 })

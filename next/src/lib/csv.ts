@@ -2,7 +2,9 @@ export type CsvCell = string | number | boolean | null | undefined
 
 function cell(v: CsvCell): string {
   if (v === null || v === undefined) return ''
-  const s = String(v)
+  let s = String(v)
+  // Spreadsheet formula injection: text starting with = + - @ (or tab/CR) gets a leading single quote.
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 

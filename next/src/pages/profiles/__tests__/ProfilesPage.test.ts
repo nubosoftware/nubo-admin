@@ -107,6 +107,17 @@ describe('Profiles list tab', () => {
     expect((w.find('[data-test="profiles-search"]').element as HTMLInputElement).value).toBe('doe')
   })
 
+  it('a stale page beyond the data moves to the last valid page', async () => {
+    localStorage.setItem('page_data_ProfilesPage', JSON.stringify({ options: { itemsPerPage: 25, page: 9 } }))
+    listProfiles.mockImplementation(async (q: { offset: number }) =>
+      q.offset >= 30 ? { status: 1, profiles: [], totalItems: 30 } : { status: 1, profiles: rows(3), totalItems: 30 })
+    const w = await mountPage()
+    expect(listProfiles).toHaveBeenCalledTimes(2)
+    expect(listProfiles).toHaveBeenLastCalledWith({ offset: 25, limit: 25, sortBy: [], sortDesc: [], search: '' })
+    expect(w.findAll('[data-test="profiles-row"]')).toHaveLength(3)
+    expect(JSON.parse(localStorage.getItem('page_data_ProfilesPage')!).options.page).toBe(2)
+  })
+
   it('sanitises legacy page state and opens the saved tab', async () => {
     localStorage.setItem('page_data_ProfilesPage', JSON.stringify({ options: { itemsPerPage: 5, page: 9 }, tab: 2 }))
     const w = await mountPage()
@@ -151,6 +162,7 @@ describe('Profiles list tab', () => {
   it('Export CSV fetches all rows of the current search and builds quoted csv', async () => {
     const createObjectURL = vi.fn(() => 'blob:x')
     Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     const w = await mountPage()
     listProfiles.mockResolvedValueOnce({ status: 1, profiles: [{ email: 'd@nubo0.com', firstName: 'J', lastName: 'Doe, J', isActive: 1 }], totalItems: 57 })
     await w.find('[data-test="profiles-export"]').trigger('click')
@@ -158,6 +170,7 @@ describe('Profiles list tab', () => {
     expect(listProfiles).toHaveBeenLastCalledWith({ offset: 0, limit: 57, sortBy: [], sortDesc: [], search: '' })
     const blob = (createObjectURL.mock.calls[0] as unknown as [Blob])[0]
     const text = await new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.readAsText(blob) })
+    click.mockRestore()
     expect(text).toContain('Last Name,First Name,Email,Enabled\r\n"Doe, J",J,d@nubo0.com,Yes')
   })
 })
