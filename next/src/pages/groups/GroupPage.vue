@@ -69,16 +69,19 @@ function crumbs() {
   ])
 }
 
+let loadSeq = 0
 async function loadMembers() {
+  const mine = ++loadSeq // a slow response for a previous group must not overwrite the current one
   loading.value = true
   try {
     const d = await getGroupMembers(param.value)
+    if (mine !== loadSeq) return
     if (d.status == 1) members.value = d.profiles ?? []
     else router.push('/Login')
   } catch {
     /* network errors are surfaced by the shared client */
   } finally {
-    loading.value = false
+    if (mine === loadSeq) loading.value = false
   }
 }
 

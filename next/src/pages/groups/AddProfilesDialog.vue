@@ -59,11 +59,13 @@ async function load() {
   }
 }
 
-watch(open, (v) => {
+// One request per open: on later opens the state reassignment triggers the state watcher below;
+// the immediate first run happens before that watcher exists, so it loads explicitly.
+watch(open, (v, old) => {
   if (v) {
     selected.value = []
     state.value = { pageIndex: 0, pageSize: state.value.pageSize, sorting: [], globalFilter: '' }
-    load()
+    if (old === undefined) load()
   }
 }, { immediate: true })
 watch(state, () => { if (open.value) load() }, { deep: true })

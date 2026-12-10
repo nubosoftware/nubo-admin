@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { reactive } from 'vue'
 
 const h = vi.hoisted(() => ({
   get: vi.fn(),
@@ -31,7 +30,6 @@ import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 
-void reactive
 const ok = (o: object = {}) => ({ status: '1', ...o })
 const people = [
   { email: 'a@nubo0.com', firstName: 'Ann', lastName: 'Adler' },
@@ -247,9 +245,42 @@ describe('GroupPage', () => {
     await flushPromises()
     await w.find('[data-test="group-remove-selected"]').trigger('click')
     await flushPromises()
-    expect(h.get.mock.calls.some((c) => String(c[0]) === 'api/groups/Sales/removeProfiles')).toBe(true)
+    const rm = h.get.mock.calls.find((c) => String(c[0]) === 'api/groups/Sales/removeProfiles')!
+    expect(rm[1].params.getAll('email')).toEqual(['a@nubo0.com'])
     expect(h.success).not.toHaveBeenCalled()
     expect(h.get.mock.calls.filter((c) => c[0] === 'api/groups/Sales')).toHaveLength(2)
+    w.unmount()
+  })
+
+  it('remove sends repeated email params and encodes the AD group', async () => {
+    h.confirm.mockResolvedValue(true)
+    h.get.mockImplementation(async (url: string) =>
+      url === 'api/groups' ? ok({ groups: [] }) : ok({ profiles: people }))
+    const w = mountPage(GroupPage, setup({ groupName: 'Sales/EU', adDomain: 'corp.local' }))
+    await flushPromises()
+    for (const b of w.findAll('[data-test="group-members-select"]')) await b.trigger('click')
+    await flushPromises()
+    await w.find('[data-test="group-remove-selected"]').trigger('click')
+    await flushPromises()
+    const rm = h.get.mock.calls.find((c) => String(c[0]).endsWith('/removeProfiles'))!
+    expect(rm[0]).toBe('api/groups/Sales%2FEU%23corp.local/removeProfiles')
+    expect(rm[1].params.toString()).toBe('email=a%40nubo0.com&email=b%40nubo0.com')
+    w.unmount()
+  })
+
+  it('a stale members response does not overwrite the new group', async () => {
+    let release!: (v: unknown) => void
+    h.get.mockImplementation((url: string) =>
+      url === 'api/groups/a'
+        ? new Promise((r) => { release = r })
+        : Promise.resolve(ok({ profiles: [people[1]] })))
+    const w = mountPage(GroupPage, setup({ groupName: 'a' }))
+    await flushPromises()
+    h.route.params = { groupName: 'b' }
+    await flushPromises()
+    release(ok({ profiles: [people[0]] }))
+    await flushPromises()
+    expect(w.findAll('[data-test="group-members-row"]').map((r) => r.text())).toEqual([expect.stringContaining('b@nubo0.com')])
     w.unmount()
   })
 
@@ -284,6 +315,26 @@ describe('AddProfilesDialog', () => {
     expect(h.post).toHaveBeenCalledWith('api/profiles', expect.objectContaining({ adminFilter: 'N' }))
     expect(document.body.textContent).toContain('Add Administrators')
     w.unmount()
+  })
+
+  it('sends one request per open', async () => {
+    const pinia = setup()
+    const w = mount(AddProfilesDialog, { props: { ...props, open: false }, attachTo: document.body, global: { plugins: [pinia, i18n] } })
+    await flushPromises()
+    expect(h.post).toHaveBeenCalledTimes(0)
+    await w.setProps({ open: true })
+    await flushPromises()
+    expect(h.post).toHaveBeenCalledTimes(1)
+    await w.setProps({ open: false })
+    await w.setProps({ open: true })
+    await flushPromises()
+    expect(h.post).toHaveBeenCalledTimes(2)
+    w.unmount()
+    h.post.mockClear()
+    const w2 = mount(AddProfilesDialog, { props, attachTo: document.body, global: { plugins: [pinia, i18n] } })
+    await flushPromises()
+    expect(h.post).toHaveBeenCalledTimes(1)
+    w2.unmount()
   })
 
   it('navigate mode emits navigate on row click and has no checkboxes or confirm', async () => {
