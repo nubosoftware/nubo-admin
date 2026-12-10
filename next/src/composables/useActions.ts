@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { pageDialogOpen } from '@/lib/dialogStack'
 
 export interface ActionOption {
   id: string
@@ -13,11 +14,13 @@ export interface ActionOptions {
 
 interface ActionState {
   open: boolean
+  /** Opened over another (page) dialog: no second dim layer. */
+  stacked: boolean
   options: ActionOptions
   resolve: ((v: string | null) => void) | null
 }
 
-export const actionState = reactive<ActionState>({ open: false, options: { title: '', actions: [] }, resolve: null })
+export const actionState = reactive<ActionState>({ open: false, stacked: false, options: { title: '', actions: [] }, resolve: null })
 
 export function settleAction(id: string | null) {
   const resolve = actionState.resolve
@@ -31,6 +34,7 @@ export function useActions() {
   return (options: ActionOptions): Promise<string | null> => {
     settleAction(null)
     actionState.options = options
+    actionState.stacked = pageDialogOpen()
     actionState.open = true
     return new Promise<string | null>((resolve) => {
       actionState.resolve = resolve

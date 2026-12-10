@@ -2,6 +2,7 @@
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { actionState, settleAction } from '@/composables/useActions'
+import { KIT_DIALOG_Z, kitOverlayClass } from '@/lib/dialogStack'
 </script>
 
 <template>
@@ -9,7 +10,12 @@ import { actionState, settleAction } from '@/composables/useActions'
     :open="actionState.open"
     @update:open="(o) => { if (!o) settleAction(null) }"
   >
-    <DialogContent data-test="action-dialog">
+    <DialogContent
+      data-test="action-dialog"
+      data-kit-dialog
+      :class="KIT_DIALOG_Z"
+      :overlay-class="kitOverlayClass(actionState.stacked)"
+    >
       <DialogHeader>
         <DialogTitle>{{ actionState.options.title }}</DialogTitle>
         <DialogDescription :class="!actionState.options.description && 'sr-only'">
