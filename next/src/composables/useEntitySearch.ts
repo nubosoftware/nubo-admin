@@ -90,7 +90,7 @@ export function useEntitySearch(query: Ref<string>) {
           .then((all) => {
             if (my === seq) {
               platforms.value = all.filter((p) =>
-                `${p.platID} ${String(p.params?.platname ?? '')} ${p.platform_ip ?? ''}`.toLowerCase().includes(needle),
+                `${p.platID} ${p.params?.platname ?? ''} ${p.platform_ip ?? ''}`.toLowerCase().includes(needle),
               )
             }
           })
@@ -117,6 +117,17 @@ export function useEntitySearch(query: Ref<string>) {
     }
     timer = setTimeout(() => void search(q), DEBOUNCE_MS)
   })
+  // An org switch (or logout, which clears mainDomain) must not show the previous org's apps/platforms/groups.
+  watch(
+    () => [session.mainDomain, session.isAuthenticated] as const,
+    () => {
+      groupsCache = appsCache = platformsCache = undefined
+      clearTimeout(timer)
+      seq++
+      clear()
+      if (query.value.length >= MIN_LENGTH) timer = setTimeout(() => void search(query.value), DEBOUNCE_MS)
+    },
+  )
   onScopeDispose(() => clearTimeout(timer))
 
   return { profiles, groups, orgs, apps, platforms, loading }

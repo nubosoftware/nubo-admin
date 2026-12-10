@@ -102,6 +102,7 @@ describe('CommandPalette', () => {
     await type('x')
     platforms.value = [{ platID: 'x y', params: { platname: 'Alpha' } }]
     await flushPromises(); await nextTick()
+    expect(q('[data-test="cmdk-platform-name"]')!.textContent).toBe('Alpha')
     q('[data-test="cmdk-platform"]')!.click(); await flushPromises()
     expect(push).toHaveBeenCalledWith('/Platform/x%20y')
     w.unmount()

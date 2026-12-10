@@ -150,6 +150,11 @@ const groupPath = (g: { groupName: string; adDomain?: string }) =>
         >
           {{ p.platID }}
           <span
+            v-if="p.params?.platname"
+            class="ms-2"
+            data-test="cmdk-platform-name"
+          >{{ p.params.platname }}</span>
+          <span
             v-if="p.platform_ip"
             class="text-muted-foreground ms-2 text-xs"
           >{{ p.platform_ip }}</span>

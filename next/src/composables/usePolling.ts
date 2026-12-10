@@ -9,7 +9,7 @@ export interface PollingOptions {
   paused?: Ref<boolean>
   /** Cap of the error backoff (default 30 s). */
   maxBackoffMs?: number
-  /** Called with every error thrown by `fn` (network or not). */
+  /** Called with every error thrown by `fn` (network or not). If it throws, the error is ignored and the loop goes on. */
   onError?: (e: unknown) => void
 }
 
@@ -49,7 +49,11 @@ export function usePolling(fn: () => Promise<void>, opts: PollingOptions) {
         next = 0
       } catch (e) {
         next = isNetworkError(e) ? failures + 1 : 0
-        opts.onError?.(e)
+        try {
+          opts.onError?.(e)
+        } catch {
+          /* a throwing onError must not kill the loop */
+        }
       } finally {
         if (inFlight === call) inFlight = null
       }

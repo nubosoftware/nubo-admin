@@ -4,6 +4,7 @@ import { enc, type StatusReply } from './util'
 export type PlatId = string | number
 
 export interface PlatformParams {
+  platname?: string
   created_sessions_cnt?: number
   startTime?: string | number
   lastCheckStatus?: string
