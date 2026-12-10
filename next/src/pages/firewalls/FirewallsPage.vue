@@ -72,10 +72,16 @@ async function add() {
   adding.value = true
   try {
     const d = await addFirewall(name)
-    if (d.status == 1) {
+    const fid = d.firewall?.firewall_id
+    if (d.status == 1 && fid !== undefined && fid !== null && String(fid) !== '') {
       toast.success(t('Firewall Added'), TOAST)
       addOpen.value = false
-      router.push(`/Firewall/${encodeURIComponent(String(d.firewall?.firewall_id))}`)
+      router.push(`/Firewall/${encodeURIComponent(String(fid))}`)
+    } else if (d.status == 1) {
+      // Success without an id: never open /Firewall/undefined; show the list (the firewall may exist now).
+      toast.error(t('Error'), TOAST)
+      addOpen.value = false
+      void load()
     } else toast.error(t('Error'), TOAST)
   } catch {
     toast.error(t('Error'), TOAST)

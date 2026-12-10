@@ -8,7 +8,7 @@ import DataTable from '@/components/app/DataTable.vue'
 import SectionCard from '@/components/app/SectionCard.vue'
 import type { FirewallRule } from '@/api/firewalls'
 
-defineProps<{ rules: FirewallRule[] }>()
+defineProps<{ rules: FirewallRule[]; ready: boolean }>()
 const emit = defineEmits<{ add: []; edit: [rule: FirewallRule]; remove: [rule: FirewallRule] }>()
 const { t } = useI18n()
 
@@ -30,6 +30,7 @@ const columns = computed<ColumnDef<FirewallRule>[]>(() => [
     <template #actions>
       <Button
         data-test="firewall-rule-add"
+        :disabled="!ready"
         @click="emit('add')"
       >
         <Plus class="size-4" />{{ t('Add Outbound Rule') }}

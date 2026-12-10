@@ -10,7 +10,7 @@ import PickProfilesDialog from '@/components/app/PickProfilesDialog.vue'
 import type { FirewallDetails } from '@/api/firewalls'
 
 type U = NonNullable<FirewallDetails['users']>[number]
-const props = defineProps<{ users: U[]; assign: (emails: string[]) => Promise<boolean | void> }>()
+const props = defineProps<{ users: U[]; assign: (emails: string[]) => Promise<boolean | void>; ready: boolean }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ remove: [email: string] }>()
 const { t } = useI18n()
@@ -32,6 +32,7 @@ const columns = computed<ColumnDef<U>[]>(() => [
     <template #actions>
       <Button
         data-test="firewall-assign-profiles"
+        :disabled="!ready"
         @click="open = true"
       >
         <Plus class="size-4" />{{ t('Assign Firewall to Profiles') }}

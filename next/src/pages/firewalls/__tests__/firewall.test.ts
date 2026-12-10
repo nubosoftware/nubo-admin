@@ -24,6 +24,7 @@ vi.mock('vue-sonner', () => ({ toast: { success: h.success, error: h.error } }))
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => h.confirm }))
 
 import FirewallPage from '@/pages/firewalls/FirewallPage.vue'
+import FirewallRulesTab from '@/pages/firewalls/FirewallRulesTab.vue'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
@@ -266,6 +267,27 @@ describe('FirewallPage', () => {
     expect(h.success).toHaveBeenCalledWith('Added', expect.anything())
   })
 
+  it('add rule, assign profiles and add group stay disabled until the first load succeeded', async () => {
+    let resolve!: (v: unknown) => void
+    h.get.mockImplementationOnce(() => new Promise((r) => (resolve = r)))
+    const w = mountFw()
+    await flushPromises()
+    const btn = (sel: string) => w.find(`[data-test="${sel}"]`).attributes('disabled')
+    await tab(w, 'rules')
+    expect(btn('firewall-rule-add')).toBeDefined()
+    await tab(w, 'profiles')
+    expect(btn('firewall-assign-profiles')).toBeDefined()
+    await tab(w, 'groups')
+    expect(btn('firewall-assign-groups')).toBeDefined()
+    resolve(fw())
+    await flushPromises()
+    expect(btn('firewall-assign-groups')).toBeUndefined()
+    await tab(w, 'profiles')
+    expect(btn('firewall-assign-profiles')).toBeUndefined()
+    await tab(w, 'rules')
+    expect(btn('firewall-rule-add')).toBeUndefined()
+  })
+
   it('first load status 0 (not found): EmptyState with link back, no /Login', async () => {
     h.get.mockResolvedValue({ status: '0', message: 'Firewall not found!' })
     const w = mountFw()
@@ -316,9 +338,10 @@ describe('FirewallPage', () => {
     h.get.mockImplementationOnce(() => new Promise((_r, j) => (rejectOld = j))) // slow first load
     const w = mountFw()
     await flushPromises()
-    // A mutation before the first load answered reloads (a newer request).
+    // A newer request while the first load is pending (the UI keeps Add disabled until loaded, so drive the tab's
+    // event directly): its mutation reloads.
     await tab(w, 'rules')
-    await w.find('[data-test="firewall-rule-add"]').trigger('click')
+    w.findComponent(FirewallRulesTab).vm.$emit('add')
     await flushPromises()
     await typeIn('firewall-rule-destination', '8.8.8.8')
     await typeIn('firewall-rule-port', '443')

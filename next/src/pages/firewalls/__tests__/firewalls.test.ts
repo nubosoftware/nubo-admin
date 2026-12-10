@@ -101,6 +101,22 @@ describe('FirewallsPage', () => {
     expect(h.push).toHaveBeenCalledWith('/Firewall/9')
   })
 
+  it('add: a success reply without firewall_id toasts Error, does not navigate, reloads the list', async () => {
+    const w = mountPage(FirewallsPage, setup())
+    await flushPromises()
+    await w.find('[data-test="firewalls-new"]').trigger('click')
+    await flushPromises()
+    await typeIn('firewalls-add-name', 'DMZ')
+    const lists = h.get.mock.calls.length
+    h.put.mockResolvedValueOnce(ok({}))
+    body('firewalls-add-save')!.click()
+    await flushPromises()
+    expect(h.push).not.toHaveBeenCalled()
+    expect(h.error).toHaveBeenCalledWith('Error', expect.anything())
+    expect(h.success).not.toHaveBeenCalled()
+    expect(h.get.mock.calls.length).toBeGreaterThan(lists)
+  })
+
   it('delete: confirm text has no literal \\n; status checked', async () => {
     const w = mountPage(FirewallsPage, setup())
     await flushPromises()

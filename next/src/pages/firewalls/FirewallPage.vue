@@ -305,6 +305,7 @@ async function assignProfiles(emails: string[]): Promise<boolean> {
       <FirewallRulesTab
         v-else-if="page.tab === 'rules'"
         :rules="rules"
+        :ready="loaded"
         @add="openRule(null)"
         @edit="openRule"
         @remove="onRemoveRule"
@@ -313,6 +314,7 @@ async function assignProfiles(emails: string[]): Promise<boolean> {
         v-else-if="page.tab === 'profiles'"
         v-model:open="pickOpen"
         :users="users"
+        :ready="loaded"
         :assign="assignProfiles"
         @remove="onRemoveUser"
       />
@@ -320,6 +322,7 @@ async function assignProfiles(emails: string[]): Promise<boolean> {
         v-else
         v-model:open="groupsOpen"
         :groups="groups"
+        :ready="loaded"
         :add="onAddGroup"
         @remove="onRemoveGroup"
       />

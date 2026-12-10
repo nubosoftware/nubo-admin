@@ -96,13 +96,13 @@ describe('Apps list', () => {
     expect(h.error).toHaveBeenCalledWith('Error - in use', { duration: 2000 })
   })
 
-  it('page state lives under page_data_AppsPage and legacy page size 20 is sanitised', async () => {
-    localStorage.setItem('page_data_AppsPage', JSON.stringify({ options: { page: 3, itemsPerPage: 20, sortBy: ['appName'] }, searchApps: 'al', rebuildImage: false }))
+  it('page state lives under the old key page_data_Apps; legacy values are read and sanitised', async () => {
+    localStorage.setItem('page_data_Apps', JSON.stringify({ options: { page: 3, itemsPerPage: 20, sortBy: ['appName'] }, searchApps: 'al', rebuildImage: false }))
     await mountPage()
-    expect(qa('apps-row')).toHaveLength(1) // search "al" restored
+    expect(qa('apps-row')).toHaveLength(1) // search "al" restored from the old page's key
     expect(sanitizeAppsState({ options: { page: 3, itemsPerPage: 20, sortBy: ['appName'], sortDesc: [] }, searchApps: 'al', rebuildImage: false }))
       .toEqual({ options: { page: 1, itemsPerPage: 10, sortBy: ['appName'], sortDesc: [false] }, searchApps: 'al', rebuildImage: false })
-    expect(localStorage.getItem('page_data_Apps')).toBeNull()
+    expect(localStorage.getItem('page_data_AppsPage')).toBeNull()
   })
 })
 

@@ -13,7 +13,7 @@ import type { FirewallDetails } from '@/api/firewalls'
 import type { TableState } from '@/lib/tableQuery'
 
 type G = NonNullable<FirewallDetails['groups']>[number]
-const props = defineProps<{ groups: G[]; add: (g: GroupRef) => Promise<boolean> }>()
+const props = defineProps<{ groups: G[]; add: (g: GroupRef) => Promise<boolean>; ready: boolean }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ remove: [group: G] }>()
 const { t } = useI18n()
@@ -62,6 +62,7 @@ async function pick(g: GroupRef) {
     <template #actions>
       <Button
         data-test="firewall-assign-groups"
+        :disabled="!ready"
         @click="open = true"
       >
         <Plus class="size-4" />{{ t('Assign Firewall to Groups') }}

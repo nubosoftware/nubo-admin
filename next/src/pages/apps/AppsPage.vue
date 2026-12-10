@@ -28,7 +28,7 @@ const session = useSessionStore()
 const ui = useUiStore()
 const TOAST = { duration: 2000 }
 
-const page = usePageState('AppsPage', defaultAppsState(), ['options', 'searchApps', 'rebuildImage'], sanitizeAppsState)
+const page = usePageState('Apps', defaultAppsState(), ['options', 'searchApps', 'rebuildImage'], sanitizeAppsState)
 const canWrite = computed(() => session.checkPermission('/apps', 'w'))
 
 const rows = ref<AppRow[]>([])
