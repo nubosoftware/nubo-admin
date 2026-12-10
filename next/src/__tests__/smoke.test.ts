@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { createPinia } from 'pinia'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
+import i18n from '@/i18n'
+import { createAppRouter } from '@/router'
 import App from '@/App.vue'
 import { cn } from '@/lib/utils'
 
 describe('smoke', () => {
-  it('mounts App with router/pinia stubs without throwing', () => {
+  it('mounts App (Login route, bare) without throwing', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/Login')
+    await router.isReady()
     const wrapper = mount(App, {
       global: {
-        plugins: [createPinia()],
+        plugins: [pinia, router, i18n],
         stubs: { RouterView: true },
       },
     })

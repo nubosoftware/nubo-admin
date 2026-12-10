@@ -131,5 +131,20 @@
     "Microsoft sign-in failed": "הכניסה עם Microsoft נכשלה",
     "Your organization does not allow Microsoft sign-in to the admin portal": "הארגון שלך אינו מאפשר כניסה עם Microsoft לפורטל הניהול",
     "No Nubo administrator matches this Microsoft account": "אין מנהל Nubo התואם לחשבון Microsoft זה",
-    "Microsoft sign-in was cancelled": "הכניסה עם Microsoft בוטלה"
+    "Microsoft sign-in was cancelled": "הכניסה עם Microsoft בוטלה",
+    "Confirm": "Confirm",
+    "Overview": "Overview",
+    "Users & access": "Users & access",
+    "Workspace": "Workspace",
+    "Infrastructure": "Infrastructure",
+    "Identity": "Identity",
+    "Security & audit": "Security & audit",
+    "Search…": "Search…",
+    "Toggle theme": "Toggle theme",
+    "Jump to a page": "Jump to a page",
+    "No results found": "No results found",
+    "Logout": "Logout",
+    "Login": "Login",
+    "Group": "Group",
+    "About": "About"
 }

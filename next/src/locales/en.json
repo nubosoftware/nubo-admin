@@ -670,5 +670,20 @@
     "Microsoft sign-in failed": "Microsoft sign-in failed",
     "Your organization does not allow Microsoft sign-in to the admin portal": "Your organization does not allow Microsoft sign-in to the admin portal",
     "No Nubo administrator matches this Microsoft account": "No Nubo administrator matches this Microsoft account",
-    "Microsoft sign-in was cancelled": "Microsoft sign-in was cancelled"
+    "Microsoft sign-in was cancelled": "Microsoft sign-in was cancelled",
+    "Confirm": "Confirm",
+    "Overview": "Overview",
+    "Users & access": "Users & access",
+    "Workspace": "Workspace",
+    "Infrastructure": "Infrastructure",
+    "Identity": "Identity",
+    "Security & audit": "Security & audit",
+    "Search…": "Search…",
+    "Toggle theme": "Toggle theme",
+    "Jump to a page": "Jump to a page",
+    "No results found": "No results found",
+    "Logout": "Logout",
+    "Login": "Login",
+    "Group": "Group",
+    "About": "About"
 }

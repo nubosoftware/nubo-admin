@@ -4,5 +4,6 @@ export {}
 declare global {
   interface Window {
     customLocales?: Record<string, Record<string, unknown>>
+    customDisabledMenuItems?: string[]
   }
 }

@@ -3,7 +3,8 @@ import { useColorMode } from '@vueuse/core'
 
 export function useTheme() {
   const mode = useColorMode({ storageKey: 'nubo-admin-theme', initialValue: 'light' })
-  const isDark = computed(() => mode.value === 'dark')
+  // `state` is the resolved mode (an 'auto' choice resolves to the system preference).
+  const isDark = computed(() => mode.state.value === 'dark')
   function toggle() {
     mode.value = isDark.value ? 'light' : 'dark'
   }
