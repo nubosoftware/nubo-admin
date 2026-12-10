@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import MockAdapter from 'axios-mock-adapter'
 import { api, http } from '@/api/client'
@@ -13,6 +13,8 @@ beforeEach(() => {
   mock = new MockAdapter(http)
 })
 
+afterEach(() => vi.unstubAllEnvs())
+
 describe('api client', () => {
   it('adds OAuth header when token set', async () => {
     useSessionStore().adminLoginToken = 'tok123'
@@ -26,12 +28,16 @@ describe('api client', () => {
     expect(await api.get<{ auth: null }>('api/ping')).toEqual({ auth: null })
   })
 
-  it('uses relative url', async () => {
-    mock.onPost('api/x').reply((cfg) => [200, { url: cfg.url, base: cfg.baseURL ?? '' }])
-    const r = await api.post<{ url: string; base: string }>('api/x', { a: 1 })
-    expect(r.url).toBe('api/x')
-    expect(r.url.startsWith('/')).toBe(false)
-    expect(r.base).toBe('')
+  it('resolves api/x to the origin root /api/x when VITE_API_BASE is unset', async () => {
+    vi.stubEnv('VITE_API_BASE', '')
+    mock.onPost('api/x').reply((cfg) => [200, { path: http.getUri(cfg) }])
+    expect((await api.post<{ path: string }>('api/x', { a: 1 })).path).toBe('/api/x')
+  })
+
+  it('prefixes VITE_API_BASE when set', async () => {
+    vi.stubEnv('VITE_API_BASE', 'http://dev:8080/')
+    mock.onGet('api/x').reply((cfg) => [200, { path: http.getUri(cfg) }])
+    expect((await api.get<{ path: string }>('api/x')).path).toBe('http://dev:8080/api/x')
   })
 
   it('network error sets ui.networkError and rejects', async () => {

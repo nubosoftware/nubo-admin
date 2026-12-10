@@ -2,10 +2,12 @@ import axios, { type AxiosRequestConfig } from 'axios'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 
-// Relative URLs resolve against the page origin; VITE_API_BASE is a dev-only override.
-export const http = axios.create({ baseURL: import.meta.env.VITE_API_BASE || '' })
+// Requests go to the origin root ("api/x" -> "/api/x"), not the page path (/html/admin-next/).
+// VITE_API_BASE is a dev-only override (prefixed when set).
+export const http = axios.create()
 
 http.interceptors.request.use((cfg) => {
+  cfg.baseURL = import.meta.env.VITE_API_BASE || '/'
   const token = useSessionStore().adminLoginToken
   if (token) cfg.headers.Authorization = `OAuth ${token}`
   return cfg
