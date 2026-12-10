@@ -70,6 +70,14 @@ watch(() => filterState.search, () => {
   filterItems()
 })
 
+// Items can mount after the last keystroke (async results, e.g. the palette's entity search). Re-run the filter when
+// the item list changes, or their group stays hidden and the palette says "No results". Deep watch of the Map tracks
+// set/delete, so a same-size swap of results is seen too.
+watch(allItems, () => {
+  if (filterState.search)
+    filterItems()
+}, { deep: true, flush: "post" })
+
 provideCommandContext({
   allItems,
   allGroups,

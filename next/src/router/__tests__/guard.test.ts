@@ -4,6 +4,7 @@ import { createMemoryHistory } from 'vue-router'
 import { createAppRouter } from '@/router'
 import { routes } from '@/router/routes'
 import { useSessionStore } from '@/stores/session'
+import { useUiStore } from '@/stores/ui'
 
 function setup(authed: boolean) {
   const pinia = createPinia()
@@ -48,5 +49,39 @@ describe('routes', () => {
       '/AIUsage': 'AIUsage', '/About': 'About',
     }
     expect(Object.fromEntries(routes.map((r) => [r.path, r.name]))).toEqual(want)
+  })
+})
+
+describe('M1 page routes', () => {
+  const pages: Record<string, string[]> = {
+    Home: ['/'], Profiles: ['Profiles'], ProfileEdit: ['Profile'], Profile: ['Profile'], Groups: ['Groups'],
+    GroupAD: ['Group'], GroupName: ['Group'], Group: ['Group'], Admins: ['Admins'], Admin: ['Admin'],
+    Orgs: ['Orgs'], OrgDomain: ['Org'], Org: ['Org'],
+  }
+  it.each(Object.keys(pages))('%s lazy-loads a stub page, not NotMigrated', async (name) => {
+    const route = routes.find((r) => r.name === name)!
+    const mod = await (route.component as () => Promise<{ default: { __file?: string } }>)()
+    expect(mod.default.__file ?? '').not.toContain('NotMigrated')
+    expect(mod.default.__file ?? '').toMatch(/pages\/(dashboard|profiles|profile|groups|admins|orgs)\//)
+  })
+})
+
+describe('breadcrumbs reset', () => {
+  it('afterEach clears ui.breadcrumbs on navigation', async () => {
+    const r = setup(true)
+    const ui = useUiStore()
+    await r.push('/About')
+    ui.setBreadcrumbs([{ title: 'Nubo', to: '/' }, { title: 'Users' }])
+    expect(ui.breadcrumbs).toHaveLength(2)
+    await r.push('/Message')
+    expect(ui.breadcrumbs).toEqual([])
+  })
+  it('keeps breadcrumbs on same-route navigation', async () => {
+    const r = setup(true)
+    const ui = useUiStore()
+    await r.push('/About')
+    ui.setBreadcrumbs([{ title: 'Nubo', to: '/' }, { title: 'About' }])
+    await r.push({ path: '/About', query: { a: '1' } })
+    expect(ui.breadcrumbs).toHaveLength(2)
   })
 })

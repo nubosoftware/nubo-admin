@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -6,12 +7,21 @@ import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
 } from '@/components/ui/command'
 import type { NavGroup, NavItem } from '@/nav/menu'
+import { useEntitySearch } from '@/composables/useEntitySearch'
+import { groupParam } from '@/api/groups'
 
 defineProps<{ groups: NavGroup[] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const router = useRouter()
+const query = ref('')
+const { profiles, groups: groupHits, orgs } = useEntitySearch(query)
+
+// The input resets when the dialog closes; reset the entity query too, or the next open shows stale results.
+watch(open, (v) => {
+  if (!v) query.value = ''
+})
 
 useEventListener('keydown', (e: KeyboardEvent) => {
   if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
@@ -24,6 +34,15 @@ function go(item: NavItem) {
   open.value = false
   void router.push(item.to)
 }
+
+function goPath(path: string) {
+  open.value = false
+  void router.push(path)
+}
+
+const enc = encodeURIComponent
+const groupPath = (g: { groupName: string; adDomain?: string }) =>
+  g.adDomain ? `/Group/${enc(g.groupName)}/${enc(g.adDomain)}` : `/Group/${enc(g.groupName)}`
 </script>
 
 <template>
@@ -35,6 +54,7 @@ function go(item: NavItem) {
     <CommandInput
       :placeholder="t('Search…')"
       data-test="cmdk-input"
+      @update:model-value="query = String($event ?? '')"
     />
     <CommandList>
       <CommandEmpty>{{ t('No results found') }}</CommandEmpty>
@@ -52,6 +72,54 @@ function go(item: NavItem) {
         >
           <component :is="item.icon" />
           {{ t(item.titleKey) }}
+        </CommandItem>
+      </CommandGroup>
+      <CommandGroup
+        v-if="profiles.length"
+        :heading="t('Profiles')"
+      >
+        <CommandItem
+          v-for="p in profiles"
+          :key="`p-${p.email}`"
+          :value="`profile:${p.email}`"
+          data-test="cmdk-profile"
+          @select="goPath(`/Profile/${enc(p.email)}`)"
+        >
+          {{ [p.firstName, p.lastName].filter(Boolean).join(' ') || p.email }}
+          <span class="text-muted-foreground ms-2 text-xs">{{ p.email }}</span>
+        </CommandItem>
+      </CommandGroup>
+      <CommandGroup
+        v-if="groupHits.length"
+        :heading="t('Groups')"
+      >
+        <CommandItem
+          v-for="g in groupHits"
+          :key="`g-${g.groupName}-${g.adDomain ?? ''}`"
+          :value="`group:${groupParam(g.groupName, g.adDomain)}`"
+          data-test="cmdk-group"
+          @select="goPath(groupPath(g))"
+        >
+          {{ g.groupName }}
+          <span
+            v-if="g.adDomain"
+            class="text-muted-foreground ms-2 text-xs"
+          >{{ g.adDomain }}</span>
+        </CommandItem>
+      </CommandGroup>
+      <CommandGroup
+        v-if="orgs.length"
+        :heading="t('Organizations')"
+      >
+        <CommandItem
+          v-for="o in orgs"
+          :key="`o-${o.maindomain}`"
+          :value="`org:${o.maindomain}`"
+          data-test="cmdk-org"
+          @select="goPath(`/Org/${enc(o.maindomain)}`)"
+        >
+          {{ o.orgname || o.maindomain }}
+          <span class="text-muted-foreground ms-2 text-xs">{{ o.maindomain }}</span>
         </CommandItem>
       </CommandGroup>
     </CommandList>
