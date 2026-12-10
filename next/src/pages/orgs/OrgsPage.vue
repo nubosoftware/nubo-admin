@@ -36,8 +36,8 @@ async function load() {
       return
     }
     rows.value = r.orgs ?? []
-  } catch {
-    /* network errors are surfaced by the shell */
+  } catch (e) {
+    console.error('listOrgs failed', e) // the api client raises the network dialog
   } finally {
     loading.value = false
   }
@@ -51,7 +51,13 @@ async function remove(row: OrgDetails) {
     destructive: true,
   })
   if (!ok) return
-  const r = await deleteOrg(row.maindomain)
+  let r
+  try {
+    r = await deleteOrg(row.maindomain)
+  } catch (e) {
+    console.error('deleteOrg failed', e)
+    return
+  }
   if (String(r.status) === '1') {
     toast.success(t('Organization removed'))
     await refreshSessionOrgs()
@@ -94,7 +100,7 @@ onMounted(() => {
             size="icon"
             :aria-label="t('Edit')"
             data-test="orgs-edit"
-            @click.stop="router.push(`/Org/${row.maindomain}`)"
+            @click.stop="router.push(`/Org/${encodeURIComponent(row.maindomain)}`)"
           >
             <Pencil class="size-4" />
           </Button>

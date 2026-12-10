@@ -44,8 +44,6 @@ function setup(perms: Record<string, string>) {
   s.permissions = perms
   return pinia
 }
-// vee-validate validates asynchronously
-const settle = async () => { await new Promise((r) => setTimeout(r, 30)); await flushPromises() }
 const mountPage = async (C: unknown, pinia: ReturnType<typeof createPinia>) => {
   const w = mount(C as never, { attachTo: document.body, global: { plugins: [pinia, i18n] } })
   await flushPromises()
@@ -67,8 +65,15 @@ describe('OrgsPage', () => {
     expect(w.findAll('[data-test="orgs-delete"]')).toHaveLength(1)
     await w.find('[data-test="orgs-add"]').trigger('click')
     expect(push).toHaveBeenCalledWith('/Org/')
+    w.unmount()
+  })
+
+  it('edit encodes the domain in the route', async () => {
+    listOrgs.mockResolvedValue({ status: '1', orgs: [{ maindomain: 'a b.com', orgname: 'Sp' }] })
+    const w = await mountPage(OrgsPage, setup({ '@/': 'rw' }))
     await w.find('[data-test="orgs-edit"]').trigger('click')
-    expect(push).toHaveBeenCalledWith('/Org/a.com')
+    expect(push).toHaveBeenCalledWith(`/Org/${encodeURIComponent('a b.com')}`)
+    expect(push).toHaveBeenCalledWith('/Org/a%20b.com')
     w.unmount()
   })
 
@@ -110,10 +115,20 @@ describe('OrgPage', () => {
     expect((w.find('[data-test="org-domain"]').element as HTMLInputElement).readOnly).toBe(true)
     await w.find('[data-test="org-name"]').setValue('Alpha2')
     await w.find('[data-test="org-save"]').trigger('click')
-    await settle()
+    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Saved'))
     expect(saveOrg).toHaveBeenCalledWith('a.com', { ...FULL, orgname: 'Alpha2' })
-    expect(toastSuccess).toHaveBeenCalledWith('Saved')
-    expect(listOrgs).toHaveBeenCalledTimes(1)
+    expect(listOrgs).toHaveBeenCalledTimes(1) // site admin update refreshes the switcher
+    w.unmount()
+  })
+
+  it('save error (status != 1) toasts "Error" and does not refresh', async () => {
+    routeParams = { domain: 'a.com' }
+    getOrg.mockResolvedValue({ status: '1', orgs: [FULL] })
+    saveOrg.mockResolvedValue({ status: '0' })
+    const w = await mountPage(OrgPage, setup({ '@/': 'rw' }))
+    await w.find('[data-test="org-save"]').trigger('click')
+    await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith('Error'))
+    expect(listOrgs).not.toHaveBeenCalled()
     w.unmount()
   })
 
@@ -123,15 +138,14 @@ describe('OrgPage', () => {
     const w = await mountPage(OrgPage, pinia)
     expect((w.find('[data-test="org-domain"]').element as HTMLInputElement).readOnly).toBe(false)
     await w.find('[data-test="org-save"]').trigger('click')
-    await settle()
+    await vi.waitFor(() => expect(w.find('[data-test="org-domain-error"]').text()).toContain('Field is required'))
     expect(saveOrg).not.toHaveBeenCalled() // domain required
     await w.find('[data-test="org-domain"]').setValue('new.com')
     await w.find('[data-test="org-name"]').setValue('New')
     getOrg.mockResolvedValue({ status: '1', orgs: [{ maindomain: 'new.com', orgname: 'New' }] })
     await w.find('[data-test="org-save"]').trigger('click')
-    await settle()
+    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Domain added'))
     expect(saveOrg.mock.calls[0]![0]).toBe('new.com')
-    expect(toastSuccess).toHaveBeenCalledWith('Domain added')
     expect(replace).toHaveBeenCalledWith('/Org/new.com')
     expect(listOrgs).toHaveBeenCalled()
     expect(useSessionStore().orgs.map((o) => o.maindomain)).toEqual(['a.com', 'b.com'])
@@ -144,8 +158,7 @@ describe('OrgPage', () => {
     saveOrg.mockResolvedValue({ status: '1' })
     const w = await mountPage(OrgPage, setup({ '/': 'rw' }))
     await w.find('[data-test="org-save"]').trigger('click')
-    await settle()
-    expect(saveOrg).toHaveBeenCalled()
+    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Saved'))
     expect(listOrgs).not.toHaveBeenCalled()
     w.unmount()
   })

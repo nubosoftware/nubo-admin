@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { toast } from 'vue-sonner'
@@ -47,7 +47,13 @@ function crumbs() {
 
 async function load() {
   if (!domain.value) return
-  const r = await getOrg(domain.value)
+  let r
+  try {
+    r = await getOrg(domain.value)
+  } catch (e) {
+    console.error('getOrg failed', e) // the api client raises the network dialog
+    return
+  }
   const org = String(r.status) === '1' ? r.orgs?.[0] : undefined
   if (!org) return
   details.value = org
@@ -64,7 +70,13 @@ const submit = handleSubmit(async (values) => {
   try {
     // The whole loaded object is posted so fields not shown here (recording*) are preserved.
     const body: OrgDetails = { ...details.value, ...values, maindomain: isNew.value ? values.maindomain : domain.value }
-    const r = await saveOrg(body.maindomain, body)
+    let r
+    try {
+      r = await saveOrg(body.maindomain, body)
+    } catch (e) {
+      console.error('saveOrg failed', e)
+      return
+    }
     if (String(r.status) !== '1') {
       toast.error(t('Error'))
       return
@@ -85,10 +97,17 @@ const submit = handleSubmit(async (values) => {
   }
 })
 
-onMounted(() => {
-  crumbs()
-  load()
-})
+// Navigating /Org/a -> /Org/b keeps this component: reload and re-set the breadcrumbs.
+watch(
+  () => String(route.params.domain ?? ''),
+  (d) => {
+    domain.value = d
+    isNew.value = d === ''
+    crumbs()
+    load()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
