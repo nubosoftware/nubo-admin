@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { PackageSearch } from 'lucide-vue-next'
+import AppIcon from '@/components/app/AppIcon.vue'
 import EmptyState from '@/components/app/EmptyState.vue'
 import PageTabs, { type PageTab } from '@/components/app/PageTabs.vue'
 import PickProfilesDialog from '@/components/app/PickProfilesDialog.vue'
@@ -217,15 +218,13 @@ const pageTabs = computed<PageTab[]>(() => [
         data-test="app-header"
       >
         <div class="flex flex-wrap items-center gap-4 px-6 py-5">
-          <img
-            v-if="loaded && details.imageurl"
+          <AppIcon
+            v-if="loaded"
             :src="details.imageurl"
-            width="64"
-            height="64"
-            class="size-16 shrink-0 rounded-xl object-cover"
-            alt=""
+            :size="64"
+            class="rounded-xl"
             data-test="app-icon"
-          >
+          />
           <div
             v-else
             class="size-16 shrink-0 rounded-xl bg-muted"

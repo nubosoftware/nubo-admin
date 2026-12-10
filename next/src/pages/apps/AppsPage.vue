@@ -8,6 +8,7 @@ import { Globe, Trash2, UploadCloud } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import AppIcon from '@/components/app/AppIcon.vue'
 import DataTable from '@/components/app/DataTable.vue'
 import DataTableToolbar from '@/components/app/DataTableToolbar.vue'
 import PageHeader from '@/components/app/PageHeader.vue'
@@ -79,7 +80,7 @@ const columns = computed<ColumnDef<AppRow>[]>(() => [
     accessorKey: 'imageUrl',
     header: t('Icon'),
     enableSorting: false,
-    cell: (c) => h('img', { src: c.row.original.imageUrl, width: 40, height: 40, class: 'size-10 rounded object-cover', alt: '' }),
+    cell: (c) => h(AppIcon, { src: c.row.original.imageUrl, size: 40 }),
   },
   { id: 'appName', accessorKey: 'appName', header: t('Name') },
   { id: 'packageName', accessorKey: 'packageName', header: t('Package') },
