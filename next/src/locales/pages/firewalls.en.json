@@ -1,1 +1,11 @@
-{}
+{
+  "Available in the Enterprise edition": "Available in the Enterprise edition",
+  "Firewalls are part of the Enterprise edition.": "Firewalls are part of the Enterprise edition.",
+  "Are you sure you want to remove the selected firewall? All rules will be deleted.": "Are you sure you want to remove the selected firewall? All rules will be deleted.",
+  "Edit rule": "Edit rule",
+  "Remove rule": "Remove rule",
+  "{n} of {m} added": "{n} of {m} added",
+  "Add Groups": "Add Groups",
+  "Firewall": "Firewall",
+  "Removed": "Removed"
+}
