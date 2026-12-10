@@ -299,3 +299,122 @@ describe('profile.fields extension', () => {
     expect('secret' in body).toBe(false)
   })
 })
+
+describe('load safety (fix round 1)', () => {
+  const saveDisabled = () => (q('profile-save').element as HTMLButtonElement).disabled
+
+  it('failed GET (status 0 or error): blank form, Save/menu/resets disabled, no POST', async () => {
+    for (const fail of [async () => ({ status: 0 }), async () => { throw new Error('net') }]) {
+      await mountPage('a@x.com')
+      w.unmount()
+      h.get.mockReset()
+      h.get.mockImplementation(async (url: string) => {
+        if (url.startsWith('api/profiles/')) return fail()
+        return storage
+      })
+      const pinia = createPinia()
+      setActivePinia(pinia)
+      const s = useSessionStore()
+      s.isAuthenticated = true
+      s.permissions = { '/profiles': 'rw' }
+      w = mount(ProfilePage, { attachTo: document.body, global: { plugins: [pinia, i18n] } })
+      await flushPromises()
+      expect(saveDisabled()).toBe(true)
+      expect((q('profile-reset-all').element as HTMLButtonElement).disabled).toBe(true)
+      expect(q('profile-menu').exists()).toBe(false)
+      await submit()
+      await q('profile-save').trigger('click')
+      expect(h.post).not.toHaveBeenCalled()
+      expect(q('profile-storage-total').text()).not.toBe('Loading...')
+      w.unmount()
+    }
+  })
+
+  it('a to b with a slow response for b: form is blank (not a) and disabled until b arrives', async () => {
+    await mountPage('a@x.com')
+    expect(input('firstname').value).toBe('Ann')
+    let release!: (v: unknown) => void
+    h.get.mockImplementation((url: string) =>
+      url === 'api/profiles/b%40x.com'
+        ? new Promise((r) => (release = r))
+        : Promise.resolve(storage),
+    )
+    h.route.params.id = 'b@x.com'
+    await flushPromises()
+    expect(input('firstname').value).toBe('')
+    expect(input('email').value).toBe('b@x.com')
+    expect(saveDisabled()).toBe(true)
+    expect(q('profile-storage-total').text()).toBe('Loading...')
+    release(details({ firstname: 'Bea' }))
+    await flushPromises()
+    expect(input('firstname').value).toBe('Bea')
+    expect(saveDisabled()).toBe(false)
+  })
+
+  it('a late response for a never overwrites b', async () => {
+    let releaseA!: (v: unknown) => void
+    h.route.params.id = 'a@x.com'
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const s = useSessionStore()
+    s.isAuthenticated = true
+    s.permissions = { '/profiles': 'rw' }
+    h.get.mockImplementation((url: string) => {
+      if (url === 'api/profiles/a%40x.com') return new Promise((r) => (releaseA = r))
+      if (url === 'api/profiles/b%40x.com') return Promise.resolve(details({ firstname: 'Bea' }))
+      return Promise.resolve(storage)
+    })
+    w = mount(ProfilePage, { attachTo: document.body, global: { plugins: [pinia, i18n] } })
+    await flushPromises()
+    h.route.params.id = 'b@x.com'
+    await flushPromises()
+    releaseA(details({ firstname: 'Ann' }))
+    await flushPromises()
+    expect(input('firstname').value).toBe('Bea')
+    expect(input('email').value).toBe('b@x.com')
+    h.post.mockResolvedValue(ok)
+    await submit()
+    expect(h.post.mock.calls[0]![0]).toBe('api/profiles/b%40x.com')
+    expect((h.post.mock.calls[0]![1] as { first: string }).first).toBe('Bea')
+  })
+})
+
+describe('storage edge cases (fix round 1)', () => {
+  it('storage size: N/A when status != 1, Error when the request fails', async () => {
+    await mountPage('a@x.com')
+    w.unmount()
+    h.get.mockImplementation(async (url: string) => {
+      if (url === 'api/storage/a%40x.com') return { status: 0 }
+      if (url === 'api/storage/a%40x.com/general') throw new Error('net')
+      return details()
+    })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const s = useSessionStore()
+    s.isAuthenticated = true
+    s.permissions = { '/profiles': 'rw' }
+    w = mount(ProfilePage, { attachTo: document.body, global: { plugins: [pinia, i18n] } })
+    await flushPromises()
+    expect(q('profile-storage-total').text()).toBe('N/A')
+    expect(q('profile-storage-general').text()).toBe('Error')
+  })
+  it('a failing storage delete is swallowed and the profile is still deleted', async () => {
+    await mountPage('a@x.com')
+    const order: string[] = []
+    h.del.mockImplementation(async (url: string) => {
+      order.push(url)
+      if (url.startsWith('api/storage/')) throw new Error('boom')
+      return ok
+    })
+    await q('profile-menu').trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    ;(document.body.querySelector('[data-test="profile-delete"]') as HTMLElement).click()
+    await flushPromises()
+    ;(document.body.querySelector('[data-test="profile-delete-storage"]') as HTMLElement).click()
+    await flushPromises()
+    ;(document.body.querySelector('[data-test="profile-delete-confirm"]') as HTMLElement).click()
+    await flushPromises()
+    expect(order).toEqual(['api/storage/a%40x.com', 'api/profiles/a%40x.com'])
+    expect(h.push).toHaveBeenCalledWith('/Profiles')
+  })
+})

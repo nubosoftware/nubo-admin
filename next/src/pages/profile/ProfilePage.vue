@@ -52,6 +52,9 @@ const profile = ref<Required<Pick<ProfileDetails, 'apps' | 'devices' | 'groups'>
 const generalSize = ref('')
 const totalSize = ref('')
 const saving = ref(false)
+// True only after a successful load for the current id; Save/menu/resets stay off until then.
+const loaded = ref(false)
+const sizesLoading = ref(false)
 const deleteOpen = ref(false)
 
 const title = computed(() =>
@@ -76,17 +79,23 @@ async function sizeOf(email: string, sub?: string): Promise<string> {
 }
 
 async function loadSizes(email: string) {
-  totalSize.value = ''
-  generalSize.value = ''
+  sizesLoading.value = true
   const [total, general] = await Promise.all([sizeOf(email), sizeOf(email, 'general')])
   if (id.value !== email) return
   totalSize.value = total
   generalSize.value = general
+  sizesLoading.value = false
 }
 
 async function load() {
   tab.value = 'details'
   setCrumbs()
+  // A new id never shows (or can save) the previous profile's data.
+  loaded.value = isNew.value
+  details.value = { isActive: true }
+  profile.value = { apps: [], devices: [], groups: [] }
+  totalSize.value = generalSize.value = ''
+  sizesLoading.value = !isNew.value
   await fetchProfile()
 }
 
@@ -101,12 +110,17 @@ async function fetchProfile() {
   }
   try {
     const r = await getProfile(email)
-    if (id.value !== email || !ok(r)) return // old page: no user message on failure
+    if (id.value !== email) return
+    if (!ok(r)) {
+      sizesLoading.value = false
+      return // old page: no user message on failure
+    }
     details.value = { ...r.details, email }
+    loaded.value = true
     profile.value = { apps: r.apps ?? [], devices: r.devices ?? [], groups: r.groups ?? [] }
     await loadSizes(email)
   } catch {
-    /* old page stays blank */
+    if (id.value === email) sizesLoading.value = false /* old page stays blank */
   }
 }
 
@@ -120,7 +134,7 @@ async function onSave(email: string, body: ProfileBody) {
     if (ok(r)) {
       toast.success(t(creating ? 'Profile added' : 'Profile saved'), TOAST)
       if (creating) router.replace(`/Profile/${enc(email)}`) // the id watcher reloads and fixes the breadcrumbs
-      else await load()
+      else await fetchProfile()
     } else {
       toast.error(t('Error'), TOAST)
     }
@@ -201,7 +215,7 @@ const menuItems = computed<ActionMenuItem[]>(() => [
   <div data-test="profile-page">
     <PageHeader :title="title">
       <template
-        v-if="!isNew && canWrite"
+        v-if="!isNew && canWrite && loaded"
         #actions
       >
         <ActionMenu
@@ -238,6 +252,8 @@ const menuItems = computed<ActionMenuItem[]>(() => [
       :general-size="generalSize"
       :total-size="totalSize"
       :saving="saving"
+      :ready="loaded"
+      :sizes-loading="sizesLoading"
       @save="onSave"
       @reset-general="resetStorage('general')"
       @reset-all="resetStorage('all')"

@@ -21,6 +21,8 @@ const props = defineProps<{
   generalSize: string
   totalSize: string
   saving: boolean
+  ready: boolean
+  sizesLoading: boolean
 }>()
 const emit = defineEmits<{
   save: [email: string, body: ProfileBody]
@@ -126,7 +128,7 @@ const onSubmit = handleSubmit((v) => {
             <Input
               v-bind="componentField"
               :readonly="f.readonly"
-              :disabled="!canWrite"
+              :disabled="!canWrite || !ready"
               :data-test="`profile-field-${f.key}`"
             />
           </FormControl>
@@ -135,12 +137,12 @@ const onSubmit = handleSubmit((v) => {
       </FormField>
       <ReadonlyField
         :label="t('General Storage Size')"
-        :value="generalSize"
+        :value="sizesLoading ? t('Loading...') : generalSize"
         data-test="profile-storage-general"
       />
       <ReadonlyField
         :label="t('Total Storage Size')"
-        :value="totalSize"
+        :value="sizesLoading ? t('Loading...') : totalSize"
         data-test="profile-storage-total"
       />
     </div>
@@ -182,6 +184,7 @@ const onSubmit = handleSubmit((v) => {
         <Button
           type="button"
           variant="outline"
+          :disabled="!ready"
           data-test="profile-reset-general"
           @click="emit('resetGeneral')"
         >
@@ -190,6 +193,7 @@ const onSubmit = handleSubmit((v) => {
         <Button
           type="button"
           variant="destructive"
+          :disabled="!ready"
           data-test="profile-reset-all"
           @click="emit('resetAll')"
         >
@@ -199,7 +203,7 @@ const onSubmit = handleSubmit((v) => {
       <Button
         v-if="canWrite"
         type="submit"
-        :disabled="saving"
+        :disabled="saving || !ready"
         data-test="profile-save"
       >
         {{ t('Save') }}
