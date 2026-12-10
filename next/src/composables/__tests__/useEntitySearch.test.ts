@@ -119,7 +119,7 @@ describe('useEntitySearch', () => {
   it('filters platforms by id, name or ip for site admins only', async () => {
     const none = await run('alpha')
     expect(listPlatforms).not.toHaveBeenCalled(); expect(none.r.platforms.value).toEqual([])
-    perms.add('@/:w')
+    perms.add('@/:rw')
     const { query, r } = await run('alpha')
     expect(r.platforms.value.map((p) => p.platID)).toEqual([7])
     query.value = '10.0.0'; await nextTick(); vi.advanceTimersByTime(250); await flush()
@@ -129,7 +129,7 @@ describe('useEntitySearch', () => {
     expect(listPlatforms).toHaveBeenCalledOnce()
   })
   it('a failing apps/platforms request is retried next time', async () => {
-    perms.add('/apps:r'); perms.add('@/:w')
+    perms.add('/apps:r'); perms.add('@/:rw')
     listApps.mockRejectedValueOnce(new Error('500')); listPlatforms.mockRejectedValueOnce(new Error('500'))
     const { query, r } = await run('chrome')
     expect(r.apps.value).toEqual([])

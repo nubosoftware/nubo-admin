@@ -88,15 +88,20 @@ describe('CommandPalette', () => {
     expect(h.query.value).toBe('')
     w.unmount()
   })
-  it('navigates to apps and platforms with encoded ids', async () => {
+  it('navigates to an app with an encoded package name', async () => {
     const w = await openPalette()
-    await type('zz')
+    await type('com')
     apps.value = [{ appName: 'Chrome', packageName: 'com.a/b' }]
-    platforms.value = [{ platID: 'x y', params: { platname: 'Alpha' } }]
     await flushPromises(); await nextTick()
     q('[data-test="cmdk-app"]')!.click(); await flushPromises()
     expect(push).toHaveBeenCalledWith('/App/com.a%2Fb')
-    push.mockReset()
+    w.unmount()
+  })
+  it('navigates to a platform with an encoded id', async () => {
+    const w = await openPalette()
+    await type('x')
+    platforms.value = [{ platID: 'x y', params: { platname: 'Alpha' } }]
+    await flushPromises(); await nextTick()
     q('[data-test="cmdk-platform"]')!.click(); await flushPromises()
     expect(push).toHaveBeenCalledWith('/Platform/x%20y')
     w.unmount()
