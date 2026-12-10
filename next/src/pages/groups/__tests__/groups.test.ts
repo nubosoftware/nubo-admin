@@ -26,7 +26,7 @@ vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => h.confirm }))
 
 import GroupsPage from '@/pages/groups/GroupsPage.vue'
 import GroupPage from '@/pages/groups/GroupPage.vue'
-import AddProfilesDialog from '@/pages/groups/AddProfilesDialog.vue'
+import PickProfilesDialog from '@/components/app/PickProfilesDialog.vue'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
@@ -323,13 +323,13 @@ describe('GroupPage', () => {
   })
 })
 
-describe('AddProfilesDialog', () => {
+describe('PickProfilesDialog', () => {
   beforeEach(() => h.post.mockResolvedValue(ok({ profiles: people, totalItems: 2 })))
   const props = { open: true, title: 'Add Administrators', exclude: new Set<string>(), confirmLabel: 'Go' }
 
   it('passes adminFilter and shows title', async () => {
     const pinia = setup()
-    const w = mount(AddProfilesDialog, { props: { ...props, adminFilter: 'N' as const }, attachTo: document.body, global: { plugins: [pinia, i18n] } })
+    const w = mount(PickProfilesDialog, { props: { ...props, adminFilter: 'N' as const }, attachTo: document.body, global: { plugins: [pinia, i18n] } })
     await flushPromises()
     expect(h.post).toHaveBeenCalledWith('api/profiles', expect.objectContaining({ adminFilter: 'N' }))
     expect(document.body.textContent).toContain('Add Administrators')
@@ -338,7 +338,7 @@ describe('AddProfilesDialog', () => {
 
   it('sends one request per open', async () => {
     const pinia = setup()
-    const w = mount(AddProfilesDialog, { props: { ...props, open: false }, attachTo: document.body, global: { plugins: [pinia, i18n] } })
+    const w = mount(PickProfilesDialog, { props: { ...props, open: false }, attachTo: document.body, global: { plugins: [pinia, i18n] } })
     await flushPromises()
     expect(h.post).toHaveBeenCalledTimes(0)
     await w.setProps({ open: true })
@@ -350,7 +350,7 @@ describe('AddProfilesDialog', () => {
     expect(h.post).toHaveBeenCalledTimes(2)
     w.unmount()
     h.post.mockClear()
-    const w2 = mount(AddProfilesDialog, { props, attachTo: document.body, global: { plugins: [pinia, i18n] } })
+    const w2 = mount(PickProfilesDialog, { props, attachTo: document.body, global: { plugins: [pinia, i18n] } })
     await flushPromises()
     expect(h.post).toHaveBeenCalledTimes(1)
     w2.unmount()
@@ -358,7 +358,7 @@ describe('AddProfilesDialog', () => {
 
   it('navigate mode emits navigate on row click and has no checkboxes or confirm', async () => {
     const pinia = setup()
-    const w = mount(AddProfilesDialog, { props: { ...props, mode: 'navigate' as const }, attachTo: document.body, global: { plugins: [pinia, i18n] } })
+    const w = mount(PickProfilesDialog, { props: { ...props, mode: 'navigate' as const }, attachTo: document.body, global: { plugins: [pinia, i18n] } })
     await flushPromises()
     expect(bodyAll('addprofiles-table-select')).toHaveLength(0)
     expect(body('addprofiles-assign')).toBeNull()
@@ -369,7 +369,7 @@ describe('AddProfilesDialog', () => {
 
   it('confirm emits the selected emails', async () => {
     const pinia = setup()
-    const w = mount(AddProfilesDialog, { props, attachTo: document.body, global: { plugins: [pinia, i18n] } })
+    const w = mount(PickProfilesDialog, { props, attachTo: document.body, global: { plugins: [pinia, i18n] } })
     await flushPromises()
     expect(body('addprofiles-assign')!.hasAttribute('disabled')).toBe(true)
     bodyAll('addprofiles-table-select')[0]!.click()

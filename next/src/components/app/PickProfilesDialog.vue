@@ -10,6 +10,7 @@ import { listProfiles, type ProfileRow } from '@/api/profiles'
 import { toServerQuery, type TableState } from '@/lib/tableQuery'
 
 /**
+ * Selection is kept by email across pages and searches (until the dialog reopens).
  * Server-paged profile picker (inv §5.3, §6.3). `mode="select"`: checkboxes (no select-all; rows in `exclude`
  * disabled) and a confirm button emitting `confirm(emails)`. `mode="navigate"`: a row click emits `navigate(email)`.
  */
@@ -21,8 +22,10 @@ const props = withDefaults(
     confirmLabel?: string
     mode?: 'select' | 'navigate'
     saving?: boolean
+    /** Runs the assignment itself; resolving `false` keeps the dialog open, anything else closes it. */
+    assign?: (emails: string[]) => Promise<boolean | void>
   }>(),
-  { exclude: () => new Set<string>(), adminFilter: undefined, confirmLabel: undefined, mode: 'select', saving: false },
+  { exclude: () => new Set<string>(), adminFilter: undefined, confirmLabel: undefined, mode: 'select', saving: false, assign: undefined },
 )
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ confirm: [emails: string[]]; navigate: [email: string] }>()
@@ -71,6 +74,17 @@ watch(open, (v, old) => {
 watch(state, () => { if (open.value) load() }, { deep: true })
 
 const selectable = (r: ProfileRow) => !props.exclude.has(r.email)
+const busy = ref(false)
+async function onConfirm() {
+  const emails = [...selected.value]
+  if (!props.assign) return emit('confirm', emails)
+  busy.value = true
+  try {
+    if ((await props.assign(emails)) !== false) open.value = false
+  } finally {
+    busy.value = false
+  }
+}
 const onRowClick = (r: ProfileRow) => { if (props.mode === 'navigate') emit('navigate', r.email) }
 </script>
 
@@ -112,8 +126,8 @@ const onRowClick = (r: ProfileRow) => { if (props.mode === 'navigate') emit('nav
       <DialogFooter v-if="mode === 'select'">
         <Button
           data-test="addprofiles-assign"
-          :disabled="selected.length === 0 || saving"
-          @click="emit('confirm', [...selected])"
+          :disabled="selected.length === 0 || saving || busy"
+          @click="onConfirm"
         >
           {{ confirmLabel ?? t('Assign Selected Profiles') }}
         </Button>
