@@ -4,6 +4,7 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #09090b;
   --card: #ffffff;
@@ -42,6 +43,8 @@
 }
 
 .dark {
+  /* Native controls (date picker glyph, select popups, scrollbars) follow the theme. */
+  color-scheme: dark;
   --background: #09090b;
   --foreground: #fafafa;
   --card: #0f0f12;

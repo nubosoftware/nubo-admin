@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { toast } from 'vue-sonner'
 import { UploadCloud } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -40,6 +41,8 @@ const isDeb = computed(() => appType.value === 'deb')
 
 watch(open, (o) => {
   if (!o) {
+    // The server goes on installing once the file is up: say so, as the web-app dialog does.
+    if (up.stage.value === 'server') toast.info(t('The server keeps installing the app in the background; it appears in the list when done.'), { duration: 5000 })
     up.reset()
     return
   }
@@ -72,6 +75,11 @@ const aptPackage = computed(() => (aptLines.value?.includes(aptText.value) ? apt
 const conflict = computed(() => isDeb.value && !!aptPackage.value && !!file.value)
 const canUpload = computed(() => (!!file.value || !!aptPackage.value) && !conflict.value && !up.busy.value)
 
+// Escape must not silently abort an upload that may be minutes in: while busy it is ignored (Cancel stays explicit).
+function onEscape(e: KeyboardEvent) {
+  if (up.busy.value) e.preventDefault()
+}
+
 const submit = () => up.start({ file: file.value, appType: appType.value, aptPackage: aptPackage.value, rebuildImage: rebuildImage.value })
 const goto = () => {
   const p = up.packageName.value
@@ -89,6 +97,7 @@ const goto = () => {
       class="max-w-2xl"
       data-test="upload-dialog"
       @interact-outside.prevent
+      @escape-key-down="onEscape"
     >
       <DialogHeader>
         <DialogTitle>{{ t('Upload App') }}</DialogTitle>

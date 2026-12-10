@@ -250,9 +250,14 @@ describe('FirewallPage', () => {
     await w.find('[data-test="firewall-assign-groups"]').trigger('click')
     await flushPromises()
     h.put.mockResolvedValueOnce(fail)
+    h.success.mockClear()
+    const loadsBefore = h.get.mock.calls.filter((c) => c[0] === 'api/firewall/7').length
     bodyAll('firewall-groupdlg-table-row')[0]!.click()
     await flushPromises()
+    // status 0 on group add: Error, never "Added", no reload, dialog stays open
     expect(h.error).toHaveBeenCalledWith('Error', expect.anything())
+    expect(h.success).not.toHaveBeenCalled()
+    expect(h.get.mock.calls.filter((c) => c[0] === 'api/firewall/7').length).toBe(loadsBefore)
     expect(body('firewall-groups-dialog')).not.toBeNull()
     h.put.mockResolvedValueOnce(ok())
     bodyAll('firewall-groupdlg-table-row')[0]!.click()
@@ -284,13 +289,16 @@ describe('FirewallPage', () => {
   })
 
   it('an older in-flight response cannot overwrite the reload after a mutation', async () => {
+    vi.useFakeTimers()
     const w = mountFw()
-    await flushPromises()
+    await vi.advanceTimersByTimeAsync(0)
     await tab(w, 'rules')
     let release!: (v: unknown) => void
     h.get.mockImplementationOnce(() => new Promise((r) => (release = r))) // a poll in flight
     await w.find('[data-test="firewall-tab-details"]').trigger('click')
-    await new Promise((r) => setTimeout(r, 5100))
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(h.get).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
     await tab(w, 'rules')
     h.del.mockResolvedValueOnce(ok())
     h.get.mockResolvedValueOnce(fw({ rules: [] })) // reload after the mutation
@@ -300,7 +308,32 @@ describe('FirewallPage', () => {
     release(fw()) // stale response (2 rules) arrives late
     await flushPromises()
     expect(w.findAll('[data-test="firewall-rules-table-row"]')).toHaveLength(0)
-  }, 15000)
+  })
+
+  it('an older first load failing late does not flash the error state over a newer one', async () => {
+    let rejectOld!: (e: unknown) => void
+    let resolveNew!: (v: unknown) => void
+    h.get.mockImplementationOnce(() => new Promise((_r, j) => (rejectOld = j))) // slow first load
+    const w = mountFw()
+    await flushPromises()
+    // A mutation before the first load answered reloads (a newer request).
+    await tab(w, 'rules')
+    await w.find('[data-test="firewall-rule-add"]').trigger('click')
+    await flushPromises()
+    await typeIn('firewall-rule-destination', '8.8.8.8')
+    await typeIn('firewall-rule-port', '443')
+    h.put.mockResolvedValueOnce(ok())
+    h.get.mockImplementationOnce(() => new Promise((r) => (resolveNew = r)))
+    body('firewall-rule-save')!.click()
+    await flushPromises()
+    expect(h.get).toHaveBeenCalledTimes(2)
+    rejectOld(new AxiosError('Network Error'))
+    await flushPromises()
+    expect(w.find('[data-test="firewall-error"]').exists()).toBe(false)
+    resolveNew(fw())
+    await flushPromises()
+    expect(w.find('h1').text()).toBe('Office')
+  })
 
   it('network error on a mutation toasts Error', async () => {
     const w = mountFw()

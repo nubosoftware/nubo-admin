@@ -7,6 +7,7 @@ interface Inst {
   handlers: Record<string, () => void>
   currentTime: number
   destroy: ReturnType<typeof vi.fn>
+  video: HTMLVideoElement
 }
 const instances: Inst[] = []
 vi.mock('artplayer', () => ({
@@ -15,8 +16,11 @@ vi.mock('artplayer', () => ({
     handlers: Inst['handlers'] = {}
     currentTime = 0
     destroy = vi.fn()
+    video = document.createElement('video')
+    template = { $video: this.video }
     constructor(option: Inst['option']) {
       this.option = option
+      this.video.src = String(option.url)
       instances.push(this as unknown as Inst)
     }
     on(ev: string, fn: () => void) {
@@ -71,6 +75,17 @@ describe('MediaPlayer', () => {
     const w = mk()
     w.unmount()
     expect(instances[0].destroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('releases the media (pause, src removed, load) before destroy', () => {
+    const w = mk()
+    const v = instances[0].video
+    const order: string[] = []
+    v.pause = vi.fn(() => { order.push('pause') })
+    v.load = vi.fn(() => { order.push(`load src=${v.getAttribute('src')}`) })
+    instances[0].destroy.mockImplementation(() => order.push('destroy'))
+    w.unmount()
+    expect(order).toEqual(['pause', 'load src=null', 'destroy'])
   })
 
   it('rebuilds when only startTime changes', async () => {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
+import { AxiosError } from 'axios'
 
 const h = vi.hoisted(() => ({
   uploadFile: vi.fn(), installUploadedApp: vi.fn(), checkUploadStatus: vi.fn(),
@@ -184,5 +185,26 @@ describe('useAppUpload', () => {
     await p
     await vi.advanceTimersByTimeAsync(5000)
     expect(h.checkUploadStatus).not.toHaveBeenCalled()
+  })
+
+  it('an HTTP error (403/500) on the status poll ends it with an error instead of repeating forever', async () => {
+    h.checkUploadStatus.mockRejectedValue(new AxiosError('Forbidden', 'ERR_BAD_REQUEST', undefined, undefined, { status: 403 } as never))
+    const { api } = setup()
+    await api.start({ file, appType: 'apk', aptPackage: '', rebuildImage: true })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(api.stage.value).toBe('error')
+    expect(api.busy.value).toBe(false)
+    expect(h.checkUploadStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('a network error on the status poll backs off and keeps polling', async () => {
+    h.checkUploadStatus.mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK')).mockResolvedValue({ status: 1, apkStatus: 0 })
+    const { api } = setup()
+    await api.start({ file, appType: 'apk', aptPackage: '', rebuildImage: true })
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(api.stage.value).toBe('server')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(h.checkUploadStatus).toHaveBeenCalledTimes(2)
+    expect(api.stage.value).toBe('done')
   })
 })

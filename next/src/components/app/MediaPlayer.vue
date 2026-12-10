@@ -17,7 +17,19 @@ const DOWNLOAD_ICON =
   '<svg class="art-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>'
 
 function destroy() {
-  art?.destroy()
+  if (!art) return
+  // artplayer's destroy() only removes the DOM: release the media first so the (token-carrying) range request ends now.
+  const video = art.template?.$video as HTMLVideoElement | undefined
+  if (video) {
+    try {
+      video.pause()
+      video.removeAttribute('src')
+      video.load()
+    } catch {
+      /* best effort */
+    }
+  }
+  art.destroy()
   art = null
 }
 

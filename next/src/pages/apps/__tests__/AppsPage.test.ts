@@ -156,6 +156,43 @@ describe('Upload dialog', () => {
     expect(signal.aborted).toBe(true)
   })
 
+  it('Escape while uploading keeps the dialog and the upload; Escape when idle closes it', async () => {
+    let signal!: AbortSignal
+    h.uploadFile.mockImplementation((_u: string, _f: File, o: { signal: AbortSignal }) => {
+      signal = o.signal
+      return new Promise(() => {})
+    })
+    await openUpload()
+    await pick(new File(['x'], 'n.apk'))
+    q('upload-submit')!.click()
+    await flushPromises()
+    q('upload-dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(q('upload-dialog')).not.toBeNull()
+    expect(signal.aborted).toBe(false)
+    q('upload-cancel')!.click()
+    await flushPromises()
+    expect(signal.aborted).toBe(true)
+    q('apps-upload')!.click()
+    await flushPromises()
+    q('upload-dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(q('upload-dialog')).toBeNull()
+  })
+
+  it('closing while the server installs says it continues in the background', async () => {
+    h.uploadFile.mockResolvedValue({ status: 1, uploadFileName: 'u.apk' })
+    h.installUploadedApp.mockResolvedValue({ status: 1, packageName: 'com.n' })
+    h.checkUploadStatus.mockResolvedValue({ status: 1, apkStatus: 1 })
+    await openUpload()
+    await pick(new File(['x'], 'n.apk'))
+    q('upload-submit')!.click()
+    await flushPromises()
+    q('upload-cancel')!.click()
+    await flushPromises()
+    expect(h.info).toHaveBeenCalledWith(expect.stringContaining('keeps installing'), expect.anything())
+  })
+
   it('DEB option only for desktop sessions; APT list loaded once, header skipped', async () => {
     h.listDebs.mockResolvedValue({ status: 1, aptList: 'Listing...\nhtop/stable 3.0 amd64\nvim/stable 9 amd64\nnoslash' })
     vi.useFakeTimers()

@@ -1,7 +1,7 @@
 import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { buildWebApp, getWebAppStatus, type WebAppBody } from '@/api/apps'
-import { usePolling } from '@/composables/usePolling'
+import { isNetworkError, usePolling } from '@/composables/usePolling'
 import { webAppStage } from './status'
 import type { UploadStage } from './useAppUpload'
 
@@ -22,7 +22,14 @@ export function useWebApp(opts: { onBuilt: () => void }) {
 
   const poller = usePolling(async () => {
     const my = run
-    const r = await getWebAppStatus(appURL)
+    let r: Awaited<ReturnType<typeof getWebAppStatus>>
+    try {
+      r = await getWebAppStatus(appURL)
+    } catch (e) {
+      if (isNetworkError(e)) throw e // no reply: usePolling backs off and retries
+      if (my === run) fail(`${t('Error building web app')} - ${e}`) // an HTTP error (403/500) ends the poll instead of repeating it forever
+      return
+    }
     if (my !== run) return
     if (!okStatus(r)) return fail(`${t('Error building web app')} - ${r.message ?? ''}`)
     const s = webAppStage(r.URLLauncherStatus)

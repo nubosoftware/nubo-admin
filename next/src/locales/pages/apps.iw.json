@@ -15,5 +15,6 @@
   "Server Rendering for iOS only": "Server Rendering for iOS only",
   "Unknown status": "Unknown status",
   "Installing web app...": "Installing web app...",
-  "The server keeps building the app in the background; it appears in the list when done.": "The server keeps building the app in the background; it appears in the list when done."
+  "The server keeps building the app in the background; it appears in the list when done.": "The server keeps building the app in the background; it appears in the list when done.",
+  "The server keeps installing the app in the background; it appears in the list when done.": "The server keeps installing the app in the background; it appears in the list when done."
 }

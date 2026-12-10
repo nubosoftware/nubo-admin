@@ -103,7 +103,8 @@ async function load() {
   try {
     d = await getFirewall(my)
   } catch (e) {
-    if (my === id.value && !loaded.value) failure.value = 'error'
+    // Only the newest request may set the error state (an older failing load must not flash it).
+    if (my === id.value && mine === seq && !loaded.value) failure.value = 'error'
     throw e
   }
   // A newer request (e.g. the reload after a mutation) wins over this older response.

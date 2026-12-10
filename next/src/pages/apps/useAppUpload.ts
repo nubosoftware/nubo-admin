@@ -2,7 +2,7 @@ import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { checkUploadStatus, installUploadedApp } from '@/api/apps'
 import { uploadFile } from '@/api/upload'
-import { usePolling } from '@/composables/usePolling'
+import { isNetworkError, usePolling } from '@/composables/usePolling'
 import { apkStage } from './status'
 
 export type UploadStage = 'idle' | 'upload' | 'server' | 'done' | 'error'
@@ -46,7 +46,14 @@ export function useAppUpload(opts: { onInstalled: () => void }) {
 
   const poller = usePolling(async () => {
     const my = run
-    const r = await checkUploadStatus(pollPkg)
+    let r: Awaited<ReturnType<typeof checkUploadStatus>>
+    try {
+      r = await checkUploadStatus(pollPkg)
+    } catch (e) {
+      if (isNetworkError(e)) throw e // no reply: usePolling backs off and retries
+      if (my === run) fail(`${t('Error installing apk')} - ${e}`) // an HTTP error (403/500) ends the poll instead of repeating it forever
+      return
+    }
     if (my !== run) return
     if (!okStatus(r)) return fail(`${t('Error installing apk')} - ${r.message ?? ''}`)
     const s = apkStage(r.apkStatus)

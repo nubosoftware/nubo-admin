@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
+import { AxiosError } from 'axios'
 
 const h = vi.hoisted(() => ({ buildWebApp: vi.fn(), getWebAppStatus: vi.fn() }))
 vi.mock('@/api/apps', () => ({ buildWebApp: h.buildWebApp, getWebAppStatus: h.getWebAppStatus }))
@@ -103,5 +104,26 @@ describe('useWebApp state machine', () => {
     await p
     await vi.advanceTimersByTimeAsync(5000)
     expect(h.getWebAppStatus).not.toHaveBeenCalled()
+  })
+
+  it('an HTTP error (403/500) on the status poll ends it with an error instead of repeating forever', async () => {
+    h.getWebAppStatus.mockRejectedValue(new AxiosError('Forbidden', 'ERR_BAD_REQUEST', undefined, undefined, { status: 403 } as never))
+    const { api } = setup()
+    await api.start(input)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(api.stage.value).toBe('error')
+    expect(api.busy.value).toBe(false)
+    expect(h.getWebAppStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('a network error on the status poll backs off and keeps polling', async () => {
+    h.getWebAppStatus.mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK')).mockResolvedValue({ status: 1, URLLauncherStatus: 1 })
+    const { api } = setup()
+    await api.start(input)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(api.stage.value).toBe('server')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(h.getWebAppStatus).toHaveBeenCalledTimes(2)
+    expect(api.stage.value).toBe('done')
   })
 })
