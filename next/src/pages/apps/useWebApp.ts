@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { buildWebApp, getWebAppStatus, type WebAppBody } from '@/api/apps'
 import { usePolling } from '@/composables/usePolling'
@@ -17,6 +17,7 @@ export function useWebApp(opts: { onBuilt: () => void }) {
   const busy = computed(() => stage.value === 'server')
 
   let run = 0
+  let disposed = false
   let appURL = ''
 
   const poller = usePolling(async () => {
@@ -38,6 +39,8 @@ export function useWebApp(opts: { onBuilt: () => void }) {
     }
   }, { intervalMs: 1000, immediate: false })
 
+  if (getCurrentScope()) onScopeDispose(() => { disposed = true; run++; poller.stop() })
+
   function fail(msg: string) {
     poller.stop()
     stage.value = 'error'
@@ -53,6 +56,7 @@ export function useWebApp(opts: { onBuilt: () => void }) {
   }
 
   async function start(input: WebAppBody): Promise<void> {
+    if (disposed) return
     cancel()
     packageName.value = ''
     const my = run

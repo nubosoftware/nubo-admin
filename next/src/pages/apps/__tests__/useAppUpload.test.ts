@@ -155,4 +155,34 @@ describe('useAppUpload', () => {
     expect(h.uploadFile).toHaveBeenCalled()
     expect(h.installUploadedApp).toHaveBeenCalledWith({ fileName: 'up.apk', packageName: '', appType: 'deb', rebuildImage: true })
   })
+
+  it('unmount during the upload aborts it and never installs or polls', async () => {
+    let signal!: AbortSignal
+    h.uploadFile.mockImplementation((_u: string, _f: File, o: { signal: AbortSignal }) => {
+      signal = o.signal
+      return new Promise((_res, rej) => o.signal.addEventListener('abort', () => rej(Object.assign(new Error('c'), { code: 'ERR_CANCELED' }))))
+    })
+    const { api, w } = setup()
+    const p = api.start({ file, appType: 'apk', aptPackage: '', rebuildImage: true })
+    await flushPromises()
+    w.unmount()
+    await p
+    expect(signal.aborted).toBe(true)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(h.installUploadedApp).not.toHaveBeenCalled()
+    expect(h.checkUploadStatus).not.toHaveBeenCalled()
+  })
+
+  it('unmount during the PUT starts no poll loop', async () => {
+    let release!: (v: unknown) => void
+    h.installUploadedApp.mockImplementation(() => new Promise((r) => { release = r }))
+    const { api, w } = setup()
+    const p = api.start({ file, appType: 'apk', aptPackage: '', rebuildImage: true })
+    await flushPromises()
+    w.unmount()
+    release(ok)
+    await p
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(h.checkUploadStatus).not.toHaveBeenCalled()
+  })
 })

@@ -91,4 +91,17 @@ describe('useWebApp state machine', () => {
     await vi.advanceTimersByTimeAsync(5000)
     expect(h.getWebAppStatus).toHaveBeenCalledTimes(m)
   })
+
+  it('unmount while the PUT is in flight starts no poll loop', async () => {
+    let release!: (v: unknown) => void
+    h.buildWebApp.mockImplementation(() => new Promise((r) => { release = r }))
+    const { api, w } = setup()
+    const p = api.start(input)
+    await flushPromises()
+    w.unmount()
+    release({ status: 1, apkname: 'x' })
+    await p
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(h.getWebAppStatus).not.toHaveBeenCalled()
+  })
 })

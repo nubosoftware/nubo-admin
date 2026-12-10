@@ -52,7 +52,6 @@ const total = ref(0)
 // True only after a successful load for the current package; Save/assign/remove stay off until then.
 const loaded = ref(false)
 const notFound = ref(false)
-const loadingApp = ref(true)
 const saving = ref(false)
 const pickOpen = ref(false)
 const groupsTab = ref<InstanceType<typeof AppGroupsTab>>()
@@ -84,8 +83,6 @@ async function fetchApp() {
     setCrumbs()
   } catch {
     /* no response: the shell shows the network dialog, the page stays blank */
-  } finally {
-    if (pkg.value === mine) loadingApp.value = false
   }
 }
 
@@ -94,7 +91,6 @@ watch(
   () => {
     loaded.value = false
     notFound.value = false
-    loadingApp.value = true
     details.value = {}
     profiles.value = []
     groups.value = []

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -22,17 +23,18 @@ const iconUrl = ref('')
 const touchedUrl = ref(false)
 const web = useWebApp({ onBuilt: () => emit('built') })
 
-// Same acceptance as the old page's loose check: scheme optional, a dotted host with a 2-6 letter TLD.
-const URL_RE = /^(https?:\/\/)?[\w.-]+\.[a-z]{2,6}(:\d+)?([/?#]\S*)?$/i
+// The old page's regex, unchanged (parity): loose on purpose so internal URLs like http://10.0.0.5/app.html pass.
+const URL_RE = /[(http(s)?)://(www.)?a-zA-Z0-9@:%._+~#=]{2,256}\.[a-z]{2,6}\b([-a-zA-Z0-9@:%_+.~#?&//=]*)/
 const urlError = computed(() => {
   if (!touchedUrl.value) return ''
   if (!url.value.trim()) return t('URL is required')
   return URL_RE.test(url.value.trim()) ? '' : t('URL must be valid')
 })
-const canGenerate = computed(() => !!url.value.trim() && URL_RE.test(url.value.trim()) && !!name.value.trim() && !!icon.value && !web.busy.value)
+const canGenerate = computed(() => !!url.value.trim() && URL_RE.test(url.value.trim()) && !!name.value.trim() && !!icon.value && !!iconUrl.value && !web.busy.value)
 
 watch(open, (o) => {
   if (o) return
+  if (web.busy.value) toast.info(t('The server keeps building the app in the background; it appears in the list when done.'), { duration: 5000 })
   web.cancel()
   url.value = name.value = iconUrl.value = ''
   icon.value = null

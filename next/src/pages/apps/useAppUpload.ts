@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { checkUploadStatus, installUploadedApp } from '@/api/apps'
 import { uploadFile } from '@/api/upload'
@@ -40,6 +40,7 @@ export function useAppUpload(opts: { onInstalled: () => void }) {
   const busy = computed(() => stage.value === 'upload' || stage.value === 'server')
 
   let run = 0
+  let disposed = false
   let controller: AbortController | undefined
   let pollPkg = ''
 
@@ -62,6 +63,8 @@ export function useAppUpload(opts: { onInstalled: () => void }) {
       fail(t(s.key))
     }
   }, { intervalMs: 1000, immediate: false })
+
+  if (getCurrentScope()) onScopeDispose(() => { disposed = true; run++; controller?.abort(); poller.stop() })
 
   function fail(msg: string) {
     poller.stop()
@@ -86,6 +89,7 @@ export function useAppUpload(opts: { onInstalled: () => void }) {
   }
 
   async function start(input: UploadInput): Promise<void> {
+    if (disposed) return
     cancel()
     desc.value = {}
     packageName.value = ''

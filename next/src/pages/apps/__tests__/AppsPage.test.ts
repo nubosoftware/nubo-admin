@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 const h = vi.hoisted(() => ({
   listApps: vi.fn(), deleteApp: vi.fn(), listDebs: vi.fn(), push: vi.fn(),
   installUploadedApp: vi.fn(), checkUploadStatus: vi.fn(), uploadFile: vi.fn(), buildWebApp: vi.fn(), getWebAppStatus: vi.fn(),
-  success: vi.fn(), error: vi.fn(),
+  success: vi.fn(), error: vi.fn(), info: vi.fn(),
 }))
 vi.mock('@/api/apps', () => ({
   listApps: h.listApps, deleteApp: h.deleteApp, listDebs: h.listDebs, installUploadedApp: h.installUploadedApp,
@@ -13,7 +13,7 @@ vi.mock('@/api/apps', () => ({
 }))
 vi.mock('@/api/upload', () => ({ uploadFile: h.uploadFile }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: h.push }) }))
-vi.mock('vue-sonner', () => ({ toast: { success: h.success, error: h.error } }))
+vi.mock('vue-sonner', () => ({ toast: { success: h.success, error: h.error, info: h.info } }))
 
 import i18n from '@/i18n'
 import AppsPage from '../AppsPage.vue'
@@ -201,6 +201,8 @@ describe('Generate Web App dialog', () => {
     ;(q('webapp-url') as HTMLInputElement).dispatchEvent(new Event('blur'))
     await flushPromises()
     expect(q('webapp-url-error')!.textContent).toContain('URL must be valid')
+    await set('webapp-url', 'http://10.0.0.5/app.html')
+    expect(q('webapp-url-error')).toBeNull()
     await set('webapp-url', 'https://x.co')
     const input = q('webapp-icon-input') as HTMLInputElement
     Object.defineProperty(input, 'files', { value: [new File([new Uint8Array([1, 2, 3])], 'i.png', { type: 'image/png' })], configurable: true })
@@ -210,5 +212,25 @@ describe('Generate Web App dialog', () => {
     q('webapp-submit')!.click()
     await flushPromises()
     expect(h.buildWebApp).toHaveBeenCalledWith({ appURL: 'https://x.co', appName: 'My App', icLauncher: 'AQID' })
+  })
+
+  it('closing while the server builds says it continues in the background', async () => {
+    h.buildWebApp.mockResolvedValue({ status: 1, apkname: 'com.web' })
+    h.getWebAppStatus.mockResolvedValue({ status: 1, URLLauncherStatus: 2 })
+    await mountPage()
+    q('apps-webapp')!.click()
+    await flushPromises()
+    const set = async (sel: string, v: string) => { const el = q(sel) as HTMLInputElement; el.value = v; el.dispatchEvent(new Event('input')); await flushPromises() }
+    await set('webapp-url', 'https://x.co')
+    await set('webapp-name', 'A')
+    const input = q('webapp-icon-input') as HTMLInputElement
+    Object.defineProperty(input, 'files', { value: [new File([new Uint8Array([1])], 'i.png')], configurable: true })
+    input.dispatchEvent(new Event('change'))
+    await vi.waitFor(() => expect(q('webapp-icon-preview')).not.toBeNull())
+    q('webapp-submit')!.click()
+    await flushPromises()
+    q('webapp-cancel')!.click()
+    await flushPromises()
+    expect(h.info).toHaveBeenCalled()
   })
 })
