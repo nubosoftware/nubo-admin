@@ -1,7 +1,8 @@
-import { effectScope, watch, type WatchHandle } from 'vue'
+import { effectScope, reactive, watch, type WatchHandle } from 'vue'
 import { stickyToast } from '@/components/app/stickyToast'
 import { usePolling } from '@/composables/usePolling'
 import { getLongOperation } from '@/api/longOperations'
+import type { PlatId } from '@/api/platforms'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
 
@@ -82,5 +83,26 @@ export function resetLongOps(notify = false) {
   const had = pending.size > 0
   for (const p of pending.values()) p.resolve(false)
   pending.clear()
+  busy.clear()
   if (notify && had) stickyToast({ title: i18n.global.t('Operation tracking stopped'), tone: 'error' })
+}
+
+// Platforms with an action in flight (its request and, for start/stop, its tracked long operation). Module-level so
+// the guard also holds after leaving the Platforms page and coming back while the operation still runs.
+const busy = reactive(new Map<string, symbol>())
+
+/** True while an action on this platform is in flight: its row actions are off and bulk actions skip it. */
+export const isPlatformBusy = (id: PlatId) => busy.has(String(id))
+
+/** Runs `fn` with the platform marked busy; a platform that is already busy is skipped (resolves false). */
+export async function withPlatformBusy(id: PlatId, fn: () => Promise<boolean>): Promise<boolean> {
+  const key = String(id)
+  if (busy.has(key)) return false
+  const mine = Symbol(key)
+  busy.set(key, mine)
+  try {
+    return await fn()
+  } finally {
+    if (busy.get(key) === mine) busy.delete(key)
+  }
 }

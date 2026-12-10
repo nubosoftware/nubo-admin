@@ -359,4 +359,64 @@ describe('PlatformsPage', () => {
     expect(h.sticky).toHaveBeenCalledTimes(1)
     expect(h.get.mock.calls.some((c) => c[0] === 'api/longOperations/b')).toBe(false)
   })
+
+  it('a platform with Stop and Disable in flight: row actions off, bulk Disable skips it until the stop ends', async () => {
+    h.actions.mockResolvedValue('stopDisable')
+    h.confirm.mockResolvedValue(true)
+    let done = false
+    const disables: string[] = []
+    h.get.mockImplementation(async (url: string) => {
+      if (url === 'api/platforms') return { status: 1, platforms: list }
+      if (url.startsWith('api/longOperations/')) return done ? { status: 1, message: 'stopped' } : { status: 50 }
+      if (url.endsWith('/disable')) {
+        disables.push(url)
+        return { status: 1 }
+      }
+      throw new Error(url)
+    })
+    await mountPage()
+    await q('platforms-table-stop-1').trigger('click')
+    await flushPromises()
+    list = [row(1, 'stopping'), row(2, 'available'), row(3, 'not_available')]
+    await vi.advanceTimersByTimeAsync(5000) // page poll shows 'stopping'; the long operation is still pending
+    await flushPromises()
+    expect(q('platforms-table-disable-1').attributes('disabled')).toBeDefined()
+    expect(q('platforms-table-disable-2').attributes('disabled')).toBeUndefined()
+    await q('platforms-table-disable-1').trigger('click')
+    await w.findAll('[data-test="platforms-table-select"]')[0]!.trigger('click') // platform 1
+    await flushPromises()
+    expect(q('platforms-disable-selected').exists()).toBe(false) // not eligible while busy
+    expect(disables).toHaveLength(0)
+    // Leaving and coming back keeps the guard (module-level).
+    w.unmount()
+    await mountPage()
+    expect(q('platforms-table-disable-1').attributes('disabled')).toBeDefined()
+    done = true
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(disables).toEqual(['api/platforms/1/disable'])
+    list = [row(1, 'not_available'), row(2, 'available'), row(3, 'not_available')]
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(q('platforms-table-enable-1').attributes('disabled')).toBeUndefined()
+  })
+
+  it('Start New ignores repeat clicks while one is starting (no second start of the same platform)', async () => {
+    let finish!: (v: unknown) => void
+    h.put.mockImplementation(() => new Promise((r) => { finish = r }))
+    await mountPage()
+    await q('platforms-start-new').trigger('click')
+    await flushPromises()
+    expect(q('platforms-start-new').attributes('disabled')).toBeDefined()
+    await q('platforms-start-new').trigger('click')
+    await flushPromises()
+    expect(h.put).toHaveBeenCalledTimes(1)
+    expect(q('platforms-table-start-2').attributes('disabled')).toBeDefined()
+    finish({ status: 1 })
+    await flushPromises()
+    expect(q('platforms-start-new').attributes('disabled')).toBeUndefined()
+    await q('platforms-start-new').trigger('click')
+    await flushPromises()
+    expect(h.put).toHaveBeenCalledTimes(2)
+  })
 })

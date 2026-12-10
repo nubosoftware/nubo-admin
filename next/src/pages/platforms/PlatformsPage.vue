@@ -13,7 +13,7 @@ import { useActions } from '@/composables/useActions'
 import { useConfirm } from '@/composables/useConfirm'
 import { usePolling } from '@/composables/usePolling'
 import { disablePlatform, enablePlatform, listPlatforms, startPlatform, stopPlatform, type PlatformRow, type PlatId } from '@/api/platforms'
-import { waitOperation } from './longOps'
+import { isPlatformBusy, waitOperation, withPlatformBusy } from './longOps'
 import { bytes, fromNow, percent } from '@/lib/format'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
@@ -82,7 +82,9 @@ watch(rows, (rs) => {
   const keep = selected.value.filter((id) => rs.some((r) => String(r.platID) === id))
   if (keep.length !== selected.value.length) selected.value = keep
 })
-const eligible = (statuses: string[], not = false) => selectedRows.value.filter((r) => statuses.includes(r.status) !== not)
+// A platform whose action is still in flight is never eligible (no second stop/disable while its stop runs).
+const eligible = (statuses: string[], not = false) =>
+  selectedRows.value.filter((r) => statuses.includes(r.status) !== not && !isPlatformBusy(r.platID))
 const canStart = computed(() => eligible(STARTABLE).length > 0)
 const canStop = computed(() => eligible(RUNNING).length > 0)
 const canEnable = computed(() => eligible(['not_available']).length > 0)
@@ -151,17 +153,25 @@ async function stopThenDisable(r: PlatformRow) {
 
 const settle = () => refresh().catch(() => undefined)
 
+const startingNew = ref(false)
 async function startNew() {
-  const first = rows.value.find((r) => r.status === 'available')
+  if (startingNew.value) return // repeat clicks while one is starting are ignored
+  const first = rows.value.find((r) => r.status === 'available' && !isPlatformBusy(r.platID))
   if (!first) {
     toast.error(t('Cannot find available platform'), TOAST)
     return
   }
-  await start(first)
-  await settle()
+  startingNew.value = true
+  try {
+    await withPlatformBusy(first.platID, () => start(first))
+    await settle()
+  } finally {
+    startingNew.value = false
+  }
 }
 
 async function rowStop(r: PlatformRow) {
+  if (isPlatformBusy(r.platID)) return
   const running = r.status === 'running'
   const choice = await askAction({
     title: t('Stop platform', { stopPlatID: r.platID }),
@@ -172,14 +182,15 @@ async function rowStop(r: PlatformRow) {
       { id: 'stopDisable', label: t('Stop and Disable'), variant: 'destructive' },
     ],
   })
-  if (choice === 'graceful') await runOp('stop', r.platID, true)
-  else if (choice === 'now') await runOp('stop', r.platID, false)
-  else if (choice === 'stopDisable') await stopThenDisable(r)
+  if (choice === 'graceful') await withPlatformBusy(r.platID, () => runOp('stop', r.platID, true))
+  else if (choice === 'now') await withPlatformBusy(r.platID, () => runOp('stop', r.platID, false))
+  else if (choice === 'stopDisable') await withPlatformBusy(r.platID, () => stopThenDisable(r))
   else return
   await settle()
 }
 
 async function rowDisable(r: PlatformRow) {
+  if (isPlatformBusy(r.platID)) return
   if (RUNNING.includes(r.status)) return rowStop(r)
   const choice = await askAction({
     title: t('Disable platform', { stopPlatID: r.platID }),
@@ -189,16 +200,16 @@ async function rowDisable(r: PlatformRow) {
     ],
   })
   if (choice !== 'disable') return
-  await disable(r.platID)
+  await withPlatformBusy(r.platID, () => disable(r.platID))
   await settle()
 }
 
 async function rowEnable(r: PlatformRow) {
-  await enable(r.platID)
+  await withPlatformBusy(r.platID, () => enable(r.platID))
   await settle()
 }
 async function rowStart(r: PlatformRow) {
-  await start(r)
+  await withPlatformBusy(r.platID, () => start(r))
   await settle()
 }
 
@@ -221,7 +232,11 @@ async function bulk(kind: Bulk) {
   }[kind]()
   // Platforms run in parallel; each platform's own steps (stop, then disable) stay sequential.
   await Promise.all(
-    targets.map((r) => (kind === 'start' ? start(r) : kind === 'stop' ? runOp('stop', r.platID, false) : kind === 'enable' ? enable(r.platID) : stopThenDisable(r))),
+    targets.map((r) =>
+      withPlatformBusy(r.platID, () =>
+        kind === 'start' ? start(r) : kind === 'stop' ? runOp('stop', r.platID, false) : kind === 'enable' ? enable(r.platID) : stopThenDisable(r),
+      ),
+    ),
   )
   await settle()
 }
@@ -255,6 +270,7 @@ const iconBtn = 'size-8'
         <Button
           variant="outline"
           data-test="platforms-start-new"
+          :disabled="startingNew"
           @click="startNew"
         >
           <Play class="size-4" />{{ t('Start New Platform') }}
@@ -335,6 +351,7 @@ const iconBtn = 'size-8'
             :class="iconBtn"
             :aria-label="t('Stop Now')"
             :data-test="`platforms-table-stop-${row.platID}`"
+            :disabled="isPlatformBusy(row.platID)"
             @click="rowStop(row)"
           >
             <Square class="size-4" />
@@ -346,6 +363,7 @@ const iconBtn = 'size-8'
             :class="iconBtn"
             :aria-label="t('Start')"
             :data-test="`platforms-table-start-${row.platID}`"
+            :disabled="isPlatformBusy(row.platID)"
             @click="rowStart(row)"
           >
             <Play class="size-4" />
@@ -357,6 +375,7 @@ const iconBtn = 'size-8'
             :class="iconBtn"
             :aria-label="t('Disable')"
             :data-test="`platforms-table-disable-${row.platID}`"
+            :disabled="isPlatformBusy(row.platID)"
             @click="rowDisable(row)"
           >
             <Ban class="size-4" />
@@ -368,6 +387,7 @@ const iconBtn = 'size-8'
             :class="iconBtn"
             :aria-label="t('Enable')"
             :data-test="`platforms-table-enable-${row.platID}`"
+            :disabled="isPlatformBusy(row.platID)"
             @click="rowEnable(row)"
           >
             <Check class="size-4" />
