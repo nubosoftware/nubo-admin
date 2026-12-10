@@ -1,12 +1,224 @@
 <script setup lang="ts">
+import { computed, h, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { toast } from 'vue-sonner'
+import type { ColumnDef } from '@tanstack/vue-table'
+import { Globe, Trash2, UploadCloud } from 'lucide-vue-next'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import DataTable from '@/components/app/DataTable.vue'
+import DataTableToolbar from '@/components/app/DataTableToolbar.vue'
 import PageHeader from '@/components/app/PageHeader.vue'
+import { deleteApp, listApps, type AppRow } from '@/api/apps'
+import { enc } from '@/api/util'
+import { isHttpError } from '@/lib/httpError'
+import type { TableState } from '@/lib/tableQuery'
+import { usePageState } from '@/composables/usePageState'
+import { useSessionStore } from '@/stores/session'
+import { useUiStore } from '@/stores/ui'
+import AppUploadDialog from './AppUploadDialog.vue'
+import WebAppDialog from './WebAppDialog.vue'
+import { APP_SIZES, defaultAppsState, sanitizeAppsState, type AppsOpts } from './state'
 
 const { t } = useI18n()
+const router = useRouter()
+const session = useSessionStore()
+const ui = useUiStore()
+const TOAST = { duration: 2000 }
+
+const page = usePageState('AppsPage', defaultAppsState(), ['options', 'searchApps', 'rebuildImage'], sanitizeAppsState)
+const canWrite = computed(() => session.checkPermission('/apps', 'w'))
+
+const rows = ref<AppRow[]>([])
+const loading = ref(true)
+let seq = 0
+async function refresh() {
+  const mine = ++seq
+  loading.value = true
+  try {
+    const d = await listApps()
+    if (mine !== seq) return
+    rows.value = Number(d.status) === 1 ? d.apps : []
+  } catch {
+    if (mine === seq) rows.value = []
+  } finally {
+    if (mine === seq) loading.value = false
+  }
+}
+onMounted(() => {
+  ui.setBreadcrumbs([{ title: session.productName, to: '/' }, { title: t('Apps'), to: '/Apps' }])
+  void refresh()
+})
+
+const state = computed<TableState>(() => ({
+  pageIndex: page.value.options.page - 1,
+  pageSize: page.value.options.itemsPerPage,
+  sorting: page.value.options.sortBy.map((id, i) => ({ id, desc: !!page.value.options.sortDesc[i] })),
+  globalFilter: page.value.searchApps,
+}))
+function onState(s: TableState | undefined) {
+  if (!s) return
+  const options: AppsOpts = {
+    page: s.pageIndex + 1,
+    itemsPerPage: s.pageSize,
+    sortBy: s.sorting.map((x) => x.id),
+    sortDesc: s.sorting.map((x) => x.desc),
+  }
+  page.value = { ...page.value, options, searchApps: s.globalFilter }
+}
+function onSearch(q: string) {
+  if (q === page.value.searchApps) return
+  page.value = { ...page.value, searchApps: q, options: { ...page.value.options, page: 1 } }
+}
+
+const columns = computed<ColumnDef<AppRow>[]>(() => [
+  {
+    id: 'imageUrl',
+    accessorKey: 'imageUrl',
+    header: t('Icon'),
+    enableSorting: false,
+    cell: (c) => h('img', { src: c.row.original.imageUrl, width: 40, height: 40, class: 'size-10 rounded object-cover', alt: '' }),
+  },
+  { id: 'appName', accessorKey: 'appName', header: t('Name') },
+  { id: 'packageName', accessorKey: 'packageName', header: t('Package') },
+  { id: 'actions', header: t('Actions'), enableSorting: false },
+])
+
+const open = (a: AppRow) => router.push(`/App/${enc(a.packageName)}`)
+
+// Delete: the checkbox is the persisted "rebuild image" flag shared with the upload dialog (old page).
+const delTarget = ref<AppRow | null>(null)
+const deleting = ref(false)
+async function confirmDelete() {
+  const a = delTarget.value
+  if (!a) return
+  deleting.value = true
+  try {
+    const r = await deleteApp(a.packageName, page.value.rebuildImage)
+    if (Number(r.status) === 1) {
+      toast.success(t('Deleted'), TOAST)
+      delTarget.value = null
+      void refresh()
+    } else {
+      toast.error(r.message ? `${t('Error')} - ${r.message}` : t('Error'), TOAST)
+      delTarget.value = null
+    }
+  } catch (e) {
+    if (isHttpError(e)) toast.error(t('Error'), TOAST)
+    delTarget.value = null
+  } finally {
+    deleting.value = false
+  }
+}
+
+const uploadOpen = ref(false)
+const webOpen = ref(false)
+const rebuild = computed({
+  get: () => page.value.rebuildImage,
+  set: (v: boolean) => (page.value = { ...page.value, rebuildImage: v }),
+})
 </script>
 
 <template>
-  <div data-test="apps-stub">
+  <div data-test="apps-page">
     <PageHeader :title="t('Apps')" />
+    <DataTable
+      :columns="columns"
+      :data="rows"
+      mode="client"
+      :loading="loading"
+      :page-size-options="APP_SIZES"
+      :row-key="(a: AppRow) => a.packageName"
+      :state="state"
+      data-test="apps"
+      @update:state="onState"
+      @row-click="open"
+    >
+      <template #toolbar>
+        <DataTableToolbar
+          :model-value="page.searchApps"
+          data-test="apps"
+          @update:model-value="onSearch"
+        >
+          <Button
+            v-if="canWrite && session.isMobile"
+            variant="outline"
+            data-test="apps-webapp"
+            @click="webOpen = true"
+          >
+            <Globe class="size-4" />{{ t('Generate Web App') }}
+          </Button>
+          <Button
+            v-if="canWrite"
+            data-test="apps-upload"
+            @click="uploadOpen = true"
+          >
+            <UploadCloud class="size-4" />{{ t('App Upload') }}
+          </Button>
+        </DataTableToolbar>
+      </template>
+      <template #cell-actions="{ row }">
+        <Button
+          v-if="canWrite"
+          variant="ghost"
+          size="icon"
+          class="text-destructive"
+          :aria-label="t('Delete')"
+          data-test="apps-delete"
+          @click.stop="delTarget = row"
+        >
+          <Trash2 class="size-4" />
+        </Button>
+      </template>
+    </DataTable>
+
+    <Dialog
+      :open="!!delTarget"
+      @update:open="(o) => { if (!o) delTarget = null }"
+    >
+      <DialogContent data-test="apps-delete-dialog">
+        <DialogHeader>
+          <DialogTitle>{{ t('Delete deleteAppName', { deleteAppName: delTarget?.appName ?? '' }) }}</DialogTitle>
+          <DialogDescription>
+            {{ t('Are you sure you want to delete', { deleteAppName: delTarget?.appName ?? '' }) }}
+          </DialogDescription>
+        </DialogHeader>
+        <label class="flex items-center gap-2 text-sm">
+          <Checkbox
+            v-model="rebuild"
+            data-test="apps-delete-rebuild"
+          />{{ t('Rebuild platform image after delete') }}
+        </label>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            data-test="apps-delete-cancel"
+            @click="delTarget = null"
+          >
+            {{ t('Cancel') }}
+          </Button>
+          <Button
+            variant="destructive"
+            :disabled="deleting"
+            data-test="apps-delete-confirm"
+            @click="confirmDelete"
+          >
+            {{ t('OK') }}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <AppUploadDialog
+      v-model:open="uploadOpen"
+      v-model:rebuild-image="rebuild"
+      @installed="refresh"
+    />
+    <WebAppDialog
+      v-model:open="webOpen"
+      @built="refresh"
+    />
   </div>
 </template>
