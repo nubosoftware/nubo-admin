@@ -1,0 +1,52 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
+import { createAppRouter } from '@/router'
+import { routes } from '@/router/routes'
+import { useSessionStore } from '@/stores/session'
+
+function setup(authed: boolean) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  useSessionStore().isAuthenticated = authed
+  return createAppRouter(createMemoryHistory())
+}
+
+beforeEach(() => localStorage.clear())
+
+describe('auth guard', () => {
+  it('redirects unauthenticated /Profiles to Login', async () => {
+    const r = setup(false)
+    await r.push('/Profiles')
+    expect(r.currentRoute.value.name).toBe('Login')
+  })
+  it('allows /About and /Message unauthenticated', async () => {
+    const r = setup(false)
+    await r.push('/About')
+    expect(r.currentRoute.value.name).toBe('About')
+    await r.push('/Message')
+    expect(r.currentRoute.value.name).toBe('Message')
+  })
+  it('lets authenticated users through', async () => {
+    const r = setup(true)
+    await r.push('/Profiles')
+    expect(r.currentRoute.value.name).toBe('Profiles')
+  })
+})
+
+describe('routes', () => {
+  it('has every old path and name', () => {
+    const want: Record<string, string> = {
+      '/': 'Home', '/Login': 'Login', '/Profiles': 'Profiles', '/Profile/:id': 'ProfileEdit', '/Profile/': 'Profile',
+      '/Groups': 'Groups', '/Group/:groupName/:adDomain': 'GroupAD', '/Group/:groupName': 'GroupName', '/Group/': 'Group',
+      '/LDAP': 'LDAP', '/Entra': 'Entra', '/LDAP/:addomain': 'LDAPDomain', '/Admins': 'Admins', '/Admin/:email': 'Admin',
+      '/Apps': 'Apps', '/App/:packageName': 'App', '/EmailSetup': 'EmailSetup', '/Security': 'Security', '/Orgs': 'Orgs',
+      '/Org/:domain': 'OrgDomain', '/Org/': 'Org', '/Report/:reportCode': 'Report', '/Reports': 'Reports',
+      '/Platforms': 'Platforms', '/Platform/:platID': 'Platform', '/Logs': 'Logs', '/Telephony': 'Telephony',
+      '/Message': 'Message', '/Recordings': 'Recordings', '/Firewalls': 'Firewalls', '/Firewall/:firewall_id': 'Firewall',
+      '/Plugins': 'Plugins', '/Plugin/:id': 'Plugin', '/SessionMonitor': 'SessionMonitor', '/SessionView/:id': 'SessionView',
+      '/AIUsage': 'AIUsage', '/About': 'About',
+    }
+    expect(Object.fromEntries(routes.map((r) => [r.path, r.name]))).toEqual(want)
+  })
+})
