@@ -21,6 +21,9 @@ const ui = useUiStore()
 const email = ref('')
 const form = ref<AdminForm>(toForm({}))
 const saving = ref(false)
+// Save and the form stay disabled until the permissions of the current email loaded, so a failed load can never
+// overwrite real permissions with an empty form.
+const loaded = ref(false)
 const notice = ref(false)
 
 const showSite = computed(() => session.mainDomain === session.siteAdminDomain && !!session.siteAdmin)
@@ -31,15 +34,21 @@ const options = (m: ModuleName) =>
     ? [['r', 'Read only'], ['rw', 'Read and Write'], ['ri', 'Read and Install/Uninstall']]
     : [['r', 'Read only'], ['rw', 'Read and Write']]
 
+let loadSeq = 0
 async function load() {
+  const mine = ++loadSeq
+  loaded.value = false
+  form.value = toForm({})
   try {
     const d = await getAdmin(email.value)
+    if (mine !== loadSeq) return
     if (d.status == 1) {
       const raw = d.details?.admin?.permissions
       form.value = toForm(raw ? JSON.parse(raw) : {})
-    }
+      loaded.value = true
+    } else toast.error(t('Error'), { duration: 2000 })
   } catch {
-    /* log only, as old */
+    if (mine === loadSeq) toast.error(t('Error'), { duration: 2000 })
   }
 }
 
@@ -53,7 +62,6 @@ watch(
       { title: t('Admins'), to: '/Admins' },
       { title: email.value, to: `/Admin/${encodeURIComponent(email.value)}` },
     ])
-    form.value = toForm({})
     load()
   },
   { immediate: true },
@@ -77,6 +85,7 @@ function setAccess(m: ModuleName, v: unknown) {
 }
 
 async function save() {
+  if (!loaded.value) return
   const permissions = fromForm(form.value)
   if (Object.keys(permissions).length === 0) {
     notice.value = true
@@ -103,7 +112,7 @@ async function save() {
       <template #actions>
         <Button
           data-test="admin-save"
-          :disabled="saving"
+          :disabled="saving || !loaded"
           @click="save"
         >
           {{ t('Save') }}
@@ -117,6 +126,7 @@ async function save() {
       >
         <Checkbox
           data-test="admin-site"
+          :disabled="!loaded"
           :model-value="form.siteAdmin"
           @update:model-value="setSite"
         />{{ t('Site administrator') }}
@@ -127,6 +137,7 @@ async function save() {
       >
         <Checkbox
           data-test="admin-domain"
+          :disabled="!loaded"
           :model-value="form.domainAdmin"
           @update:model-value="setDomain"
         />{{ t('Domain administrator') }}
@@ -140,6 +151,7 @@ async function save() {
           <label class="flex items-center gap-2 text-sm">
             <Checkbox
               :data-test="`admin-module-${m}`"
+              :disabled="!loaded"
               :model-value="form.modules[m] !== undefined"
               @update:model-value="(v) => setModule(m, v)"
             />{{ t(labels[m]) }}
@@ -147,7 +159,7 @@ async function save() {
           <Select
             v-if="m !== 'reports'"
             :model-value="form.modules[m]"
-            :disabled="form.modules[m] === undefined"
+            :disabled="!loaded || form.modules[m] === undefined"
             @update:model-value="(v) => setAccess(m, v)"
           >
             <SelectTrigger

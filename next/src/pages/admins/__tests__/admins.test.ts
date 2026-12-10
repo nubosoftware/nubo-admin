@@ -25,6 +25,7 @@ vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => h.confirm }))
 import AdminsPage from '@/pages/admins/AdminsPage.vue'
 import AdminPage from '@/pages/admins/AdminPage.vue'
 import { fromForm, toForm } from '@/pages/admins/permissions'
+import { Select } from '@/components/ui/select'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
@@ -201,6 +202,53 @@ describe('AdminPage', () => {
     await flushPromises()
     expect(h.put).not.toHaveBeenCalled()
     expect(document.body.textContent).toContain('Please select at least one permission')
+    w.unmount()
+  })
+
+  it('failed load keeps Save disabled and sends no PUT', async () => {
+    h.get.mockResolvedValue({ status: '0' })
+    h.route.params = { email: 'a@nubo0.com' }
+    const w = mountPage(AdminPage, setup())
+    await flushPromises()
+    expect(h.error).toHaveBeenCalledWith('Error', expect.anything())
+    const save = w.find('[data-test="admin-save"]')
+    expect((save.element as HTMLButtonElement).disabled).toBe(true)
+    await save.trigger('click')
+    await flushPromises()
+    expect(h.put).not.toHaveBeenCalled()
+    expect((w.find('[data-test="admin-domain"]').element as HTMLButtonElement).disabled).toBe(true)
+    w.unmount()
+  })
+
+  it('a slow response for a does not overwrite b', async () => {
+    let release!: (v: unknown) => void
+    h.get.mockImplementation((url: string) =>
+      url.endsWith('a%40nubo0.com')
+        ? new Promise((r) => { release = r })
+        : Promise.resolve(ok({ details: { admin: { permissions: JSON.stringify({ '/reports': 'r' }) } } })))
+    h.route.params = { email: 'a@nubo0.com' }
+    const w = mountPage(AdminPage, setup())
+    await flushPromises()
+    h.route.params = { email: 'b@nubo0.com' }
+    await flushPromises()
+    release(ok({ details: { admin: { permissions: JSON.stringify({ '/profiles': 'rw' }) } } }))
+    await flushPromises()
+    expect(w.find('[data-test="admin-module-profiles"]').attributes('data-state')).toBe('unchecked')
+    expect(w.find('[data-test="admin-module-reports"]').attributes('data-state')).toBe('checked')
+    w.unmount()
+  })
+
+  it('changing Profiles access to Read only reaches the PUT body', async () => {
+    load({ '/profiles': 'rw' })
+    h.put.mockResolvedValue(ok())
+    h.route.params = { email: 'a@nubo0.com' }
+    const w = mountPage(AdminPage, setup())
+    await flushPromises()
+    w.findAllComponents(Select)[0]!.vm.$emit('update:modelValue', 'r')
+    await flushPromises()
+    await w.find('[data-test="admin-save"]').trigger('click')
+    await flushPromises()
+    expect(h.put.mock.calls[0]![1]).toEqual({ permissions: JSON.stringify({ '/profiles': 'r' }) })
     w.unmount()
   })
 
