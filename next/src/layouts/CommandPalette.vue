@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useEventListener } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -17,6 +17,11 @@ const { t } = useI18n()
 const router = useRouter()
 const query = ref('')
 const { profiles, groups: groupHits, orgs } = useEntitySearch(query)
+
+// The input resets when the dialog closes; reset the entity query too, or the next open shows stale results.
+watch(open, (v) => {
+  if (!v) query.value = ''
+})
 
 useEventListener('keydown', (e: KeyboardEvent) => {
   if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
@@ -76,7 +81,7 @@ const groupPath = (g: { groupName: string; adDomain?: string }) =>
         <CommandItem
           v-for="p in profiles"
           :key="`p-${p.email}`"
-          :value="`${query} profile ${p.email}`"
+          :value="`profile:${p.email}`"
           data-test="cmdk-profile"
           @select="goPath(`/Profile/${enc(p.email)}`)"
         >
@@ -91,7 +96,7 @@ const groupPath = (g: { groupName: string; adDomain?: string }) =>
         <CommandItem
           v-for="g in groupHits"
           :key="`g-${g.groupName}-${g.adDomain ?? ''}`"
-          :value="`${query} group ${groupParam(g.groupName, g.adDomain)}`"
+          :value="`group:${groupParam(g.groupName, g.adDomain)}`"
           data-test="cmdk-group"
           @select="goPath(groupPath(g))"
         >
@@ -109,7 +114,7 @@ const groupPath = (g: { groupName: string; adDomain?: string }) =>
         <CommandItem
           v-for="o in orgs"
           :key="`o-${o.maindomain}`"
-          :value="`${query} org ${o.maindomain}`"
+          :value="`org:${o.maindomain}`"
           data-test="cmdk-org"
           @select="goPath(`/Org/${enc(o.maindomain)}`)"
         >

@@ -47,6 +47,23 @@ describe('DataTable', () => {
     expect(p.find('[data-test="t-pager"]').text()).toContain('3 of 3')
   })
 
+  it('client mode steps back to the last page when rows shrink', async () => {
+    const p = mnt({ mode: 'client', pageSizeOptions: [2, 10], state: { pageIndex: 0, pageSize: 2, sorting: [], globalFilter: '' } })
+    await p.find('[data-test="t-next"]').trigger('click')
+    expect(names(p)).toEqual(['Barak'])
+    await p.setProps({ data: rows.slice(0, 2) } as never)
+    expect(names(p)).toEqual(['Cohen', 'Adler'])
+    expect(p.find('[data-test="t-pager"]').text()).toContain('1-2 of 2')
+    const states = p.emitted('update:state') as [{ pageIndex: number }][]
+    expect(states.at(-1)![0].pageIndex).toBe(0)
+  })
+
+  it('client mode keeps a restored page while data is still empty', async () => {
+    const p = mnt({ mode: 'client', data: [], pageSizeOptions: [2, 10], state: { pageIndex: 1, pageSize: 2, sorting: [], globalFilter: '' } })
+    await p.setProps({ data: rows } as never)
+    expect(names(p)).toEqual(['Barak'])
+  })
+
   it('server mode emits state and renders total', async () => {
     const w = mnt({ mode: 'server', total: 57, state: { pageIndex: 0, pageSize: 10, sorting: [], globalFilter: '' } })
     expect(w.find('[data-test="t-pager"]').text()).toContain('1-10 of 57')

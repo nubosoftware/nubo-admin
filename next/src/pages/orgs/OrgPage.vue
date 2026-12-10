@@ -14,6 +14,7 @@ import { requiredMsg } from '@/lib/validation'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import { refreshSessionOrgs } from './refreshSessionOrgs'
+import { isHttpError } from '@/lib/httpError'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -24,6 +25,11 @@ const domain = ref(String(route.params.domain ?? ''))
 const isNew = ref(domain.value === '')
 const details = ref<OrgDetails>({ maindomain: '' })
 const saving = ref(false)
+// True only after a successful load for the current domain (always for a new org); Save stays off until then so a
+// failed or stale load can never post another org's (or empty) values to this domain.
+const loaded = ref(isNew.value)
+let seq = 0
+const TOAST = { duration: 2000 }
 
 const { handleSubmit, setValues } = useForm({
   validationSchema: toTypedSchema(
@@ -46,14 +52,20 @@ function crumbs() {
 }
 
 async function load() {
-  if (!domain.value) return
+  const d = domain.value
+  const mySeq = ++seq
+  loaded.value = isNew.value
+  details.value = { maindomain: '' }
+  setValues({ maindomain: d, orgname: '', inviteurl: '', watermark: '' })
+  if (!d) return
   let r
   try {
-    r = await getOrg(domain.value)
+    r = await getOrg(d)
   } catch (e) {
     console.error('getOrg failed', e) // the api client raises the network dialog
     return
   }
+  if (mySeq !== seq || d !== domain.value) return // a newer load (or another domain) owns the form
   const org = String(r.status) === '1' ? r.orgs?.[0] : undefined
   if (!org) return
   details.value = org
@@ -63,9 +75,11 @@ async function load() {
     inviteurl: org.inviteurl ?? '',
     watermark: org.watermark ?? '',
   })
+  loaded.value = true
 }
 
 const submit = handleSubmit(async (values) => {
+  if (!loaded.value) return
   saving.value = true
   try {
     // The whole loaded object is posted so fields not shown here (recording*) are preserved.
@@ -75,21 +89,22 @@ const submit = handleSubmit(async (values) => {
       r = await saveOrg(body.maindomain, body)
     } catch (e) {
       console.error('saveOrg failed', e)
+      if (isHttpError(e)) toast.error(t('Error'), TOAST)
       return
     }
     if (String(r.status) !== '1') {
-      toast.error(t('Error'))
+      toast.error(t('Error'), TOAST)
       return
     }
     await refreshSessionOrgs()
     if (isNew.value) {
-      toast.success(t('Domain added'))
+      toast.success(t('Domain added'), TOAST)
       isNew.value = false
       domain.value = body.maindomain
       crumbs()
       router.replace(`/Org/${encodeURIComponent(body.maindomain)}`)
     } else {
-      toast.success(t('Saved'))
+      toast.success(t('Saved'), TOAST)
     }
     await load()
   } finally {
@@ -140,7 +155,7 @@ watch(
       />
       <Button
         type="submit"
-        :disabled="saving"
+        :disabled="saving || !loaded"
         data-test="org-save"
         @click.prevent="submit"
       >

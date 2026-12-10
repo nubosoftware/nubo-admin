@@ -21,6 +21,7 @@ import {
 import { useConfirm } from '@/composables/useConfirm'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { isHttpError } from '@/lib/httpError'
 import type { TableState } from '@/lib/tableQuery'
 import AddProfilesDialog from './AddProfilesDialog.vue'
 
@@ -142,8 +143,9 @@ async function assign(emails: string[]) {
         await loadMembers()
       } else fail(d.message)
     }
-  } catch {
-    /* network errors are surfaced by the shared client */
+  } catch (e) {
+    // No-response failures raise the shared network dialog; HTTP 403/500 get "Error".
+    if (isHttpError(e)) toast.error(t('Error'), { duration: 2000 })
   } finally {
     saving.value = false
   }
@@ -163,8 +165,8 @@ async function removeSelected() {
       selected.value = []
       await loadMembers() // no toast, as old
     }
-  } catch {
-    /* network errors are surfaced by the shared client */
+  } catch (e) {
+    if (isHttpError(e)) toast.error(t('Error'), { duration: 2000 })
   }
 }
 </script>

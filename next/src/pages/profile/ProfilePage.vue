@@ -12,6 +12,7 @@ import { createProfile, deleteProfile, getProfile, inviteProfile, updateProfile,
 import { deleteStorage, getStorage } from '@/api/storage'
 import { enc } from '@/api/util'
 import { formatStorage } from '@/lib/format'
+import { isHttpError } from '@/lib/httpError'
 import ProfileDetailsTab from './ProfileDetailsTab.vue'
 import ProfileDeleteDialog from './ProfileDeleteDialog.vue'
 import ProfileActivityTab from './ProfileActivityTab.vue'
@@ -138,8 +139,9 @@ async function onSave(email: string, body: ProfileBody) {
     } else {
       toast.error(t('Error'), TOAST)
     }
-  } catch {
-    /* old page: log only */
+  } catch (e) {
+    // No-response failures raise the shared network dialog; HTTP 403/500 get "Error" (old page: log only).
+    if (isHttpError(e)) toast.error(t('Error'), TOAST)
   } finally {
     saving.value = false
   }

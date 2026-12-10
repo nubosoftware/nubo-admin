@@ -13,6 +13,7 @@ import type { ProfileRow } from '@/api/profiles'
 import { useConfirm } from '@/composables/useConfirm'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { isHttpError } from '@/lib/httpError'
 import type { TableState } from '@/lib/tableQuery'
 import AddProfilesDialog from '@/pages/groups/AddProfilesDialog.vue'
 
@@ -59,15 +60,20 @@ async function remove(email: string) {
     destructive: true,
   })
   if (!yes) return
+  let d: Awaited<ReturnType<typeof removeAdmin>>
   try {
-    const d = await removeAdmin(email)
-    if (d.status == 1) {
-      toast.success(t('Admin removed'), { duration: 2000 })
-      await load()
-    } else toast.error(t('Error'), { duration: 2000 })
-  } catch {
-    /* network errors are surfaced by the shared client */
+    d = await removeAdmin(email)
+  } catch (e) {
+    // No-response failures raise the shared network dialog; HTTP 403/500 get "Error".
+    if (isHttpError(e)) toast.error(t('Error'), { duration: 2000 })
+    return
   }
+  // labil2's DELETE can remove the admin yet answer status 0 (docs/components/management.md), so always re-read the
+  // list and judge by it: the server message only shows when the admin is really still listed.
+  await load()
+  const stillListed = admins.value.some((a) => a.email === email)
+  if (d.status == 1 || !stillListed) toast.success(t('Admin removed'), { duration: 2000 })
+  else toast.error(d.message ? String(d.message) : t('Error'), { duration: 2000 })
 }
 </script>
 

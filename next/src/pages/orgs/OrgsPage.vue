@@ -13,6 +13,9 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import { refreshSessionOrgs } from './refreshSessionOrgs'
+import { isHttpError } from '@/lib/httpError'
+
+const TOAST = { duration: 2000 }
 
 const { t } = useI18n()
 const router = useRouter()
@@ -56,14 +59,15 @@ async function remove(row: OrgDetails) {
     r = await deleteOrg(row.maindomain)
   } catch (e) {
     console.error('deleteOrg failed', e)
+    if (isHttpError(e)) toast.error(t('Error'), TOAST)
     return
   }
   if (String(r.status) === '1') {
-    toast.success(t('Organization removed'))
+    toast.success(t('Organization removed'), TOAST)
     await refreshSessionOrgs()
     await load()
   } else {
-    toast.error(`${t('Error')} - ${r.message ?? ''}`)
+    toast.error(`${t('Error')} - ${r.message ?? ''}`, TOAST)
   }
 }
 

@@ -37,25 +37,32 @@ export function useEntitySearch(query: Ref<string>) {
     const tasks: Promise<void>[] = []
     if (session.checkPermission('/profiles', 'r')) {
       tasks.push(
-        listProfiles({ offset: 0, limit: PROFILE_LIMIT, sortBy: [], sortDesc: [], search: q }).then((d) => {
-          if (my === seq) profiles.value = d.profiles
-        }),
+        listProfiles({ offset: 0, limit: PROFILE_LIMIT, sortBy: [], sortDesc: [], search: q })
+          .then((d) => {
+            if (my === seq) profiles.value = d.profiles
+          })
+          .catch(() => {
+            /* palette just shows what it has; the groups cache is unaffected */
+          }),
       )
     } else profiles.value = []
     if (session.checkPermission('/groups', 'r')) {
       groupsCache ??= listGroups().then((d) => d.groups ?? [])
+      const cache = groupsCache
       tasks.push(
-        groupsCache.then((all) => {
-          if (my === seq) groups.value = all.filter((g) => g.groupName.toLowerCase().includes(needle))
-        }),
+        cache
+          .then((all) => {
+            if (my === seq) groups.value = all.filter((g) => g.groupName.toLowerCase().includes(needle))
+          })
+          .catch(() => {
+            if (groupsCache === cache) groupsCache = undefined // retry the groups fetch next time
+          }),
       )
     } else groups.value = []
     if (!tasks.length) return
     loading.value = true
     try {
       await Promise.all(tasks)
-    } catch {
-      groupsCache = undefined // retry the groups fetch next time; palette just shows what it has
     } finally {
       if (my === seq) loading.value = false
     }

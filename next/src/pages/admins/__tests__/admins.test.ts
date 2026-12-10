@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { AxiosError } from 'axios'
 
 const h = vi.hoisted(() => ({
   get: vi.fn(),
@@ -115,6 +116,34 @@ describe('AdminsPage', () => {
     w.unmount()
   })
 
+  it('remove answered with status 0 reloads; removed admin -> success, no error', async () => {
+    h.confirm.mockResolvedValue(true)
+    const w = mountPage(AdminsPage, setup())
+    await flushPromises()
+    h.del.mockResolvedValue({ status: '0', message: 'db error' })
+    h.post.mockImplementation(async () => ok({ profiles: [people[0]] }))
+    await w.find('[data-test="admins-remove"]').trigger('click')
+    await flushPromises()
+    expect(h.post).toHaveBeenCalledTimes(2)
+    expect(w.findAll('[data-test="admins-table-row"]')).toHaveLength(1)
+    expect(h.error).not.toHaveBeenCalled()
+    expect(h.success).toHaveBeenCalledWith('Administrator was removed successfully', expect.anything())
+    w.unmount()
+  })
+
+  it('remove answered with status 0 while the admin is still listed shows the server message', async () => {
+    h.confirm.mockResolvedValue(true)
+    const w = mountPage(AdminsPage, setup())
+    await flushPromises()
+    h.del.mockResolvedValue({ status: '0', message: 'db error' })
+    await w.find('[data-test="admins-remove"]').trigger('click')
+    await flushPromises()
+    expect(h.post).toHaveBeenCalledTimes(2)
+    expect(h.error).toHaveBeenCalledWith('db error', expect.anything())
+    expect(h.success).not.toHaveBeenCalled()
+    w.unmount()
+  })
+
   it('Add Administrators lists non-admins; row click navigates', async () => {
     const w = mountPage(AdminsPage, setup())
     await flushPromises()
@@ -206,8 +235,38 @@ describe('AdminPage', () => {
     w.unmount()
   })
 
-  it('failed load keeps Save disabled and sends no PUT', async () => {
-    h.get.mockResolvedValue({ status: '0' })
+  it('a non-admin ("Admin not found") loads an empty form and Save promotes', async () => {
+    h.get.mockResolvedValue({ status: '0', message: 'Admin not found: x@nubo0.com,nubo0.com' })
+    h.put.mockResolvedValue(ok())
+    h.route.params = { email: 'x@nubo0.com' }
+    const w = mountPage(AdminPage, setup())
+    await flushPromises()
+    expect(h.error).not.toHaveBeenCalled()
+    const save = w.find('[data-test="admin-save"]')
+    expect((save.element as HTMLButtonElement).disabled).toBe(false)
+    expect(w.find('[data-test="admin-module-profiles"]').attributes('data-state')).toBe('unchecked')
+    await w.find('[data-test="admin-module-profiles"]').trigger('click')
+    await flushPromises()
+    await save.trigger('click')
+    await flushPromises()
+    expect(h.put).toHaveBeenCalledWith('api/admins/x%40nubo0.com', { permissions: '{"/profiles":"rw"}' })
+    w.unmount()
+  })
+
+  it('save failing with HTTP 500 toasts Error', async () => {
+    load({ '/reports': 'r' })
+    h.put.mockRejectedValue(new AxiosError('boom', '500', undefined, undefined, { status: 500 } as never))
+    h.route.params = { email: 'a@nubo0.com' }
+    const w = mountPage(AdminPage, setup())
+    await flushPromises()
+    await w.find('[data-test="admin-save"]').trigger('click')
+    await flushPromises()
+    expect(h.error).toHaveBeenCalledWith('Error', expect.anything())
+    w.unmount()
+  })
+
+  it('failed load (status 0, other message) keeps Save disabled and sends no PUT', async () => {
+    h.get.mockResolvedValue({ status: '0', message: 'Database error' })
     h.route.params = { email: 'a@nubo0.com' }
     const w = mountPage(AdminPage, setup())
     await flushPromises()

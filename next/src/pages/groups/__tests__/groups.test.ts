@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { AxiosError } from 'axios'
 
 const h = vi.hoisted(() => ({
   get: vi.fn(),
@@ -250,6 +251,22 @@ describe('GroupPage', () => {
     expect(rm[1].params.getAll('email')).toEqual(['a@nubo0.com'])
     expect(h.success).not.toHaveBeenCalled()
     expect(h.get.mock.calls.filter((c) => c[0] === 'api/groups/Sales')).toHaveLength(2)
+    w.unmount()
+  })
+
+  it('remove failing with HTTP 403 toasts Error', async () => {
+    h.confirm.mockResolvedValue(true)
+    const w = mountPage(GroupPage, setup({ groupName: 'Sales' }))
+    await flushPromises()
+    h.get.mockImplementation(async (url: string) => {
+      if (url.endsWith('/removeProfiles')) throw new AxiosError('forbidden', '403', undefined, undefined, { status: 403 } as never)
+      return ok({ profiles: [people[0]] })
+    })
+    await w.find('[data-test="group-members-select"]').trigger('click')
+    await flushPromises()
+    await w.find('[data-test="group-remove-selected"]').trigger('click')
+    await flushPromises()
+    expect(h.error).toHaveBeenCalledWith('Error', expect.anything())
     w.unmount()
   })
 

@@ -138,6 +138,12 @@ const from = computed(() => (totalRows.value === 0 ? 0 : local.value.pageIndex *
 const to = computed(() => Math.min(totalRows.value, (local.value.pageIndex + 1) * local.value.pageSize))
 const pageCount = computed(() => Math.max(1, Math.ceil(totalRows.value / local.value.pageSize)))
 const sortDir = (id: string) => local.value.sorting.find((s) => s.id === id)?.desc
+
+// Client mode: when rows shrink (approve/remove the last rows of the last page) step back to the new last page instead
+// of showing an empty page ("11-10 of 10"). Only on shrink, so a restored page survives the initial empty data.
+watch(pageCount, (n, old) => {
+  if (!server.value && n < old && local.value.pageIndex >= n) setState({ pageIndex: n - 1 })
+})
 </script>
 
 <template>

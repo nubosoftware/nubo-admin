@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { AxiosError } from 'axios'
 
 const listOrgs = vi.fn()
 const getOrg = vi.fn()
@@ -14,14 +15,25 @@ vi.mock('@/api/orgs', () => ({
 }))
 const push = vi.fn()
 const replace = vi.fn()
+import { reactive } from 'vue'
+const route = reactive({ params: {} as Record<string, string> })
 let routeParams: Record<string, string> = {}
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push, replace }),
-  useRoute: () => ({ params: routeParams }),
+  useRoute: () => {
+    route.params = routeParams
+    return route
+  },
 }))
 const toastSuccess = vi.fn()
 const toastError = vi.fn()
-vi.mock('vue-sonner', () => ({ toast: Object.assign((m: string) => toastSuccess(m), { success: (m: string) => toastSuccess(m), error: (m: string) => toastError(m) }) }))
+const toastOpts: unknown[] = []
+vi.mock('vue-sonner', () => ({
+  toast: Object.assign((m: string) => toastSuccess(m), {
+    success: (m: string, o?: unknown) => (toastOpts.push(o), toastSuccess(m)),
+    error: (m: string, o?: unknown) => (toastOpts.push(o), toastError(m)),
+  }),
+}))
 const confirm = vi.fn()
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => confirm }))
 
@@ -53,6 +65,7 @@ const mountPage = async (C: unknown, pinia: ReturnType<typeof createPinia>) => {
 beforeEach(() => {
   for (const f of [listOrgs, getOrg, saveOrg, deleteOrg, push, replace, toastSuccess, toastError, confirm]) f.mockReset()
   document.body.innerHTML = ''
+  toastOpts.length = 0
   routeParams = {}
   listOrgs.mockResolvedValue({ status: '1', orgs: ROWS })
 })
@@ -160,6 +173,80 @@ describe('OrgPage', () => {
     await w.find('[data-test="org-save"]').trigger('click')
     await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Saved'))
     expect(listOrgs).not.toHaveBeenCalled()
+    w.unmount()
+  })
+
+  it('toasts last 2 s', async () => {
+    routeParams = { domain: 'a.com' }
+    getOrg.mockResolvedValue({ status: '1', orgs: [FULL] })
+    saveOrg.mockResolvedValue({ status: '1' })
+    const w = await mountPage(OrgPage, setup({ '/': 'rw' }))
+    await w.find('[data-test="org-save"]').trigger('click')
+    await vi.waitFor(() => expect(toastSuccess).toHaveBeenCalledWith('Saved'))
+    expect(toastOpts).toEqual([{ duration: 2000 }])
+    w.unmount()
+  })
+
+  it('save failing with HTTP 403/500 toasts "Error"', async () => {
+    routeParams = { domain: 'a.com' }
+    getOrg.mockResolvedValue({ status: '1', orgs: [FULL] })
+    saveOrg.mockRejectedValue(new AxiosError('forbidden', '403', undefined, undefined, { status: 403 } as never))
+    const w = await mountPage(OrgPage, setup({ '/': 'rw' }))
+    await w.find('[data-test="org-save"]').trigger('click')
+    await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith('Error'))
+    w.unmount()
+  })
+
+  it('a failed load keeps Save disabled and never posts', async () => {
+    routeParams = { domain: 'a.com' }
+    getOrg.mockResolvedValue({ status: '0' })
+    const w = await mountPage(OrgPage, setup({ '@/': 'rw' }))
+    const save = w.find('[data-test="org-save"]')
+    expect((save.element as HTMLButtonElement).disabled).toBe(true)
+    await save.trigger('click')
+    await flushPromises()
+    expect(saveOrg).not.toHaveBeenCalled()
+    w.unmount()
+  })
+
+  it('a rejected load keeps Save disabled', async () => {
+    routeParams = { domain: 'a.com' }
+    getOrg.mockRejectedValue(new Error('boom'))
+    const w = await mountPage(OrgPage, setup({ '@/': 'rw' }))
+    expect((w.find('[data-test="org-save"]').element as HTMLButtonElement).disabled).toBe(true)
+    w.unmount()
+  })
+
+  it('a -> b with a late reply for a: the form and the saved body are b\'s', async () => {
+    routeParams = { domain: 'a.com' }
+    let resolveA: (v: unknown) => void = () => {}
+    getOrg.mockImplementationOnce(() => new Promise((r) => (resolveA = r)))
+    const B = { maindomain: 'b.com', orgname: 'Beta', inviteurl: 'ub', watermark: 'wb', recordingall: 0 }
+    getOrg.mockResolvedValueOnce({ status: '1', orgs: [B] })
+    saveOrg.mockResolvedValue({ status: '1' })
+    const w = await mountPage(OrgPage, setup({ '/': 'rw' }))
+    route.params = { domain: 'b.com' }
+    await flushPromises()
+    resolveA({ status: '1', orgs: [FULL] })
+    await flushPromises()
+    expect((w.find('[data-test="org-name"]').element as HTMLInputElement).value).toBe('Beta')
+    getOrg.mockResolvedValue({ status: '1', orgs: [B] })
+    await w.find('[data-test="org-save"]').trigger('click')
+    await vi.waitFor(() => expect(saveOrg).toHaveBeenCalled())
+    expect(saveOrg).toHaveBeenCalledWith('b.com', B)
+    w.unmount()
+  })
+
+  it('a -> b where b fails: Save disabled, a\'s values cleared', async () => {
+    routeParams = { domain: 'a.com' }
+    getOrg.mockResolvedValueOnce({ status: '1', orgs: [FULL] })
+    getOrg.mockResolvedValueOnce({ status: '0' })
+    const w = await mountPage(OrgPage, setup({ '/': 'rw' }))
+    expect((w.find('[data-test="org-save"]').element as HTMLButtonElement).disabled).toBe(false)
+    route.params = { domain: 'b.com' }
+    await flushPromises()
+    expect((w.find('[data-test="org-name"]').element as HTMLInputElement).value).toBe('')
+    expect((w.find('[data-test="org-save"]').element as HTMLButtonElement).disabled).toBe(true)
     w.unmount()
   })
 })

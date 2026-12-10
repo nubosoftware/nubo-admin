@@ -11,6 +11,7 @@ import PageHeader from '@/components/app/PageHeader.vue'
 import { getAdmin, saveAdmin } from '@/api/admins'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { isHttpError } from '@/lib/httpError'
 import { fromForm, MODULES, toForm, type AdminForm, type ModuleName } from './permissions'
 
 const { t } = useI18n()
@@ -45,6 +46,11 @@ async function load() {
     if (d.status == 1) {
       const raw = d.details?.admin?.permissions
       form.value = toForm(raw ? JSON.parse(raw) : {})
+      loaded.value = true
+    } else if (/^Admin not found/.test(String(d.message ?? ''))) {
+      // Not an admin yet (getAdminInDB answers status 0 + this message): empty form, Save promotes (inv §6.6, §7.2).
+      // Status 0 also covers session/DB errors, so only this message unlocks the form.
+      form.value = toForm({})
       loaded.value = true
     } else toast.error(t('Error'), { duration: 2000 })
   } catch {
@@ -98,8 +104,9 @@ async function save() {
       toast.success(t('Saved'), { duration: 2000 })
       await load()
     } else toast.error(t('Error'), { duration: 2000 })
-  } catch {
-    /* network errors are surfaced by the shared client */
+  } catch (e) {
+    // No-response failures raise the shared network dialog; HTTP 403/500 get the old "Error" text.
+    if (isHttpError(e)) toast.error(t('Error'), { duration: 2000 })
   } finally {
     saving.value = false
   }
