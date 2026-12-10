@@ -43,9 +43,12 @@ const pct = (part?: number, total?: number) =>
 const num = (n?: number) => (n === undefined || n === null ? '—' : String(n))
 
 const usersTone = 'neutral' as const
-const platformsTone = computed(() =>
-  (data.value?.runningPlatforms ?? 0) >= (data.value?.availablePlatforms ?? 0) ? 'ok' : 'warn',
-)
+const platformsTone = computed(() => {
+  const running = data.value?.runningPlatforms ?? 0
+  const available = data.value?.availablePlatforms ?? 0
+  if (available === 0) return 'neutral'
+  return running >= available ? 'ok' : 'warn'
+})
 const storagePct = computed(() => pct(data.value?.totalUsedSpaceMB, data.value?.totalSpaceMB))
 const storageTone = computed(() => (storagePct.value >= 90 ? 'bad' : storagePct.value >= 75 ? 'warn' : 'neutral'))
 

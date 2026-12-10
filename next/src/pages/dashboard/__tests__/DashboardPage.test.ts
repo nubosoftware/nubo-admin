@@ -27,8 +27,8 @@ const fixture = {
   totalDevices: 67,
   runningPlatforms: 1,
   availablePlatforms: 1,
-  totalUsedSpaceMB: 9523,
-  totalSpaceMB: 37888,
+  totalUsedSpaceMB: 9339,
+  totalSpaceMB: 37000,
   deviceNames: [
     { devicename: 'Samsung SM-S908E', count: 18 },
     { devicename: 'iPhone 15', count: 14 },
@@ -81,6 +81,11 @@ describe('DashboardPage', () => {
     expect(w.find('[data-test="kpi-platforms"]').text()).toContain('/ 1')
     expect(w.find('[data-test="kpi-storage"]').text()).toContain('9.3')
     expect(w.find('[data-test="kpi-storage"]').text()).toContain('37.0')
+  })
+
+  it('platforms tile tone is neutral when none are available', async () => {
+    const w = await mountPage({ ...fixture, runningPlatforms: 0, availablePlatforms: 0 }, true)
+    expect(w.find('[data-test="kpi-platforms"]').attributes('data-tone')).toBe('neutral')
   })
 
   it('shows an em dash when totalSpaceMB is undefined', async () => {
