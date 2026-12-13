@@ -43,11 +43,11 @@ const page = { offset: 20, limit: 10 }
 type Case = [string, () => Promise<unknown>, Seen]
 const cases: Case[] = [
   // Session list (inv §1.2)
-  ['listSessions defaults', () => sm.listSessions({ offset: 0, limit: 10 }), { method: 'post', url: 'api/memsy-session', data: { offset: 0, limit: 10, sortBy: [], sortDesc: [] } }],
-  ['listSessions full', () => sm.listSessions({ offset: 10, limit: 10, sortBy: ['start_time', 'email'], sortDesc: [true, false], search: ' bob ', from: F, to: new Date(T) }), { method: 'post', url: 'api/memsy-session', data: { offset: 10, limit: 10, sortBy: ['time', 'email'], sortDesc: [true, false], search: 'bob', from: F, to: T } }],
+  ['listSessions defaults', () => sm.listSessions({ offset: 0, limit: 10 }), { method: 'post', url: 'api/memsy-session', data: { offset: 0, limit: 10, sortBy: ['start_time'], sortDesc: [true] } }],
+  ['listSessions full', () => sm.listSessions({ offset: 10, limit: 10, sortBy: ['start_time', 'email'], sortDesc: [true, false], search: ' bob ', from: F, to: new Date(T) }), { method: 'post', url: 'api/memsy-session', data: { offset: 10, limit: 10, sortBy: ['start_time', 'email'], sortDesc: [true, false], search: 'bob', from: F, to: T } }],
   ['listSessions drops computed/unknown sort keys with their direction', () => sm.listSessions({ offset: 0, limit: 10, sortBy: ['duration', 'deviceTitle', 'user'], sortDesc: [true, true, false] }), { method: 'post', url: 'api/memsy-session', data: { offset: 0, limit: 10, sortBy: ['deviceTitle'], sortDesc: [true] } }],
   ['listSessions severities/status/summary keys', () => sm.listSessions({ offset: 0, limit: 10, sortBy: ['security_threat_severity', 'it_issues_severity', 'status', 'sessionTitle'], sortDesc: [false, true] }), { method: 'post', url: 'api/memsy-session', data: { offset: 0, limit: 10, sortBy: ['security_threat_severity', 'it_issues_severity', 'status', 'sessionTitle'], sortDesc: [false, true, false, false] } }],
-  ['listSessions caps the limit at 100, blank search omitted', () => sm.listSessions({ offset: 0, limit: 10000, search: '  ' }), { method: 'post', url: 'api/memsy-session', data: { offset: 0, limit: 100, sortBy: [], sortDesc: [] } }],
+  ['listSessions caps the limit at 100, blank search omitted', () => sm.listSessions({ offset: 0, limit: 10000, search: '  ' }), { method: 'post', url: 'api/memsy-session', data: { offset: 0, limit: 100, sortBy: ['start_time'], sortDesc: [true] } }],
   ['getSession encodes the id', () => sm.getSession('a/b c'), { method: 'get', url: 'api/memsy-session/a%2Fb%20c' }],
   // Keys
   ['listKeys', () => sm.listKeys(), { method: 'get', url: 'api/monitor-keys' }],
@@ -133,7 +133,7 @@ describe('sessionMonitor', () => {
   })
   it('whitelistSort dedupes keys that map to the same server key', () => {
     expect(sm.whitelistSort(['start_time', 'createdAt', 'email'], [true, false, true], sm.SESSION_SORT_KEYS)).toEqual({
-      sortBy: ['time', 'email'], sortDesc: [true, true],
+      sortBy: ['start_time', 'email'], sortDesc: [true, true],
     })
   })
   it('alert variables: the subject gets only four', () => {

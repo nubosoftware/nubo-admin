@@ -67,11 +67,15 @@ export interface MonitorSessionDetail extends MonitorSessionRow {
   processing_results: MonitorProcessingResult[]
 }
 
-/** Client column id → the server sort key (the server lower-cases it; `time` = COALESCE(start_time, createdAt)). */
+/**
+ * Client column id → the server sort key (the server lower-cases it). Time sorts on the plain `start_time` column:
+ * the plugin's own default/`time`/`createdAt` order is a COALESCE built with the plugin's bundled sequelize, which
+ * management's instance renders as ``ORDER BY ``. DESC`` → HTTP 500 (session-monitor 0.3.19, main.ts:1025-1040).
+ */
 export const SESSION_SORT_KEYS: Record<string, string> = {
-  time: 'time',
-  start_time: 'time',
-  createdAt: 'time',
+  time: 'start_time',
+  start_time: 'start_time',
+  createdAt: 'start_time',
   email: 'email',
   sessionTitle: 'sessionTitle',
   deviceTitle: 'deviceTitle',
@@ -112,12 +116,16 @@ export function whitelistSort(
   return out
 }
 
-/** POST api/memsy-session. Empty search and unset bounds are omitted; the server's default order is time DESC. */
+/** Used when no (allowed) sort is chosen: never send an empty sort (see SESSION_SORT_KEYS). */
+export const DEFAULT_SESSION_SORT = { sortBy: ['start_time'], sortDesc: [true] }
+
+/** POST api/memsy-session. Empty search and unset bounds are omitted; no sort chosen → start_time DESC. */
 export const listSessions = (q: ListSessionsQuery) => {
+  const sort = whitelistSort(q.sortBy, q.sortDesc, SESSION_SORT_KEYS)
   const body: Record<string, unknown> = {
     offset: Math.max(0, Math.trunc(Number(q.offset)) || 0),
     limit: clampLimit(q.limit),
-    ...whitelistSort(q.sortBy, q.sortDesc, SESSION_SORT_KEYS),
+    ...(sort.sortBy.length ? sort : DEFAULT_SESSION_SORT),
   }
   const search = q.search?.trim()
   if (search) body.search = search
