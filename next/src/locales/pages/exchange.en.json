@@ -1,0 +1,16 @@
+{
+  "Exchange Setup": "Exchange Setup",
+  "Available in the Enterprise edition": "Available in the Enterprise edition",
+  "The enterprise module is not available on this server": "The enterprise module is not available on this server",
+  "You don't have permission to view this page": "You don't have permission to view this page",
+  "This can take up to a minute": "This can take up to a minute",
+  "Set exchange information for all users": "Set exchange information for all users",
+  "Secure SSL Only": "Secure SSL Only",
+  "Apply Exchange to": "Apply Exchange to",
+  "All users": "All users",
+  "Only users in selected groups": "Only users in selected groups",
+  "All users except those in selected groups": "All users except those in selected groups",
+  "Select groups": "Select groups",
+  "Select at least one group": "Select at least one group",
+  "Remove Exchange settings from all users? Their devices receive the change.": "Remove Exchange settings from all users? Their devices receive the change."
+}

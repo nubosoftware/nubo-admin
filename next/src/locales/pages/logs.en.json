@@ -1,0 +1,16 @@
+{
+  "Logs": "Logs",
+  "The enterprise module is not available on this server": "The enterprise module is not available on this server",
+  "You don't have permission to view this page": "You don't have permission to view this page",
+  "Last 5 days": "Last 5 days",
+  "The log server did not answer": "The log server did not answer",
+  "Event type ID": "Event type ID",
+  "Logs download is disabled": "Logs download is disabled",
+  "Search in event details": "Search in event details",
+  "Last 15 minutes": "Last 15 minutes",
+  "Last hour": "Last hour",
+  "Last 4 hours": "Last 4 hours",
+  "Last 24 hours": "Last 24 hours",
+  "Last 30 days": "Last 30 days",
+  "Download": "Download"
+}
