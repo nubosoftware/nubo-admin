@@ -62,12 +62,13 @@ describe('M1/M2/M3/M4 page routes', () => {
     Entra: ['Entra'], LDAP: ['Ldap'], LDAPDomain: ['LdapDomain'], EmailSetup: ['Exchange'], Security: ['Security'],
     Reports: ['Reports'], Report: ['Report'], Logs: ['Logs'],
     SessionMonitor: ['SessionMonitor'], SessionView: ['SessionView'], AIUsage: ['AiUsage'],
+    Plugins: ['Plugins'], Plugin: ['Plugin'],
   }
   it.each(Object.keys(pages))('%s lazy-loads a stub page, not NotMigrated', async (name) => {
     const route = routes.find((r) => r.name === name)!
     const mod = await (route.component as () => Promise<{ default: { __file?: string } }>)()
     expect(mod.default.__file ?? '').not.toContain('NotMigrated')
-    expect(mod.default.__file ?? '').toMatch(/pages\/(dashboard|profiles|profile|groups|admins|orgs|apps|telephony|recordings|platforms|firewalls|entra|ldap|exchange|security|reports|logs|sessionMonitor|aiUsage)\//)
+    expect(mod.default.__file ?? '').toMatch(/pages\/(dashboard|profiles|profile|groups|admins|orgs|apps|telephony|recordings|platforms|firewalls|entra|ldap|exchange|security|reports|logs|sessionMonitor|aiUsage|plugins)\//)
   })
 })
 

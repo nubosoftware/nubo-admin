@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { routes } from '@/router/routes'
+import { NotMigrated, routes } from '@/router/routes'
 import { buildMenu, type SessionLike } from '@/nav/menu'
 import { buildChatRoutes, CHAT_ROUTE_PERMISSION, resolveChatNavigation, type ChatRoute } from '@/nav/chatRoutes'
 
@@ -79,11 +79,11 @@ describe('route meta.chat', () => {
 })
 
 describe('buildChatRoutes', () => {
-  it('site admin enterprise with the plugin gets all 34 but the NotMigrated Plugins / Plugin', () => {
+  it('site admin enterprise with the plugin gets all 34 (Plugins / Plugin included since M5)', () => {
     const r = buildChatRoutes(full, opts)
-    expect(r).toHaveLength(32)
-    expect(names(r)).not.toContain('Plugins')
-    expect(names(r)).not.toContain('Plugin')
+    expect(r).toHaveLength(34)
+    expect(names(r)).toContain('Plugins')
+    expect(names(r)).toContain('Plugin')
     expect(r.find((x) => x.name === 'GroupAD')).toEqual({
       name: 'GroupAD',
       description: 'View and edit a specific group with Active Directory domain',
@@ -116,8 +116,7 @@ describe('buildChatRoutes', () => {
       for (const o of optionSets) {
         const menuPaths = buildMenu(s, o).flatMap((g) => g.items.map((i) => i.to)).filter((p) => p in toName)
         const chatLists = names(buildChatRoutes(s, o)).filter((n) => Object.values(toName).includes(n))
-        // Plugins is in the menu but left out of the catalogue while it renders NotMigrated.
-        expect(chatLists.sort()).toEqual(menuPaths.map((p) => toName[p]).filter((n) => n !== 'Plugins').sort())
+        expect(chatLists.sort()).toEqual(menuPaths.map((p) => toName[p]).sort())
       }
     }
   })
@@ -140,9 +139,12 @@ describe('buildChatRoutes', () => {
   })
 
   it('NotMigrated routes are left out (and come back once they get a component)', () => {
-    const migrated = routes.map((r) => (r.name === 'Plugins' || r.name === 'Plugin' ? { ...r, component: {} } : r))
-    expect(names(buildChatRoutes(full, opts, migrated as never))).toEqual(expect.arrayContaining(['Plugins', 'Plugin']))
-    expect(resolveChatNavigation('Plugins', buildChatRoutes(full, opts))).toEqual({ error: 'unknown', name: 'Plugins' })
+    const unmigrated = routes.map((r) => (r.name === 'Plugins' || r.name === 'Plugin' ? { ...r, component: NotMigrated } : r))
+    const left = buildChatRoutes(full, opts, unmigrated as never)
+    expect(names(left)).not.toContain('Plugins')
+    expect(names(left)).not.toContain('Plugin')
+    expect(resolveChatNavigation('Plugins', left)).toEqual({ error: 'unknown', name: 'Plugins' })
+    expect(names(buildChatRoutes(full, opts))).toEqual(expect.arrayContaining(['Plugins', 'Plugin']))
   })
 
   it('ignores routes without meta.chat or without a permission key', () => {
