@@ -6,6 +6,7 @@ import PageTabs from '@/components/app/PageTabs.vue'
 import { usePageState } from '@/composables/usePageState'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { usePageContext } from '@/composables/usePageContext'
 import EventsTab from './EventsTab.vue'
 import FilesTab from './FilesTab.vue'
 import SyslogTab from './SyslogTab.vue'
@@ -30,6 +31,13 @@ const tab = computed<LogsTab>({
 })
 const LABELS: Record<LogsTab, string> = { events: 'Events', syslog: 'Syslog', files: 'Files', versions: 'Versions' }
 const tabs = computed(() => TABS.filter((x) => x === 'events' || site.value).map((x) => ({ value: x, label: t(LABELS[x]) })))
+
+// Chat context (inv §4.8-D): the open tab and what this admin may view; each tab adds its own section.
+usePageContext('page', () => ({
+  view: 'logs',
+  tab: tab.value,
+  summary: { canViewSyslog: site.value, canViewFiles: site.value, canViewVersions: site.value },
+}))
 </script>
 
 <template>

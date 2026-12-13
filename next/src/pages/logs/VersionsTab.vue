@@ -10,6 +10,7 @@ import { getVersions, type ComponentVersion } from '@/api/versions'
 import { formatDateTime } from '@/lib/format'
 import type { TableState } from '@/lib/tableQuery'
 import { CLIENT_SIZES, NO_INDEX, componentIcon, fromTableState, toTableState, type Opts } from './state'
+import { usePageContext } from '@/composables/usePageContext'
 
 const options = defineModel<Opts>('options', { required: true })
 const { t } = useI18n()
@@ -18,6 +19,23 @@ const { t } = useI18n()
 const query = useQuery({ queryKey: ['logs', 'versions'], queryFn: getVersions, staleTime: 0, refetchOnMount: 'always' })
 const rows = computed<ComponentVersion[]>(() => (Number(query.data.value?.status) === 1 ? query.data.value?.results ?? [] : []))
 const error = computed(() => query.isError.value || (!!query.data.value && Number(query.data.value.status) !== 1))
+
+// Chat context: every component version (old payload sent all; the snapshot caps lists at 20).
+usePageContext('versions', () => ({
+  view: 'logs',
+  summary: { total: rows.value.length },
+  items: {
+    kind: 'componentVersion',
+    total: rows.value.length,
+    sample: rows.value.map((r) => ({
+      name: r.componentName,
+      index: NO_INDEX.includes(r.componentName) ? null : (r.componentIndex ?? null),
+      version: r.version ?? null,
+      buildTime: r.buildTime ?? null,
+    })),
+  },
+  ...(error.value ? { error: 'Error loading versions' } : {}),
+}))
 
 const state = computed(() => toTableState(options.value))
 function onState(s: TableState | undefined) {

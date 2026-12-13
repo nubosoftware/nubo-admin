@@ -19,7 +19,8 @@ vi.mock('@/api/client', () => ({
     del: (...a: unknown[]) => h.del(...a),
   },
 }))
-vi.mock('vue-router', () => ({ useRoute: () => ({ params: {} }), useRouter: () => ({ push: h.push }) }))
+const route = { name: 'Platforms', fullPath: '/Platforms', path: '/Platforms', params: {} }
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: h.push }) }))
 vi.mock('@/composables/useActions', () => ({ useActions: () => h.actions }))
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => h.confirm }))
 vi.mock('@/components/app/stickyToast', () => ({ stickyToast: (...a: unknown[]) => h.sticky(...a) }))
@@ -29,6 +30,8 @@ import PlatformsPage from '@/pages/platforms/PlatformsPage.vue'
 import { MAX_FAILURES, MAX_TOTAL_MS, resetLongOps } from '@/pages/platforms/longOps'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
+import { usePageContextStore } from '@/stores/pageContext'
+import { contextSections, expectNoPii } from '@/pages/__tests__/pageContextTestUtils'
 import { toast } from 'vue-sonner'
 
 const row = (platID: number, status: string, memAvailable = 1024, extra = {}) => ({
@@ -441,5 +444,18 @@ describe('PlatformsPage', () => {
     await flushPromises()
     expect(q('platforms-denied').exists()).toBe(false)
     expect(w.findAll('[data-test="platforms-table-row"]')).toHaveLength(3)
+  })
+})
+
+describe('Platforms chat context', () => {
+  it('counts, rows without IPs, selection; unregistered on unmount', async () => {
+    await mountPage()
+    const sec = contextSections(route).page
+    expect(sec.summary).toMatchObject({ count: 3, running: 1, available: 1, disabled: 1, error: 0, denied: false })
+    expect(sec.items.sample[0]).toEqual({ platID: 1, status: 'running', sessions: 0, cpuLoad: 12.34, memAvailable: 9 * 1024 ** 3 })
+    expect(sec.selection).toEqual({ kind: 'platform', ids: [] })
+    expectNoPii(sec, ['10.0.0.'])
+    w.unmount()
+    expect(usePageContextStore().size()).toBe(0)
   })
 })

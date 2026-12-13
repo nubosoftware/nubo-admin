@@ -20,6 +20,7 @@ import { enc } from '@/api/util'
 import { isHttpError } from '@/lib/httpError'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { usePageContext } from '@/composables/usePageContext'
 import AppDetailsTab from './AppDetailsTab.vue'
 import AppGroupsTab from './AppGroupsTab.vue'
 import AppProfilesTab from './AppProfilesTab.vue'
@@ -58,6 +59,29 @@ const pickOpen = ref(false)
 const groupsTab = ref<InstanceType<typeof AppGroupsTab>>()
 
 const title = computed(() => details.value.appname || pkg.value)
+
+// Chat context (inv §4.8-D): the app header; each tab adds its own section while it is open.
+usePageContext('page', () => {
+  const d = details.value
+  const base = d.base_image_app
+  return {
+    view: 'details',
+    tab: tab.value,
+    summary: {
+      packageName: pkg.value,
+      appName: d.appname ?? null,
+      versionName: d.versionname ?? null,
+      versionCode: d.versioncode ?? null,
+      displayProtocol: d.displayprotocol ?? null,
+      baseImageApp: base === undefined || base === null ? null : base === true || base === 'true' || Number(base) === 1,
+      totalProfiles: loaded.value ? total.value : null,
+      loaded: loaded.value,
+      notFound: notFound.value,
+      canEdit: canWrite.value,
+      canInstall: canInstall.value,
+    },
+  }
+})
 function setCrumbs() {
   ui.setBreadcrumbs([
     { title: session.productName, to: '/' },

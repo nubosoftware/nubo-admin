@@ -21,6 +21,7 @@ import { enc } from '@/api/util'
 import { bytes, dateTimeSeconds, fromNow, percent } from '@/lib/format'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { usePageContext } from '@/composables/usePageContext'
 
 const route = useRoute()
 const { t } = useI18n()
@@ -189,6 +190,39 @@ const metrics = computed(() => {
 })
 
 const sessions = computed(() => details.value?.sessions ?? [])
+
+// Chat context (inv §4.8-D): the polled platform metrics and a sessions sample {email, deviceName}. No IP addresses,
+// no IMEI (ruling B2), and nothing on leave (the old "page_closed" action is gone: the entry is just unregistered).
+const numOrNull = (v: unknown) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v))
+usePageContext('page', () => {
+  const d = details.value
+  const p = d?.params ?? {}
+  return {
+    view: 'details',
+    summary: {
+      platID: id.value,
+      loaded: loaded.value,
+      notFound: notFound.value,
+      denied: denied.value,
+      status: d?.platform_status ?? null,
+      type: d?.platform_type ?? null,
+      uptime: d ? fromNow(startTime.value) || null : null,
+      cpuLoad: numOrNull(p.currentLoad),
+      memTotal: numOrNull(p.memTotal),
+      memAvailable: numOrNull(p.memAvailable),
+      memActive: numOrNull(p.memActive),
+      lastCheckStatus: p.lastCheckStatus ?? null,
+      createdSessions: d?.created_sessions_cnt ?? null,
+      sessionCount: sessions.value.length,
+      canEndSession: canEndSession.value,
+    },
+    items: {
+      kind: 'session',
+      total: sessions.value.length,
+      sample: sessions.value.map((x) => ({ email: x.email, deviceName: x.devicename ?? null })),
+    },
+  }
+})
 const columns = computed<ColumnDef<PlatformSession>[]>(() => [
   { id: 'firstname', accessorFn: (s) => s.user?.firstname ?? '', header: t('First Name') },
   { id: 'lastname', accessorFn: (s) => s.user?.lastname ?? '', header: t('Last Name') },

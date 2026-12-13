@@ -15,13 +15,16 @@ vi.mock('@/api/approvals', () => ({
   approve: (...a: unknown[]) => approve(...a),
 }))
 const push = vi.fn()
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+const route = { name: 'Profiles', fullPath: '/Profiles', path: '/Profiles', params: {} }
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }), useRoute: () => route }))
 const toastError = vi.fn()
 vi.mock('vue-sonner', () => ({ toast: Object.assign(vi.fn(), { error: (...a: unknown[]) => toastError(...a) }) }))
 
 import ProfilesPage from '@/pages/profiles/ProfilesPage.vue'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
+import { usePageContextStore } from '@/stores/pageContext'
+import { contextSections, expectNoPii } from '@/pages/__tests__/pageContextTestUtils'
 
 const rows = (n: number, from = 0) =>
   Array.from({ length: n }, (_, i) => ({
@@ -251,5 +254,44 @@ describe('Approvals tab', () => {
   it('read-only users get no approve actions', async () => {
     const w = await openApprovals({ '/profiles': 'r' })
     expect(w.find('[data-test="approvals-approve"]').exists()).toBe(false)
+  })
+})
+
+describe('Profiles chat context', () => {
+  it('page + list sections from the loaded page', async () => {
+    const w = await mountPage()
+    const secs = contextSections(route)
+    expect(secs.page).toEqual({ view: 'list', tab: 'list', filters: { search: '' } })
+    expect(secs.list.summary).toEqual({ total: 57, page: 1, itemsPerPage: 10, active: 3, inactive: 0, canCreate: true })
+    expect(secs.list.items.kind).toBe('profile')
+    expect(secs.list.items.total).toBe(57)
+    expect(secs.list.items.sample[0]).toEqual({ email: 'u0@nubo0.com', firstName: 'F0', lastName: 'L0', isActive: true })
+    expect(secs.online).toBeUndefined()
+    expectNoPii(secs)
+    w.unmount()
+    expect(usePageContextStore().size()).toBe(0)
+  })
+
+  it('online tab section has name/email/deviceCount and no device ids', async () => {
+    const w = await mountPage()
+    await w.find('[data-test="profiles-tab-online"]').trigger('click')
+    await flushPromises()
+    const secs = contextSections(route)
+    expect(secs.page.tab).toBe('online')
+    expect(secs.list).toBeUndefined()
+    expect(secs.online.items.sample).toEqual([{ name: 'On Line', email: 'o@nubo0.com', deviceCount: 1 }])
+    expectNoPii(secs, ['IMEI1', 'gw1'])
+  })
+
+  it('approvals tab section lists email/deviceType/approvalType and the selection, without device ids', async () => {
+    const w = await mountPage()
+    await w.find('[data-test="profiles-tab-approvals"]').trigger('click')
+    await flushPromises()
+    await w.findAll('[data-test="profiles-approvals-select"]')[0]!.trigger('click')
+    const sec = contextSections(route).approvals
+    expect(sec.summary).toEqual({ total: 3, selected: 1, canApprove: true })
+    expect(sec.items.sample[0]).toEqual({ email: 'ann@nubo0.com', deviceType: 'Android', approvalType: 'activate' })
+    expect(sec.selection).toEqual({ kind: 'profile', ids: ['ann@nubo0.com'] })
+    expectNoPii(sec, ['D1', 'D2'])
   })
 })

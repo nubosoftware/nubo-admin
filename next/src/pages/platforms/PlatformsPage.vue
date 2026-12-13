@@ -18,6 +18,7 @@ import { isPlatformBusy, waitOperation, withPlatformBusy } from './longOps'
 import { bytes, fromNow, percent } from '@/lib/format'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { usePageContext } from '@/composables/usePageContext'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -102,6 +103,32 @@ const canStart = computed(() => eligible(STARTABLE).length > 0)
 const canStop = computed(() => eligible(RUNNING).length > 0)
 const canEnable = computed(() => eligible(['not_available']).length > 0)
 const canDisable = computed(() => eligible(['not_available'], true).length > 0)
+
+// Chat context (inv §4.8-D): counts per status, the polled rows (no IP addresses) and the bulk selection.
+usePageContext('page', () => {
+  const n = (st: string) => rows.value.filter((r) => r.status === st).length
+  return {
+    view: 'list',
+    summary: {
+      count: rows.value.length,
+      running: n('running'),
+      available: n('available'),
+      disabled: n('not_available'),
+      error: n('error'),
+      denied: denied.value,
+      canStart: canStart.value,
+      canStop: canStop.value,
+      canEnable: canEnable.value,
+      canDisable: canDisable.value,
+    },
+    items: {
+      kind: 'platform',
+      total: rows.value.length,
+      sample: rows.value.map((r) => ({ platID: r.platID, status: r.status, sessions: r.sessions ?? null, cpuLoad: r.cpu, memAvailable: r.mem })),
+    },
+    selection: { kind: 'platform', ids: [...selected.value] },
+  }
+})
 
 const label = (key: string, id: PlatId) => `${t(key)} ${id}`
 

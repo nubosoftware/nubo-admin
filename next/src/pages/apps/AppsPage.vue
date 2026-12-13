@@ -19,6 +19,7 @@ import type { TableState } from '@/lib/tableQuery'
 import { usePageState } from '@/composables/usePageState'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { usePageContext } from '@/composables/usePageContext'
 import AppUploadDialog from './AppUploadDialog.vue'
 import WebAppDialog from './WebAppDialog.vue'
 import { APP_SIZES, defaultAppsState, sanitizeAppsState, type AppsOpts } from './state'
@@ -88,6 +89,18 @@ const columns = computed<ColumnDef<AppRow>[]>(() => [
 ])
 
 const open = (a: AppRow) => router.push(`/App/${enc(a.packageName)}`)
+
+// Chat context (inv §4.8-D): the app list (package, name, version only; no descriptions) and the search.
+usePageContext('page', () => ({
+  view: 'list',
+  summary: { total: rows.value.length, canUpload: canWrite.value, canDelete: canWrite.value, isMobile: session.isMobile, isDesktop: session.isDesktop },
+  items: {
+    kind: 'app',
+    total: rows.value.length,
+    sample: rows.value.map((a) => ({ packageName: a.packageName, appName: a.appName, versionName: a.versionName })),
+  },
+  filters: { search: page.value.searchApps },
+}))
 
 // Delete: the checkbox is the persisted "rebuild image" flag shared with the upload dialog (old page).
 const delTarget = ref<AppRow | null>(null)

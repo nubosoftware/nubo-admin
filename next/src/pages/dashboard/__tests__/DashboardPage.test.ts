@@ -6,7 +6,8 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 const getDashboard = vi.fn()
 vi.mock('@/api/dashboard', () => ({ getDashboard: (...a: unknown[]) => getDashboard(...a) }))
 const push = vi.fn()
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+const route = { name: 'Home', fullPath: '/Home', path: '/Home', params: {} }
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }), useRoute: () => route }))
 
 // jsdom has no SVG layout (getBBox / text metrics), so the unovis components are stubbed.
 vi.mock('@unovis/vue', async () => {
@@ -18,6 +19,8 @@ vi.mock('@unovis/vue', async () => {
 import DashboardPage from '@/pages/dashboard/DashboardPage.vue'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
+import { usePageContextStore } from '@/stores/pageContext'
+import { contextSections, expectNoPii } from '@/pages/__tests__/pageContextTestUtils'
 
 const fixture = {
   status: 1,
@@ -122,5 +125,34 @@ describe('DashboardPage', () => {
     await retry.trigger('click')
     await flushPromises()
     expect(w.find('[data-test="kpi-users"]').exists()).toBe(true)
+  })
+
+  it('registers the dashboard chat context and drops it on unmount', async () => {
+    const w = await mountPage({ ...fixture, androidDevices: 50, iPhoneDevices: 17 })
+    const sec = contextSections(route).dashboard
+    expect(sec).toEqual({
+      view: 'dashboard',
+      summary: {
+        usersTotal: 41,
+        usersOnline: 2,
+        devicesTotal: 67,
+        devicesOnline: 4,
+        android: 50,
+        ios: 17,
+        platformsTotal: 1,
+        platformsRunning: 1,
+        storageTotalGB: 37,
+        storageUsedGB: 9,
+        lastSessions: 3,
+      },
+    })
+    expectNoPii(sec)
+    w.unmount()
+    expect(usePageContextStore().size()).toBe(0)
+  })
+
+  it('sends no dashboard section while loading failed', async () => {
+    await mountPage(new Error('Network Error'))
+    expect(contextSections(route).dashboard).toBeUndefined()
   })
 })

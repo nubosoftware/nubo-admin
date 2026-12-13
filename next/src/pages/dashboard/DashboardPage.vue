@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { getDashboard } from '@/api/dashboard'
 import { gb } from '@/lib/format'
 import { useSessionStore } from '@/stores/session'
+import { usePageContext } from '@/composables/usePageContext'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -37,6 +38,30 @@ watch(
 )
 
 const siteAdmin = computed(() => session.checkPermission('@/', 'r'))
+
+// Chat context (inv §4.8-D, old Home.vue dashboardData): the KPI numbers only; read when the chat sends.
+const gbRound = (mb?: number) => (mb === undefined || mb === null ? null : Math.round(mb / 1000))
+usePageContext('dashboard', () => {
+  const d = data.value
+  if (!d) return undefined
+  return {
+    view: 'dashboard',
+    summary: {
+      usersTotal: d.totalUsers ?? null,
+      usersOnline: d.onlineUsers ?? null,
+      devicesTotal: d.totalDevices ?? null,
+      devicesOnline: d.onlineDevices ?? null,
+      android: d.androidDevices ?? null,
+      // not "iPhone": the central PII filter drops keys containing "phone"
+      ios: d.iPhoneDevices ?? null,
+      platformsTotal: d.availablePlatforms ?? null,
+      platformsRunning: d.runningPlatforms ?? null,
+      storageTotalGB: gbRound(d.totalSpaceMB),
+      storageUsedGB: gbRound(d.totalUsedSpaceMB),
+      lastSessions: d.lastSessions?.length ?? 0,
+    },
+  }
+})
 
 const pct = (part?: number, total?: number) =>
   total && part !== undefined ? Math.max(0, Math.min(100, Math.round((part / total) * 100))) : 0

@@ -14,6 +14,7 @@ import { listProfiles, type ProfileRow } from '@/api/profiles'
 import { downloadCsv, toCsv } from '@/lib/csv'
 import { toServerQuery, type TableState } from '@/lib/tableQuery'
 import { useSessionStore } from '@/stores/session'
+import { usePageContext } from '@/composables/usePageContext'
 import { LIST_SIZES, fromTableState, toTableState, type Opts } from './state'
 
 const options = defineModel<Opts>('options', { required: true })
@@ -77,6 +78,28 @@ const columns = computed<ColumnDef<ProfileRow>[]>(() => [
 ])
 
 const open = (r: ProfileRow) => router.push(`/Profile/${encodeURIComponent(r.email)}`)
+
+// Chat context: the loaded page of profiles (no fetch of its own).
+usePageContext('list', () => {
+  const active = rows.value.filter((r) => yes(r.isActive)).length
+  return {
+    view: 'list',
+    summary: {
+      total: total.value,
+      page: options.value.page,
+      itemsPerPage: options.value.itemsPerPage,
+      active,
+      inactive: rows.value.length - active,
+      canCreate: session.checkPermission('/profiles', 'w'),
+    },
+    items: {
+      kind: 'profile',
+      total: total.value,
+      sample: rows.value.map((r) => ({ email: r.email, firstName: r.firstName, lastName: r.lastName, isActive: yes(r.isActive) })),
+    },
+    filters: { search: search.value },
+  }
+})
 
 const exporting = ref(false)
 async function exportCsv() {

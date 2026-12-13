@@ -10,10 +10,23 @@ import DataTableToolbar from '@/components/app/DataTableToolbar.vue'
 import SectionCard from '@/components/app/SectionCard.vue'
 import { listGroups, type GroupRef } from '@/api/groups'
 import type { TableState } from '@/lib/tableQuery'
+import { usePageContext } from '@/composables/usePageContext'
 
-defineProps<{ groups: GroupRef[]; canInstall: boolean }>()
+const props = defineProps<{ groups: GroupRef[]; canInstall: boolean }>()
 const emit = defineEmits<{ pick: [g: GroupRef]; remove: [g: GroupRef] }>()
 const { t } = useI18n()
+
+// Chat context: groups the app is installed for (the add-group list is not sent).
+const typeCode = (g: GroupRef) => (g.groupName === 'All' ? 'Automatic' : !g.adDomain ? 'Manual' : 'Active Directory')
+usePageContext('groups', () => ({
+  view: 'details',
+  summary: { count: props.groups.length, canInstall: props.canInstall },
+  items: {
+    kind: 'group',
+    total: props.groups.length,
+    sample: props.groups.map((g) => ({ name: g.groupName, adDomain: g.adDomain || null, type: typeCode(g) })),
+  },
+}))
 
 // Inv §2.3: name All = Automatic, empty domain = Manual, else Active Directory.
 function groupType(g: GroupRef): string {

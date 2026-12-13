@@ -20,6 +20,7 @@ import { saveBlob } from '@/lib/download'
 import { CUSTOM_PRESET, logsPresets, type DateRange } from '@/lib/dateRanges'
 import type { TableState } from '@/lib/tableQuery'
 import { useSessionStore } from '@/stores/session'
+import { usePageContext } from '@/composables/usePageContext'
 import EventDetailsDialog from './EventDetailsDialog.vue'
 import {
   EVENTS_SIZES,
@@ -126,6 +127,39 @@ watch(
   },
 )
 const forbiddenError = computed(() => (isForbidden(query.error.value) ? query.error.value : undefined))
+
+// Chat context: total, the first 5 events of the shown page and the active filters (no new fetch).
+usePageContext('events', () => {
+  const v = ps.value
+  const custom = v.eventsSelectedDateRange === CUSTOM_PRESET
+  return {
+    view: 'logs',
+    summary: { total: total.value, page: v.eventsOptions.page, itemsPerPage: v.eventsOptions.itemsPerPage },
+    items: {
+      kind: 'event',
+      total: total.value,
+      sample: rows.value.slice(0, 5).map((e) => ({
+        time: e.time,
+        type: e.eventTypeStr,
+        category: e.categoryStr || e.category,
+        level: e.level,
+        actor: e.actor,
+        user: e.email,
+        info: e.extrainfo,
+      })),
+    },
+    filters: {
+      dateRange: v.eventsSelectedDateRange,
+      ...(custom ? { from: v.eventsFromDate, to: v.eventsToDate } : {}),
+      levels: [...v.eventsFilters.levels],
+      eventTypes: [...v.eventsFilters.eventTypes],
+      categories: [...v.eventsFilters.categories],
+      userEmails: [...v.eventsFilters.userEmails],
+      search: v.eventsSearch,
+    },
+    ...(errorText.value ? { error: errorText.value } : {}),
+  }
+})
 
 // ---- toolbar ------------------------------------------------------------------------------------------------------------
 const levelOptions = computed<{ value: EventLevel; label: string }[]>(() => [

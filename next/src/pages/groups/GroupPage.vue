@@ -21,6 +21,7 @@ import {
 import { useConfirm } from '@/composables/useConfirm'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { usePageContext } from '@/composables/usePageContext'
 import { isHttpError } from '@/lib/httpError'
 import type { TableState } from '@/lib/tableQuery'
 import PickProfilesDialog from '@/components/app/PickProfilesDialog.vue'
@@ -52,6 +53,31 @@ const nameError = computed(() => {
   return groupNames.value.has(groupName.value) ? t('Group name already exists') : ''
 })
 const existing = computed(() => new Set(members.value.map((m) => m.email)))
+
+// Chat context (inv §4.8-D): the group and its loaded members; the picker as section `dialog` while it is open
+// (the dialog is shared by other pages, so the Group page describes it; its own search/selection are not sent).
+usePageContext('page', () => ({
+  view: isNew.value ? 'new' : 'details',
+  summary: {
+    groupName: groupName.value,
+    adDomain: adDomain.value || null,
+    type: groupName.value === 'All' ? 'Automatic' : adDomain.value ? 'Active Directory' : 'Manual',
+    isReadOnly: readonly.value,
+    memberCount: members.value.length,
+    canModify: canWrite.value,
+  },
+  items: {
+    kind: 'member',
+    total: members.value.length,
+    sample: members.value.map((m) => ({ email: m.email, firstName: m.firstName, lastName: m.lastName })),
+  },
+  selection: { kind: 'member', ids: [...selected.value] },
+}))
+usePageContext('dialog', () =>
+  dialogOpen.value
+    ? { view: 'addProfiles', summary: { groupName: groupName.value, isNewGroup: isNew.value, existingMembers: members.value.length, saving: saving.value } }
+    : undefined,
+)
 
 const columns = computed<ColumnDef<GroupMember>[]>(() => [
   { accessorKey: 'firstName', header: t('First Name') },

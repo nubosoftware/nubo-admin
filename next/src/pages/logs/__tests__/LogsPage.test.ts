@@ -20,6 +20,8 @@ const getVersions = vi.fn()
 vi.mock('@/api/versions', () => ({ getVersions: (...a: unknown[]) => getVersions(...a) }))
 const getBlob = vi.fn()
 vi.mock('@/api/client', () => ({ api: { getBlob: (...a: unknown[]) => getBlob(...a) } }))
+const route = { name: 'Logs', fullPath: '/Logs', path: '/Logs', params: {} }
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push: vi.fn() }) }))
 const toastError = vi.fn()
 const toastSuccess = vi.fn()
 vi.mock('vue-sonner', () => ({
@@ -32,6 +34,8 @@ import DateRangeSelect from '@/components/app/DateRangeSelect.vue'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { usePageContextStore } from '@/stores/pageContext'
+import { contextSections, expectNoPii } from '@/pages/__tests__/pageContextTestUtils'
 
 const EV = {
   eventtype: 3, eventTypeStr: 'Login', category: 'AUTHENTICATION', categoryStr: 'Authentication',
@@ -567,5 +571,51 @@ describe('Versions', () => {
     await mountPage(true)
     await click('[data-test="logs-tab-versions"]')
     expect($('[data-test="logs-versions-error"]')).not.toBeNull()
+  })
+})
+
+describe('Logs chat context', () => {
+  it('domain admin: page + events sections only; unregistered on unmount', async () => {
+    await mountPage()
+    const secs = contextSections(route)
+    expect(Object.keys(secs).sort()).toEqual(['events', 'page'])
+    expect(secs.page).toEqual({ view: 'logs', tab: 'events', summary: { canViewSyslog: false, canViewFiles: false, canViewVersions: false } })
+    expect(secs.events.summary).toEqual({ total: 30, page: 1, itemsPerPage: 10 })
+    expect(secs.events.items.sample).toEqual([{
+      time: EV.time, type: 'Login', category: 'Authentication', level: 'warn', actor: 'actor@nubo0.com', user: 'subj@nubo0.com', info: EV.extrainfo,
+    }])
+    expect(secs.events.filters).toMatchObject({ levels: [], eventTypes: [], categories: [], userEmails: [], search: '' })
+    expectNoPii(secs)
+    w!.unmount()
+    w = undefined
+    expect(usePageContextStore().size()).toBe(0)
+  })
+
+  it('events sample is capped at 5', async () => {
+    queryEvents.mockResolvedValue({ status: 1, events: Array.from({ length: 8 }, () => EV), total: 8, eventTypes: TYPES })
+    await mountPage()
+    expect(contextSections(route).events.items).toMatchObject({ total: 8 })
+    expect(contextSections(route).events.items.sample).toHaveLength(5)
+  })
+
+  it('site admin: syslog, files and versions sections only while their tab is rendered', async () => {
+    await mountPage(true)
+    expect(contextSections(route).page.summary.canViewSyslog).toBe(true)
+    await click('[data-test="logs-tab-syslog"]')
+    let secs = contextSections(route)
+    expect(secs.events).toBeUndefined()
+    expect(secs.syslog.items.sample).toEqual([{ time: '2026-12-13T10:00:00Z', level: 'Warning', component: 'gateway', message: 'hello' }])
+    expect(secs.syslog.filters).toEqual({ search: '', level: '', component: '', serverName: '' })
+    await click('[data-test="logs-tab-files"]')
+    secs = contextSections(route)
+    expect(secs.syslog).toBeUndefined()
+    expect(secs.files.items.sample.map((f: { path: string }) => f.path)).toEqual(['a/first.log', 'b/second.log'])
+    expect(secs.files.items.sample[0]).toEqual({ path: 'a/first.log', size: '10 B', lastModified: '2026-12-13T10:00:00Z' })
+    await click('[data-test="logs-tab-versions"]')
+    secs = contextSections(route)
+    expect(secs.files).toBeUndefined()
+    expect(secs.versions.items.sample).toContainEqual({ name: 'gateway', index: 2, version: '3.1', buildTime: '2026-12-01T10:00:00Z' })
+    expect(secs.versions.items.sample).toContainEqual({ name: 'mysql', index: null, version: '8.0', buildTime: null })
+    expectNoPii(secs)
   })
 })

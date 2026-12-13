@@ -10,6 +10,7 @@ import DataTable from '@/components/app/DataTable.vue'
 import { approve, listApprovals } from '@/api/approvals'
 import type { TableState } from '@/lib/tableQuery'
 import { useSessionStore } from '@/stores/session'
+import { usePageContext } from '@/composables/usePageContext'
 import { CLIENT_SIZES, fromTableState, toTableState, type Opts } from './state'
 
 interface ApprovalRow {
@@ -31,6 +32,21 @@ const rows = ref<ApprovalRow[]>([])
 const loading = ref(false)
 const selected = ref<string[]>([])
 const state = computed(() => toTableState(options.value))
+
+// Chat context: pending approvals. Device ids (IMEI on Android) stay out (ruling B2); the device type is enough.
+usePageContext('approvals', () => ({
+  view: 'list',
+  summary: { total: rows.value.length, selected: selected.value.length, canApprove: canWrite.value },
+  items: {
+    kind: 'approval',
+    total: rows.value.length,
+    sample: rows.value.map((r) => ({ email: r.email, deviceType: r.devicetype, approvalType: r.type })),
+  },
+  selection: {
+    kind: 'profile',
+    ids: [...new Set(rows.value.filter((r) => selected.value.includes(r.key)).map((r) => r.email))],
+  },
+}))
 
 // Other server values render an empty cell (inv §2.3).
 const typeLabels: Record<string, string> = {
