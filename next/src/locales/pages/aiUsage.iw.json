@@ -201,5 +201,12 @@
   "ai-detection-url_pattern": "תבנית כתובת",
   "ai-detection-content_analysis": "ניתוח תוכן",
   "ai-detection-ui_pattern": "תבנית ממשק",
-  "ai-detection-llm_classification": "סיווג LLM"
+  "ai-detection-llm_classification": "סיווג LLM",
+  "ai-tab-sessions": "סשנים",
+  "ai-tab-violations": "הפרות מדיניות",
+  "ai-tab-prompts": "ניתוח הנחיות",
+  "ai-tab-exposures": "חשיפות מידע רגיש",
+  "ai-tab-registry": "מאגר שירותים",
+  "ai-export-failed": "הייצוא נכשל: {message}",
+  "Retry": "נסה שוב"
 }

@@ -201,5 +201,12 @@
   "ai-detection-url_pattern": "URL pattern",
   "ai-detection-content_analysis": "Content analysis",
   "ai-detection-ui_pattern": "UI pattern",
-  "ai-detection-llm_classification": "LLM classification"
+  "ai-detection-llm_classification": "LLM classification",
+  "ai-tab-sessions": "Sessions",
+  "ai-tab-violations": "Policy violations",
+  "ai-tab-prompts": "Prompt analysis",
+  "ai-tab-exposures": "Sensitive exposures",
+  "ai-tab-registry": "Service registry",
+  "ai-export-failed": "Export failed: {message}",
+  "Retry": "Retry"
 }
