@@ -75,7 +75,7 @@ export function pluginAllowed(
 
 /**
  * Routes with `meta.chat` the admin may open (unknown permission key → hidden). Routes that still render NotMigrated
- * (Plugins / Plugin today) are left out until they get a page. `pluginRoutes` (the plugins store's `chatRoutes`) are
+ * are left out until they get a page. `pluginRoutes` (the plugins store's `chatRoutes`) are
  * added after the core ones when `pluginAllowed`.
  */
 export function buildChatRoutes(
