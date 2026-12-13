@@ -5,6 +5,7 @@ import { Loader2, X } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 import { Input } from '@/components/ui/input'
 import { searchEntraGroups } from '@/api/entra'
+import { errText, messageOr } from '@/lib/httpError'
 
 export interface EntraGroup {
   id: string
@@ -46,10 +47,10 @@ async function search(q: string) {
       loaded.value = true
       items.value = r.groups ?? []
     } else {
-      toast.error(r.message || t('Error'), TOAST)
+      toast.error(messageOr(r.message, t('Error')), TOAST)
     }
   } catch (e) {
-    if (mine === seq) toast.error((e as Error)?.message || t('Error'), TOAST)
+    if (mine === seq) toast.error(errText(e, t('Error')), TOAST)
   } finally {
     if (mine === seq) loading.value = false
   }

@@ -8,11 +8,10 @@ import SectionCard from '@/components/app/SectionCard.vue'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { api } from '@/api/client'
-import { ENTRA_SSO_CA_URL, getEntraSso, setEntraSso, type EntraSsoReply } from '@/api/entra'
+import { downloadEntraCa, getEntraSso, setEntraSso, type EntraSsoReply } from '@/api/entra'
 import { downloadBlob } from '@/lib/download'
 import EntraConfirm from './EntraConfirm.vue'
-import { errText } from './entraUtil'
+import { errText, messageOr } from '@/lib/httpError'
 
 /** Microsoft 365 SSO (certificate) card (old EntraSsoCard.vue): independent of the directory sync load. */
 const { t } = useI18n()
@@ -43,7 +42,7 @@ async function load() {
   try {
     const r = await getEntraSso()
     if (Number(r.status) !== 1) {
-      loadError.value = r.message || t('Error')
+      loadError.value = messageOr(r.message, t('Error'))
       return
     }
     loadError.value = ''
@@ -82,7 +81,7 @@ async function save(value: boolean) {
       apply(r)
       toast.success(t('Saved'), TOAST)
     } else {
-      toast.error(r.message || t('Error'), TOAST)
+      toast.error(messageOr(r.message, t('Error')), TOAST)
       await load()
     }
   } catch (e) {
@@ -97,7 +96,7 @@ async function save(value: boolean) {
 async function downloadCa() {
   downloading.value = true
   try {
-    await downloadBlob(await api.getBlob(ENTRA_SSO_CA_URL), CA_FALLBACK)
+    await downloadBlob(await downloadEntraCa(), CA_FALLBACK)
   } catch (e) {
     toast.error(errText(e, t('Error')), TOAST)
   } finally {

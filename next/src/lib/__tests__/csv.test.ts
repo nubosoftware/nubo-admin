@@ -1,5 +1,28 @@
-import { describe, expect, it } from 'vitest'
-import { toCsv } from '@/lib/csv'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { downloadCsv, toCsv } from '@/lib/csv'
+
+describe('downloadCsv', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+  it('saves a BOM-prefixed CSV blob and revokes its URL only a second after the click', async () => {
+    vi.useFakeTimers()
+    let blob: Blob | undefined
+    URL.createObjectURL = vi.fn((b: Blob | MediaSource) => ((blob = b as Blob), 'blob:c1'))
+    URL.revokeObjectURL = vi.fn()
+    const names: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download)
+    })
+    downloadCsv('users.csv', 'A,B')
+    expect(names).toEqual(['users.csv'])
+    expect(blob!.type).toBe('text/csv;charset=utf-8')
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1000)
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:c1')
+  })
+})
 
 describe('toCsv', () => {
   it('builds header and rows with CRLF', () => {

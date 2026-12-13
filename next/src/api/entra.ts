@@ -124,3 +124,6 @@ export const setEntraSso = (enabled: boolean) => api.put<EntraSsoReply>('api/ent
 
 /** CA certificate (DER blob, 404 text when there is no CA): download with `responseType: 'blob'` through `downloadBlob`. */
 export const ENTRA_SSO_CA_URL = 'api/entra/sso/ca.cer'
+
+/** The CA certificate as a blob, for `downloadBlob`. An HTTP error carries the parsed JSON body (see `api.getBlob`). */
+export const downloadEntraCa = () => api.getBlob(ENTRA_SSO_CA_URL)

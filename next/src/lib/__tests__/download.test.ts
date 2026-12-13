@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AxiosHeaders } from 'axios'
-import { downloadBlob, filenameFromDisposition } from '@/lib/download'
+import { downloadBlob, filenameFromDisposition, saveBlob } from '@/lib/download'
 
 describe('filenameFromDisposition', () => {
   it.each([
@@ -51,6 +51,25 @@ describe('downloadBlob', () => {
     vi.advanceTimersByTime(1)
     expect(revoked).toEqual(['blob:x1'])
     expect(document.querySelectorAll('a').length).toBe(0)
+  })
+  it('saveBlob: anchor in the DOM at click, removed after; URL revoked a second later, even when click throws', () => {
+    vi.useFakeTimers()
+    const blob = new Blob(['x'])
+    saveBlob(blob, 'a.json')
+    expect(URL.createObjectURL).toHaveBeenCalledWith(blob)
+    expect(clicked).toEqual([{ href: 'blob:x1', download: 'a.json', inDom: true }])
+    expect(document.querySelectorAll('a').length).toBe(0)
+    vi.advanceTimersByTime(999)
+    expect(revoked).toEqual([])
+    vi.advanceTimersByTime(1)
+    expect(revoked).toEqual(['blob:x1'])
+    vi.mocked(HTMLAnchorElement.prototype.click).mockImplementationOnce(() => {
+      throw new Error('blocked')
+    })
+    expect(() => saveBlob(blob, 'b.json')).toThrow('blocked')
+    expect(document.querySelectorAll('a').length).toBe(0)
+    vi.advanceTimersByTime(1000)
+    expect(revoked).toEqual(['blob:x1', 'blob:x1'])
   })
   it('falls back to the given name; plain header objects work too', async () => {
     expect(await downloadBlob({ blob: new Blob(['abc']), headers: { 'content-type': 'text/plain' } }, 'f.txt')).toBe('f.txt')

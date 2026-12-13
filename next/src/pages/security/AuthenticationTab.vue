@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
+import { withMessage } from '@/lib/httpError'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -89,7 +90,7 @@ async function save() {
     if (Number(r.status) === 1) {
       toast.success(t('Authentication method updated'), TOAST)
       await props.res.load()
-    } else toast.error(`${t('Error')} - ${r.message ?? ''}`, TOAST)
+    } else toast.error(withMessage(t('Error'), r.message), TOAST)
   } catch {
     toast.error(t('Error'), TOAST)
   } finally {

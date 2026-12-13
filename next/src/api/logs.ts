@@ -61,3 +61,6 @@ export const listLogFiles = () => api.get<StatusReply & { files?: LogFile[] }>('
 
 /** Download with `responseType: 'blob'` through `downloadBlob` (errors are HTTP 200 JSON). */
 export const logFileUrl = (path: string): string => `api/logs/files/${enc(path)}`
+
+/** A log file as a blob, for `downloadBlob`. An HTTP error carries the parsed JSON body (see `api.getBlob`). */
+export const downloadLogFile = (path: string) => api.getBlob(logFileUrl(path))

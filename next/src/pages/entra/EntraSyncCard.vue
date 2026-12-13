@@ -25,7 +25,7 @@ import {
 import { useSessionStore } from '@/stores/session'
 import EntraConfirm from './EntraConfirm.vue'
 import EntraGroupPicker, { type EntraGroup } from './EntraGroupPicker.vue'
-import { errText } from './entraUtil'
+import { errText, messageOr } from '@/lib/httpError'
 
 /** Directory sync card (old Entra.vue main card). Emits the main GET's error so the page gate can show 404/403 states. */
 const emit = defineEmits<{ loadFailed: [unknown] }>()
@@ -143,7 +143,7 @@ async function load() {
       loadError.value = ''
       applyConfig(r)
     } else {
-      loadError.value = r.message || t('Error')
+      loadError.value = messageOr(r.message, t('Error'))
     }
   } catch (e) {
     loadError.value = errText(e, t('Error'))
@@ -223,9 +223,9 @@ async function save() {
       applyConfig({ config: r.config, selectedGroupsInfo: r.selectedGroupsInfo, canEditDomains: canEditDomains.value })
       toast.success(t('Saved'), TOAST)
     } else {
-      toast.error(r.message || t('Error'), TOAST)
+      toast.error(messageOr(r.message, t('Error')), TOAST)
       // The config was stored even though the reply is status 0: show what the server now has.
-      if (r.message?.startsWith(CRON_FAILED)) await load()
+      if (messageOr(r.message, '').startsWith(CRON_FAILED)) await load()
     }
   } catch (e) {
     toast.error(errText(e, t('Error')), TOAST)
@@ -242,7 +242,7 @@ async function saveDomains(list: string[]) {
       domains.value = r.config?.allowedDomains ?? list
       toast.success(t('Saved'), TOAST)
     } else {
-      toast.error(r.message || t('Error'), TOAST)
+      toast.error(messageOr(r.message, t('Error')), TOAST)
     }
   } catch (e) {
     toast.error(errText(e, t('Error')), TOAST)
@@ -290,23 +290,24 @@ async function syncNow(force: boolean) {
   try {
     const r = await syncEntra(force)
     if (Number(r.status) !== 1) {
-      syncResult.value = { type: 'error', text: r.message || t('Error') }
+      syncResult.value = { type: 'error', text: messageOr(r.message, t('Error')) }
       return
     }
     const res = r.result ?? ({} as NonNullable<typeof r.result>)
     const counts = formatCounts(res.counts)
+    const resMsg = messageOr(res.message, '')
     if (res.status === 'ok') {
       syncResult.value = { type: 'success', text: t('Sync completed') + counts }
     } else if (res.status === 'partial') {
-      syncResult.value = { type: 'warning', text: t('Sync completed with errors') + counts + (res.message ? `: ${res.message}` : '') }
+      syncResult.value = { type: 'warning', text: t('Sync completed with errors') + counts + (resMsg ? `: ${resMsg}` : '') }
     } else if (res.status === 'busy') {
-      syncResult.value = { type: 'warning', text: res.message || t('A sync is already running') }
+      syncResult.value = { type: 'warning', text: messageOr(res.message, t('A sync is already running')) }
     } else if (res.status === 'blocked') {
-      blockedText.value = `${res.message || t('This sync would disable many users.')} ${t('Run anyway?')}`
+      blockedText.value = `${messageOr(res.message, t('This sync would disable many users.'))} ${t('Run anyway?')}`
       blockedDialog.value = true
-      syncResult.value = { type: 'warning', text: `${t('Sync blocked')}: ${res.message || ''}` }
+      syncResult.value = { type: 'warning', text: resMsg ? `${t('Sync blocked')}: ${resMsg}` : t('Sync blocked') }
     } else {
-      syncResult.value = { type: 'error', text: res.message || t('Sync failed') }
+      syncResult.value = { type: 'error', text: messageOr(res.message, t('Sync failed')) }
     }
     await refreshLastSync()
   } catch (e) {
@@ -335,7 +336,7 @@ async function removeConfig() {
       touched.value = false
       blurred.value = {}
     } else {
-      toast.error(r.message || t('Error'), TOAST)
+      toast.error(messageOr(r.message, t('Error')), TOAST)
     }
   } catch (e) {
     toast.error(errText(e, t('Error')), TOAST)

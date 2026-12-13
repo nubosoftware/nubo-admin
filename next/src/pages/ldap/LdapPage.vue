@@ -18,7 +18,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import type { TableState } from '@/lib/tableQuery'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
-import { replyError } from './ldap'
+import { replyError } from '@/lib/httpError'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -83,7 +83,7 @@ async function remove(r: LdapDomainRow) {
     if (d.status == 1) {
       toast.success(t('Deleted'), TOAST)
       await load()
-    } else toast.error(replyError(t, d), TOAST)
+    } else toast.error(replyError(d, t), TOAST)
   } catch {
     toast.error(t('Error'), TOAST)
   } finally {

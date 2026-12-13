@@ -36,14 +36,3 @@ export function buildOuTree(list: LdapOU[]): { nodes: TreeNode[]; checked: strin
   }
   return { nodes, checked }
 }
-
-/** Server message shapes: `{name, message}` → "Error: name - message"; string → "Error: message"; else "Error". */
-export function replyError(t: (k: string) => string, reply: { status?: string | number; message?: string | { name?: string; message?: string } } | undefined): string {
-  const m = reply?.message
-  if (m && typeof m === 'object') {
-    if (m.name && m.message) return `${t('Error')}: ${m.name} - ${m.message}`
-    if (m.message) return `${t('Error')}: ${m.message}`
-    return t('Error')
-  }
-  return m ? `${t('Error')}: ${m}` : t('Error')
-}

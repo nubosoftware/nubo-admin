@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import axios from 'axios'
 import MockAdapter from 'axios-mock-adapter'
 import { api, http } from '@/api/client'
+import { errText } from '@/lib/httpError'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 
@@ -76,5 +77,21 @@ describe('api client', () => {
     const r = await api.getBlob('api/file', { params: { x: 1 } })
     expect(await r.blob.text()).toBe('blob')
     expect(r.headers['content-disposition']).toBe('attachment; filename="a.cer"')
+  })
+
+  it('getBlob: an HTTP error with a JSON blob body rejects with the parsed body, so errText shows the server message', async () => {
+    mock.onGet('api/ca').reply(404, new Blob([JSON.stringify({ status: 0, message: 'No CA for this organization' })], { type: 'application/json' }))
+    const e = await api.getBlob('api/ca').catch((x: unknown) => x)
+    expect(axios.isAxiosError(e)).toBe(true)
+    expect((e as { response: { status: number; data: unknown } }).response.status).toBe(404)
+    expect((e as { response: { data: unknown } }).response.data).toEqual({ status: 0, message: 'No CA for this organization' })
+    expect(errText(e, 'Error')).toBe('No CA for this organization')
+  })
+
+  it('getBlob: a non-JSON blob error body is left alone (errText falls back, never the axios text)', async () => {
+    mock.onGet('api/ca').reply(404, new Blob(['Not Found'], { type: 'text/plain' }))
+    const e = await api.getBlob('api/ca').catch((x: unknown) => x)
+    expect(axios.isAxiosError(e)).toBe(true)
+    expect(errText(e, 'Error')).toBe('Error')
   })
 })

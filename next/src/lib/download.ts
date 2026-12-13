@@ -64,7 +64,16 @@ export async function downloadBlob(resp: BlobResponse, fallbackName: string): Pr
   const err = await jsonError(resp.blob, header(resp.headers, 'content-type'))
   if (err) throw err
   const name = filenameFromDisposition(header(resp.headers, 'content-disposition')) ?? fallbackName
-  const url = URL.createObjectURL(resp.blob)
+  saveBlob(resp.blob, name)
+  return name
+}
+
+/**
+ * Browser download of a blob as `name`: a temporary anchor in the document is clicked and removed; the object URL is
+ * revoked a second later (revoking right after click() can cancel the download in some browsers).
+ */
+export function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
   a.download = name
@@ -73,8 +82,6 @@ export async function downloadBlob(resp: BlobResponse, fallbackName: string): Pr
     a.click()
   } finally {
     a.remove()
-    // Revoking right after click() can cancel the download in some browsers.
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
-  return name
 }

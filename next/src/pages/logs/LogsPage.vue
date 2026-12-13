@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '@/components/app/PageHeader.vue'
 import PageTabs from '@/components/app/PageTabs.vue'
@@ -14,10 +14,9 @@ import { PAGE_FIELDS, TABS, defaultPageData, sanitizePageData, tabIndex, tabOf, 
 
 const { t } = useI18n()
 const session = useSessionStore()
-useUiStore().setBreadcrumbs([
-  { title: session.productName, to: '/' },
-  { title: t('Logs'), to: '/Logs' },
-])
+const ui = useUiStore()
+// Follows locale and product name changes.
+watchEffect(() => ui.setBreadcrumbs([{ title: session.productName, to: '/' }, { title: t('Logs'), to: '/Logs' }]))
 
 // Syslog / Files / Versions are site-wide (`@/ r`): neither shown nor loaded otherwise (ruling §7.8-1/2).
 const site = computed(() => session.checkPermission('@/', 'r'))

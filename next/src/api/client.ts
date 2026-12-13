@@ -26,6 +26,23 @@ http.interceptors.response.use(
   },
 )
 
+/**
+ * An HTTP error of a blob request carries its body as a Blob: a JSON body replaces it (so `errText` finds the server's
+ * `message`); anything else is left as is. Returns the same error.
+ */
+async function parseBlobError(e: unknown): Promise<unknown> {
+  const res = axios.isAxiosError(e) ? e.response : undefined
+  if (res && res.data instanceof Blob) {
+    try {
+      const body: unknown = JSON.parse(await res.data.text())
+      if (body && typeof body === 'object') res.data = body
+    } catch {
+      // Not JSON (e.g. a plain-text 404): keep the blob.
+    }
+  }
+  return e
+}
+
 export const api = {
   get: async <T>(url: string, cfg?: AxiosRequestConfig): Promise<T> => (await http.get<T>(url, cfg)).data,
   post: async <T>(url: string, data?: unknown, cfg?: AxiosRequestConfig): Promise<T> =>
@@ -35,7 +52,11 @@ export const api = {
   del: async <T>(url: string, cfg?: AxiosRequestConfig): Promise<T> => (await http.delete<T>(url, cfg)).data,
   /** GET as a blob with the response headers (for `downloadBlob`: Content-Disposition, JSON error replies). */
   getBlob: async (url: string, cfg?: AxiosRequestConfig): Promise<{ blob: Blob; headers: RawAxiosResponseHeaders | AxiosResponseHeaders }> => {
-    const res = await http.get<Blob>(url, { ...cfg, responseType: 'blob' })
-    return { blob: res.data, headers: res.headers }
+    try {
+      const res = await http.get<Blob>(url, { ...cfg, responseType: 'blob' })
+      return { blob: res.data, headers: res.headers }
+    } catch (e) {
+      throw await parseBlobError(e)
+    }
   },
 }

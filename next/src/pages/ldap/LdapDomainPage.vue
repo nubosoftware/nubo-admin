@@ -19,7 +19,8 @@ import { getLdapOUs, listLdapDomains, saveLdapDomain, saveLdapOUs, type LdapConn
 import { enc } from '@/api/util'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
-import { baseDnFromDomain, buildOuTree, LDAP_PORTS, parseLdapUrl, replyError, sameDomain } from './ldap'
+import { baseDnFromDomain, buildOuTree, LDAP_PORTS, parseLdapUrl, sameDomain } from './ldap'
+import { replyError } from '@/lib/httpError'
 
 /** Route sentinel for "new domain" (kept for route compatibility, ruling §2.8-5). */
 const CREATE = 'CREATELDAP'
@@ -227,7 +228,7 @@ async function save() {
       submitted.value = false
       if (creating) void router.replace(`/LDAP/${enc(domain)}`)
       else load()
-    } else toast.error(replyError(t, d), TOAST)
+    } else toast.error(replyError(d, t), TOAST)
   } catch {
     toast.error(t('Error'), TOAST)
   } finally {
@@ -243,7 +244,7 @@ async function saveOus() {
   try {
     const d = await saveLdapOUs(param.value, orgUnits)
     if (d.status == 1) toast.success(t('Saved. Synchronization started in the background.'), TOAST)
-    else toast.error(replyError(t, d), TOAST)
+    else toast.error(replyError(d, t), TOAST)
   } catch {
     toast.error(t('Error'), TOAST)
   } finally {

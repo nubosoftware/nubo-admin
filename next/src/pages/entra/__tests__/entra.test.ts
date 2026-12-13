@@ -169,9 +169,16 @@ describe('Entra page: gate and layout', () => {
     expect(h.get.mock.calls.map((c) => c[0]).sort()).toEqual(['api/entra', 'api/entra/signin', 'api/entra/sso'])
   })
 
+  it('breadcrumbs follow a product name change', async () => {
+    await mountPage()
+    useSessionStore().productName = 'Acme'
+    await flushPromises()
+    expect(useUiStore().breadcrumbs).toEqual([{ title: 'Acme', to: '/' }, { title: 'Microsoft Entra ID', to: '/Entra' }])
+  })
+
   it('sign-in and SSO cards render despite a main load error (500)', async () => {
     await mountPage({ mainGet: () => Promise.reject(httpErr(500)) })
-    expect(el('entra-load-error')!.textContent).toContain('Request failed with status code 500')
+    expect(el('entra-load-error')!.textContent).toContain('Error')
     expect(el('entra-signin-card')).not.toBeNull()
     expect(el('entra-sso-enabled')).not.toBeNull()
   })
@@ -741,7 +748,18 @@ describe('Entra page: sync now', () => {
     expect(el('entra-sync-result')!.textContent!.trim()).toBe('Entra ID is not configured')
     h.post.mockRejectedValueOnce(httpErr(502))
     await click('entra-sync')
-    expect(el('entra-sync-result')!.textContent!.trim()).toBe('Request failed with status code 502')
+    expect(el('entra-sync-result')!.textContent!.trim()).toBe('Error')
+    h.post.mockRejectedValueOnce(httpErr(500, { status: 0, message: 'Graph token failed' }))
+    await click('entra-sync')
+    expect(el('entra-sync-result')!.textContent!.trim()).toBe('Graph token failed')
+    // An object message never reaches the page or a toast.
+    h.post.mockResolvedValueOnce({ status: 0, message: { name: 'X', message: 'y' } })
+    await click('entra-sync')
+    expect(el('entra-sync-result')!.textContent!.trim()).toBe('Error')
+    h.post.mockResolvedValueOnce({ status: 1, result: { status: 'blocked', message: { code: 1 } } })
+    await click('entra-sync')
+    expect(el('entra-sync-result')!.textContent!.trim()).toBe('Sync blocked')
+    for (const c of vi.mocked(toast.error).mock.calls) expect(typeof c[0]).toBe('string')
   })
 
   it('shows the running hint, disables the button, then refreshes the last-sync line', async () => {
@@ -956,6 +974,13 @@ describe('Entra page: Microsoft 365 SSO card', () => {
     await click('entra-sso-download')
     expect(toast.error).toHaveBeenCalledWith('No CA for this organization', { duration: 2000 })
     expect(disabled('entra-sso-download')).toBe(false)
+    // HTTP error: the client has parsed the JSON blob body; its message is shown, not axios's English text.
+    h.getBlob.mockRejectedValueOnce(httpErr(404, { status: 0, message: 'CA certificate not found' }))
+    await click('entra-sso-download')
+    expect(toast.error).toHaveBeenLastCalledWith('CA certificate not found', { duration: 2000 })
+    h.getBlob.mockRejectedValueOnce(httpErr(404, new Blob(['Not Found'])))
+    await click('entra-sso-download')
+    expect(toast.error).toHaveBeenLastCalledWith('Error', { duration: 2000 })
   })
 
   it('a load error is shown in the card', async () => {

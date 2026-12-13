@@ -160,6 +160,21 @@ describe('M3 API modules', () => {
     await expect(logs.querySyslog({ s: 1, offset: 0, limit: 10, sortBy: [], sortDesc: [] })).rejects.toMatchObject({ code: 'ECONNABORTED' })
   })
 
+  it('downloadEntraCa / downloadLogFile GET a blob', async () => {
+    let responseType: unknown
+    mock.reset()
+    mock.onAny().reply((cfg) => {
+      seen = { method: cfg.method, url: cfg.url }
+      responseType = cfg.responseType
+      return [200, new Blob(['x']), { 'content-type': 'application/octet-stream' }]
+    })
+    expect(await (await entra.downloadEntraCa()).blob.text()).toBe('x')
+    expect(seen).toMatchObject({ method: 'get', url: 'api/entra/sso/ca.cer' })
+    expect(responseType).toBe('blob')
+    await logs.downloadLogFile('gw/a b#1.log')
+    expect(seen).toMatchObject({ method: 'get', url: 'api/logs/files/gw%2Fa%20b%231.log' })
+  })
+
   it('exposes the blob download URLs (downloaded through the kit helper)', () => {
     expect(entra.ENTRA_SSO_CA_URL).toBe('api/entra/sso/ca.cer')
     expect(logs.logFileUrl('gw/a b#1.log')).toBe('api/logs/files/gw%2Fa%20b%231.log')

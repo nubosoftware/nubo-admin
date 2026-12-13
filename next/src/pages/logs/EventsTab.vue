@@ -16,6 +16,7 @@ import EnterpriseGate from '@/components/app/EnterpriseGate.vue'
 import MultiSelect from '@/components/app/MultiSelect.vue'
 import { queryEvents, type EventLevel, type EventRow, type EventTypeInfo } from '@/api/events'
 import { useDebouncedSearch } from '@/composables/useDebouncedSearch'
+import { saveBlob } from '@/lib/download'
 import { CUSTOM_PRESET, logsPresets, type DateRange } from '@/lib/dateRanges'
 import type { TableState } from '@/lib/tableQuery'
 import { useSessionStore } from '@/stores/session'
@@ -64,12 +65,15 @@ const key = computed(() => {
 
 const typeOptions = ref<{ value: number; label: string }[]>([])
 const categoryOptions = ref<{ value: string; label: string }[]>([])
-function learnTypes(types: EventTypeInfo[]) {
+function learnTypes(types: EventTypeInfo[], categories?: { category: string; categoryStr: string }[]) {
   const byText = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label)
-  // Event types from the first reply; categories rebuilt from every reply (old refreshEvents).
+  // Event types from the first reply; categories rebuilt from every reply (old refreshEvents): the reply's full
+  // `categories` list when it has one, else those of the event types.
   if (!typeOptions.value.length) typeOptions.value = types.map((x) => ({ value: x.eventtype, label: x.eventTypeStr })).sort(byText)
   const cats = new Map<string, string>()
-  for (const x of types) if (x.category && !cats.has(x.category)) cats.set(x.category, x.categoryStr || x.category)
+  for (const x of categories?.length ? categories : types) {
+    if (x.category && !cats.has(x.category)) cats.set(x.category, x.categoryStr || x.category)
+  }
   categoryOptions.value = [...cats].map(([value, label]) => ({ value, label })).sort(byText)
 }
 
@@ -83,7 +87,7 @@ const query = useQuery({
     const q = eventsQuery(ps.value)
     if (!q) return { status: 1, events: [], total: 0 }
     const r = await queryEvents(q)
-    if (Number(r.status) === 1 && r.eventTypes) learnTypes(r.eventTypes)
+    if (Number(r.status) === 1 && (r.eventTypes || r.categories)) learnTypes(r.eventTypes ?? [], r.categories)
     return r
   },
 })
@@ -188,17 +192,7 @@ function view(r: EventRow & { _i?: number }) {
 function exportEvent(r: EventRow) {
   try {
     const blob = new Blob([JSON.stringify(exportPayload(r, session.email), null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = exportFileName(r)
-    document.body.appendChild(a)
-    try {
-      a.click()
-    } finally {
-      a.remove()
-      URL.revokeObjectURL(url)
-    }
+    saveBlob(blob, exportFileName(r))
     toast.success(t('Event data exported successfully'), TOAST)
   } catch (e) {
     toast.error(t('Export failed', { message: (e as Error)?.message ?? String(e) }), TOAST)

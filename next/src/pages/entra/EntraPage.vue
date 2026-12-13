@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EnterpriseGate from '@/components/app/EnterpriseGate.vue'
 import PageHeader from '@/components/app/PageHeader.vue'
@@ -14,10 +14,9 @@ import EntraSyncCard from './EntraSyncCard.vue'
 // (404 = expired licence → module-missing state, 403 → permission state). Sign-in and SSO load on their own.
 const { t } = useI18n()
 const session = useSessionStore()
-useUiStore().setBreadcrumbs([
-  { title: session.productName, to: '/' },
-  { title: t('Microsoft Entra ID'), to: '/Entra' },
-])
+const ui = useUiStore()
+// Follows locale and product name changes.
+watchEffect(() => ui.setBreadcrumbs([{ title: session.productName, to: '/' }, { title: t('Microsoft Entra ID'), to: '/Entra' }]))
 
 const mainError = ref<unknown>()
 </script>

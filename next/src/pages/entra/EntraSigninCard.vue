@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { getEntraSignin, saveEntraSignin } from '@/api/entra'
-import { errText, GUID_RE } from './entraUtil'
+import { errText, messageOr } from '@/lib/httpError'
+import { GUID_RE } from './entraUtil'
 
 /** Microsoft sign-in card (old Entra.vue second card): independent of the directory sync config and its load error. */
 const { t } = useI18n()
@@ -51,7 +52,7 @@ async function load() {
   try {
     const r = await getEntraSignin()
     if (Number(r.status) !== 1) {
-      loadError.value = r.message || t('Error')
+      loadError.value = messageOr(r.message, t('Error'))
       return
     }
     enabled.value = !!r.enabled
@@ -87,7 +88,7 @@ async function save() {
       tenants.value = list.length ? [...list] : ['']
       toast.success(t('Saved'), TOAST)
     } else {
-      toast.error(r.message || t('Error'), TOAST)
+      toast.error(messageOr(r.message, t('Error')), TOAST)
     }
   } catch (e) {
     toast.error(errText(e, t('Error')), TOAST)

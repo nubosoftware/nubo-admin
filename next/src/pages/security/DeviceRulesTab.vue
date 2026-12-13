@@ -4,6 +4,7 @@ import type { ColumnDef } from '@tanstack/vue-table'
 import { Plus, Trash2 } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
+import { withMessage } from '@/lib/httpError'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -57,7 +58,7 @@ async function add() {
       toast.success(t('Device rule was added'), TOAST)
       open.value = false
       await props.res.load()
-    } else toast.error(`${t('Error')} - ${r.message ?? ''}`, TOAST)
+    } else toast.error(withMessage(t('Error'), r.message), TOAST)
   } catch {
     toast.error(t('Error'), TOAST)
   } finally {
@@ -80,7 +81,7 @@ async function remove(rule: DeviceRule) {
     if (Number(r.status) === 1) {
       toast.success(t('Device rule was deleted'), TOAST)
       await props.res.load()
-    } else toast.error(`${t('Error')} - ${r.message ?? ''}`, TOAST)
+    } else toast.error(withMessage(t('Error'), r.message), TOAST)
   } catch {
     toast.error(t('Error'), TOAST)
   } finally {

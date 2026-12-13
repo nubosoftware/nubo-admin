@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { baseDnFromDomain, buildOuTree, parseLdapUrl, replyError, sameDomain } from '@/pages/ldap/ldap'
+import { baseDnFromDomain, buildOuTree, parseLdapUrl, sameDomain } from '@/pages/ldap/ldap'
 
 describe('ldap helpers', () => {
   it('parseLdapUrl: host, port and type; IPv6 (§3.8-11); default ports; garbage', () => {
@@ -43,11 +43,5 @@ describe('ldap helpers', () => {
     expect(checked).toEqual(['OU=Sales,DC=corp,DC=local', 'OU=EU,OU=Sales,DC=corp,DC=local'])
   })
 
-  it('replyError: {name,message}, string, none', () => {
-    const t = (k: string) => k
-    expect(replyError(t, { status: 0, message: { name: 'InvalidCredentials', message: 'bad bind' } })).toBe('Error: InvalidCredentials - bad bind')
-    expect(replyError(t, { status: 0, message: 'Failed to connect to server' })).toBe('Error: Failed to connect to server')
-    expect(replyError(t, { status: 0, message: { message: 'only msg' } })).toBe('Error: only msg')
-    expect(replyError(t, { status: 0 })).toBe('Error')
-  })
+
 })

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadMessages } from '@/i18n'
+import enGlobal from '@/locales/en.json'
+import iwGlobal from '@/locales/iw.json'
 
 const files = import.meta.glob('../locales/pages/*.json', { eager: true }) as Record<string, { default: Record<string, string> }>
 const areas = ['entra', 'ldap', 'exchange', 'security', 'reports', 'logs']
@@ -15,7 +17,8 @@ describe('M3 area locale files', () => {
     expect(en).toBeDefined()
     expect(iw).toBeDefined()
     expect(Object.keys(iw).sort()).toEqual(Object.keys(en).sort())
-    expect(en[titles[area]]).toBe(titles[area])
+    // The title may live in en.json (shared with the menu) instead of the area file.
+    expect(en[titles[area]] ?? (enGlobal as Record<string, string>)[titles[area]]).toBe(titles[area])
   })
   it('are merged into the app messages', () => {
     const m = loadMessages({}) as Record<string, Record<string, string>>
@@ -36,6 +39,21 @@ describe('M3 area locale files', () => {
     expect(clashes).toEqual([])
     expect(files['../locales/pages/logs.iw.json'].default.Download).toBeUndefined()
     expect((loadMessages({}) as Record<string, Record<string, string>>).iw.Download).toBe('הורדה')
+  })
+  it.each([
+    ['iw', iwGlobal],
+    ['en', enGlobal],
+  ] as const)('%s: an area key also in the global file carries the global value (no app-wide override)', (loc, global) => {
+    const g = global as Record<string, unknown>
+    const bad: string[] = []
+    for (const [file, mod] of Object.entries(files)) {
+      if (!file.endsWith(`.${loc}.json`)) continue
+      for (const [k, v] of Object.entries(mod.default)) if (k in g && g[k] !== v) bad.push(`${file}: ${k}`)
+    }
+    expect(bad).toEqual([])
+    const iw = (loadMessages({}) as Record<string, Record<string, string>>).iw
+    for (const k of ['Saved', 'Error', 'Cancel', 'Remove', 'Add', 'Required', 'Copy', 'Copied', 'Continue', 'Tenant ID', 'Sync now', 'No data yet'])
+      expect(iw[k]).toBe((iwGlobal as Record<string, string>)[k])
   })
   it('kit strings are translated', () => {
     const m = loadMessages({}) as Record<string, Record<string, string>>

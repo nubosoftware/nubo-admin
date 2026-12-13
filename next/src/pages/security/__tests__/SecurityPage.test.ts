@@ -274,6 +274,11 @@ describe('Device approval', () => {
     await click('security-approval-save')
     expect(h.error).toHaveBeenLastCalledWith('Error', { duration: 2000 })
     expect(disabled('security-approval-save')).toBe(false)
+    for (const bad of [{ status: '0' }, { status: '0', message: '' }, { status: '0', message: { name: 'X' } }]) {
+      h.post.mockResolvedValueOnce(bad)
+      await click('security-approval-save')
+      expect(h.error).toHaveBeenLastCalledWith('Error', { duration: 2000 })
+    }
   })
 })
 
@@ -395,6 +400,11 @@ describe('Authentication', () => {
     await click('security-auth-save')
     expect(h.error).toHaveBeenCalledWith('Error - bad', { duration: 2000 })
     expect(disabled('security-auth-save')).toBe(false)
+    for (const bad of [{ status: '0' }, { status: '0', message: '' }, { status: '0', message: { name: 'X' } }]) {
+      h.post.mockResolvedValueOnce(bad)
+      await click('security-auth-save')
+      expect(h.error).toHaveBeenLastCalledWith('Error', { duration: 2000 })
+    }
   })
 })
 
@@ -463,6 +473,11 @@ describe('Admin authentication', () => {
     h.post.mockResolvedValueOnce(fail)
     await click('security-admin-save')
     expect(h.error).toHaveBeenCalledWith('Error - bad', { duration: 2000 })
+    for (const bad of [{ status: '0' }, { status: '0', message: '' }, { status: '0', message: { name: 'X' } }]) {
+      h.post.mockResolvedValueOnce(bad)
+      await click('security-admin-save')
+      expect(h.error).toHaveBeenLastCalledWith('Error', { duration: 2000 })
+    }
   })
 })
 
@@ -493,6 +508,9 @@ describe('Device rules', () => {
     await click('security-rules-save')
     expect(h.error).toHaveBeenCalledWith('Error - bad', { duration: 2000 })
     expect($('security-rules-dialog')).not.toBeNull()
+    h.put.mockResolvedValueOnce({ status: '0', message: '' })
+    await click('security-rules-save')
+    expect(h.error).toHaveBeenLastCalledWith('Error', { duration: 2000 })
     await click('security-rules-save')
     expect(h.put).toHaveBeenLastCalledWith(RULES, { ruleName: 'Pixel', filterName: 'pixel' })
     expect(h.success).toHaveBeenCalledWith('Device rule was added', { duration: 2000 })
@@ -521,6 +539,11 @@ describe('Device rules', () => {
     $$('security-rules-delete')[0]!.click()
     await flushPromises()
     expect(h.error).toHaveBeenCalledWith('Error - bad', { duration: 2000 })
+    h.confirm.mockResolvedValueOnce(true)
+    h.del.mockResolvedValueOnce({ status: '0', message: { name: 'X' } })
+    $$('security-rules-delete')[0]!.click()
+    await flushPromises()
+    expect(h.error).toHaveBeenLastCalledWith('Error', { duration: 2000 })
   })
 
   it('a second delete while one is in flight sends nothing', async () => {

@@ -13,7 +13,7 @@ vi.mock('@/api/logs', () => ({
   querySyslog: (...a: unknown[]) => querySyslog(...a),
   getLogFilters: (...a: unknown[]) => getLogFilters(...a),
   listLogFiles: (...a: unknown[]) => listLogFiles(...a),
-  logFileUrl: (p: string) => `api/logs/files/${encodeURIComponent(p)}`,
+  downloadLogFile: (p: string) => getBlob(`api/logs/files/${encodeURIComponent(p)}`),
   SYSLOG_TIMEOUT_MS: 60000,
 }))
 const getVersions = vi.fn()
@@ -31,6 +31,7 @@ import MultiSelect from '@/components/app/MultiSelect.vue'
 import DateRangeSelect from '@/components/app/DateRangeSelect.vue'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
+import { useUiStore } from '@/stores/ui'
 
 const EV = {
   eventtype: 3, eventTypeStr: 'Login', category: 'AUTHENTICATION', categoryStr: 'Authentication',
@@ -108,6 +109,12 @@ afterEach(() => {
 })
 
 describe('tabs and permissions (rulings §7.8-1/2)', () => {
+  it('breadcrumbs follow a product name change', async () => {
+    await mountPage(false)
+    useSessionStore().productName = 'Acme'
+    await settle()
+    expect(useUiStore().breadcrumbs).toEqual([{ title: 'Acme', to: '/' }, { title: 'Logs', to: '/Logs' }])
+  })
   it('a domain admin sees only Events and no site-only call is made, even with a stored site tab', async () => {
     localStorage.setItem('page_data_Logs', JSON.stringify({ tab: 1, search: 'boom' }))
     await mountPage(false)
@@ -184,6 +191,26 @@ describe('Events', () => {
     const [type, , cat] = multis(page)
     expect((type!.props('options') as { label: string }[]).map((o) => o.label)).toEqual(['Create player', 'Login', 'Login failed'])
     expect((cat!.props('options') as { value: string }[]).map((o) => o.value)).toEqual(['AUTHENTICATION', 'SECURITY_INCIDENTS', 'USER_MANAGEMENT'])
+  })
+
+  it('category options come from the reply `categories` when present (all categories, sorted by label)', async () => {
+    queryEvents.mockResolvedValue({
+      status: 1, events: [EV], total: 30, eventTypes: TYPES,
+      categories: [
+        { category: 'USER_MANAGEMENT', categoryStr: 'User Management' },
+        { category: 'SYSTEM', categoryStr: 'System' },
+        { category: 'AUTHENTICATION', categoryStr: 'Authentication' },
+        { category: 'DEVICE', categoryStr: '' },
+      ],
+    })
+    const page = await mountPage()
+    const cat = multis(page)[2]!
+    expect(cat.props('options')).toEqual([
+      { value: 'AUTHENTICATION', label: 'Authentication' },
+      { value: 'DEVICE', label: 'DEVICE' },
+      { value: 'SYSTEM', label: 'System' },
+      { value: 'USER_MANAGEMENT', label: 'User Management' },
+    ])
   })
 
   it('a filter change goes back to page 1 with exactly one fetch (rulings §7.8-3/4)', async () => {
@@ -304,7 +331,9 @@ describe('Events', () => {
     expect(data.event_info).toMatchObject({ actor: 'actor@nubo0.com', category: 'AUTHENTICATION', categoryStr: 'Authentication', email: 'subj@nubo0.com' })
     expect(data.metadata.exported_by).toBe('admin@nubo0.com')
     expect(name).toMatch(/^event-3-2026-12-13-\d\d-20-30\.json$/)
-    expect(URL.revokeObjectURL).toHaveBeenCalled()
+    // Revoked a second after the click (kit saveBlob), not right away.
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalled(), { timeout: 2000 })
     expect(toastSuccess).toHaveBeenCalledWith('Event data exported successfully', { duration: 2000 })
   })
 })
@@ -492,6 +521,12 @@ describe('Files', () => {
     getBlob.mockRejectedValue(httpError(500))
     await click('[data-test="logs-files-download"]')
     expect(toastError).toHaveBeenLastCalledWith('Download failed', { duration: 2000 })
+    // HTTP error whose JSON blob body the client parsed: the server message, not axios's English text.
+    const withBody = httpError(404)
+    withBody.response!.data = { status: 0, message: 'Log file not found' }
+    getBlob.mockRejectedValue(withBody)
+    await click('[data-test="logs-files-download"]')
+    expect(toastError).toHaveBeenLastCalledWith('Download failed: Log file not found', { duration: 2000 })
   })
 
   it('status 2 → warning; other status → error; cleared when a later load succeeds (rulings §7.8-18/19/20)', async () => {

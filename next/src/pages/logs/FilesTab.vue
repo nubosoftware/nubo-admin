@@ -2,15 +2,14 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
-import axios from 'axios'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { CircleAlert, Download, TriangleAlert } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import DataTable from '@/components/app/DataTable.vue'
-import { api } from '@/api/client'
-import { listLogFiles, logFileUrl, type LogFile } from '@/api/logs'
+import { errText } from '@/lib/httpError'
+import { downloadLogFile, listLogFiles, type LogFile } from '@/api/logs'
 import { downloadBlob } from '@/lib/download'
 import { formatDateTime } from '@/lib/format'
 import type { TableState } from '@/lib/tableQuery'
@@ -33,10 +32,12 @@ const error = computed(() => {
 
 async function download(f: LogFile) {
   try {
-    await downloadBlob(await api.getBlob(logFileUrl(f.path)), f.path.split('/').pop() || f.path)
+    await downloadBlob(await downloadLogFile(f.path), f.path.split('/').pop() || f.path)
   } catch (e) {
     // A JSON error reply is not saved as the file (ruling §7.8-17); its message is shown when it has one.
-    const msg = !axios.isAxiosError(e) && e instanceof Error && e.message && e.message !== 'Error' ? e.message : ''
+    // An HTTP error shows the server's message from its JSON body, never axios's English text.
+    const raw = errText(e, '')
+    const msg = raw !== 'Error' ? raw : ''
     toast.error(msg ? `${t('Download failed')}: ${msg}` : t('Download failed'), { duration: 2000 })
   }
 }

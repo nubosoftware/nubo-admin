@@ -18,7 +18,7 @@ import { groupParam, listGroups } from '@/api/groups'
 import { useConfirm } from '@/composables/useConfirm'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
-import { replyError } from '@/pages/ldap/ldap'
+import { errText, replyError } from '@/lib/httpError'
 import { isHostOnly, parseExchangeUrl } from './exchange'
 
 const { t } = useI18n()
@@ -140,7 +140,7 @@ async function save() {
         submitted.value = false
         return true
       }
-      toast.error(replyError(t, d), TOAST)
+      toast.error(replyError(d, t), TOAST)
       return false
     })
     return
@@ -165,7 +165,7 @@ async function save() {
       groups.value = []
       return true
     }
-    toast.error(replyError(t, d), TOAST)
+    toast.error(replyError(d, t), TOAST)
     return false
   })
 }
@@ -174,8 +174,9 @@ async function run(fn: () => Promise<boolean>) {
   saving.value = true
   try {
     if (await fn()) toast.success(t('Saved'), TOAST)
-  } catch {
-    toast.error(t('Error'), TOAST)
+  } catch (e) {
+    // Ruling §4.8-3: the server's message, also for an HTTP error.
+    toast.error(errText(e, t('Error')), TOAST)
   } finally {
     saving.value = false
   }

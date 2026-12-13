@@ -198,6 +198,15 @@ describe('ExchangePage', () => {
     await save(w)
     expect(h.error).toHaveBeenLastCalledWith('Error', expect.anything())
     expect(q(w, 'exchange-save').attributes('disabled')).toBeUndefined()
+    // HTTP error with a JSON body: its message string, never axios's English text or an object.
+    const withBody = (data: unknown) =>
+      new AxiosError('Request failed with status code 500', 'ERR', undefined, undefined, { status: 500, statusText: '', data, headers: {}, config: { headers: new AxiosHeaders() } })
+    h.post.mockRejectedValueOnce(withBody({ status: 0, message: 'Exchange server unreachable' }))
+    await save(w)
+    expect(h.error).toHaveBeenLastCalledWith('Exchange server unreachable', expect.anything())
+    h.post.mockRejectedValueOnce(withBody({ status: 0, message: { name: 'X' } }))
+    await save(w)
+    expect(h.error).toHaveBeenLastCalledWith('Error', expect.anything())
   })
 
   it('Save disabled while saving, with progress (§4.8-7)', async () => {
@@ -232,6 +241,9 @@ describe('ExchangePage', () => {
     await save(w)
     expect(h.del).toHaveBeenCalledWith('api/email')
     expect(h.error).toHaveBeenLastCalledWith('Error: db error', expect.anything())
+    h.del.mockRejectedValueOnce(new AxiosError('Request failed', 'ERR', undefined, undefined, { status: 500, statusText: '', data: { message: 'delete failed' }, headers: {}, config: { headers: new AxiosHeaders() } }))
+    await save(w)
+    expect(h.error).toHaveBeenLastCalledWith('delete failed', expect.anything())
     h.del.mockResolvedValueOnce({ status: 1 })
     await save(w)
     expect(h.success).toHaveBeenCalledWith('Saved', expect.anything())
@@ -239,7 +251,7 @@ describe('ExchangePage', () => {
     h.confirm.mockClear()
     await save(w)
     expect(h.confirm).not.toHaveBeenCalled()
-    expect(h.del).toHaveBeenCalledTimes(2)
+    expect(h.del).toHaveBeenCalledTimes(3)
   })
 
   it('not configured (status 0): off, fields disabled; Save → "Saved", no DELETE, no confirm', async () => {
