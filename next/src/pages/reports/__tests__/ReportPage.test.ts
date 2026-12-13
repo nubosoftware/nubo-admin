@@ -212,7 +212,9 @@ describe('ReportPage', () => {
     expect(cells(w)).toHaveLength(10)
     await w.find('[data-test="report-table-next"]').trigger('click')
     expect(cells(w)).toHaveLength(2)
-    await w.find('[data-test="report-table-sort-Connected_Users"]').trigger('click') // numbers sort descending first
+    await w.find('[data-test="report-table-sort-Connected_Users"]').trigger('click') // ascending first, as the old table
+    expect(cells(w)[0]).toEqual(['u00@x.com', '0'])
+    await w.find('[data-test="report-table-sort-Connected_Users"]').trigger('click')
     expect(cells(w)[0]).toEqual(['u11@x.com', '11'])
     expect(JSON.parse(localStorage.getItem('page_data_report_2')!).options).toMatchObject({ sortBy: ['Connected_Users'], sortDesc: [true] })
   })
@@ -224,7 +226,8 @@ describe('ReportPage', () => {
     h.getReport.mockResolvedValue(ok(SESSIONS, values))
     const w = await mountPage(ReportPage, { reportCode: '5' })
     await typeSearch(w, 'x.com')
-    await w.find('[data-test="report-table-sort-Session_Duration"]').trigger('click') // numbers sort descending first
+    await w.find('[data-test="report-table-sort-Session_Duration"]').trigger('click') // asc
+    await w.find('[data-test="report-table-sort-Session_Duration"]').trigger('click') // desc
     expect(cells(w)).toHaveLength(10)
     await w.find('[data-test="report-csv"]').trigger('click')
     expect(h.downloadCsv).toHaveBeenCalledTimes(1)
@@ -293,10 +296,32 @@ describe('ReportPage', () => {
     expect(h.push).not.toHaveBeenCalled()
   })
 
+  it('HTTP 404 (core API) → error state with Retry, not "module missing"', async () => {
+    h.getReport.mockRejectedValue(httpError(404, 'Not found'))
+    const w = await mountPage(ReportPage, { reportCode: '3' })
+    expect(w.find('[data-test="report-error"]').text()).toContain('Not found')
+    expect(w.find('[data-test="report-retry"]').exists()).toBe(true)
+    expect(w.find('[data-test="report-view-gate-missing"]').exists()).toBe(false)
+    expect(w.find('[data-test="report-gate-missing"]').exists()).toBe(false)
+  })
+
+  it('a non-string server message (Error object serialised as {}) shows "Error"', async () => {
+    h.getReport.mockResolvedValue({ status: '0', message: {} })
+    let w = await mountPage(ReportPage, { reportCode: '3' })
+    expect(w.find('[data-test="report-error"]').text()).toContain('Error')
+    expect(w.find('[data-test="report-error"]').text()).not.toContain('[object Object]')
+    w.unmount()
+    h.getReport.mockReset()
+    h.getReport.mockRejectedValue(httpError(500, { status: 0, message: {} }))
+    w = await mountPage(ReportPage, { reportCode: '3' })
+    expect(w.find('[data-test="report-error"]').text()).not.toContain('[object Object]')
+    expect(w.find('[data-test="report-error"]').text()).toContain('Error')
+  })
+
   it('HTTP 403 → permission EmptyState; never /Login', async () => {
     h.getReport.mockRejectedValue(httpError(403))
     const w = await mountPage(ReportPage, { reportCode: '3' })
-    expect(w.find('[data-test="report-gate-forbidden"]').exists()).toBe(true)
+    expect(w.find('[data-test="report-view-gate-forbidden"]').exists()).toBe(true)
     expect(w.find('[data-test="report-table"]').exists()).toBe(false)
     expect(h.push).not.toHaveBeenCalled()
   })

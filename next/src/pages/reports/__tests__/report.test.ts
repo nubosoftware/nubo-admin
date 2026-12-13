@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import reportsEn from '@/locales/pages/reports.en.json'
+import reportsIw from '@/locales/pages/reports.iw.json'
+import { REPORTS } from '../catalogue'
 import {
   CAPPED_REPORTS,
   ROW_CAP,
@@ -97,6 +100,27 @@ describe('report helpers', () => {
       fromDate: '2026-01-01',
       toDate: '2026-02-01',
     })
+    // a stored custom range with from > to, or unparseable dates, resets to the default range
+    const reset = { selectedDateRange: 'last_month', fromDate: '', toDate: '' }
+    expect(sanitizeState({ ...defaultState(), selectedDateRange: 'custom', fromDate: '2026-03-10', toDate: '2026-03-01' })).toMatchObject(reset)
+    expect(sanitizeState({ ...defaultState(), selectedDateRange: 'custom', fromDate: '2026-02-31', toDate: '2026-03-01' })).toMatchObject(reset)
+    expect(sanitizeState({ ...defaultState(), selectedDateRange: 'custom', fromDate: '', toDate: '2026-03-01' })).toMatchObject(reset)
+    expect(sanitizeState({ ...defaultState(), selectedDateRange: 'custom', fromDate: '2026-03-01', toDate: '2026-03-01' }))
+      .toMatchObject({ selectedDateRange: 'custom', fromDate: '2026-03-01', toDate: '2026-03-01' })
     expect(sanitizeState({ ...defaultState(), options: { sortBy: [], sortDesc: [], itemsPerPage: 7 } }).options.itemsPerPage).toBe(10)
+  })
+})
+
+describe('reports locale', () => {
+  const en = reportsEn as Record<string, string>
+  const iw = reportsIw as Record<string, string>
+  it('page strings exist in en and iw (Hebrew)', () => {
+    for (const k of ['Download CSV', 'Report', 'Time Period', 'Could not load the report', 'Retry']) {
+      expect(en[k]).toBe(k)
+      expect(iw[k]).toMatch(/[\u0590-\u05FF]/)
+    }
+  })
+  it('report labels are Hebrew in iw', () => {
+    for (const r of REPORTS) expect(iw[r.labelKey]).toMatch(/[\u0590-\u05FF]/)
   })
 })

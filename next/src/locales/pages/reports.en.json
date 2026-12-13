@@ -40,5 +40,8 @@
   "report-col-sessions": "Sessions",
   "report-col-users": "Users",
   "Could not load the report": "Could not load the report",
-  "Retry": "Retry"
+  "Retry": "Retry",
+  "Download CSV": "Download CSV",
+  "Report": "Report",
+  "Time Period": "Time Period"
 }

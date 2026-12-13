@@ -1,3 +1,4 @@
+import { format, isValid, parse } from 'date-fns'
 import { formatDateTime } from '@/lib/format'
 
 /** One table row: column key → server value. */
@@ -120,6 +121,12 @@ export const defaultState = (): ReportState => ({
 })
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/
+/** A real calendar day as yyyy-MM-dd (rejects 2026-13-45, 2026-02-31). */
+const validDay = (s: unknown): s is string => {
+  if (typeof s !== 'string' || !ISO.test(s)) return false
+  const d = parse(s, 'yyyy-MM-dd', new Date())
+  return isValid(d) && format(d, 'yyyy-MM-dd') === s
+}
 export function sanitizeState(v: ReportState): ReportState {
   const d = defaultState()
   const o = v.options && typeof v.options === 'object' ? (v.options as Partial<ReportState['options']>) : {}
@@ -131,8 +138,16 @@ export function sanitizeState(v: ReportState): ReportState {
       itemsPerPage: SIZES.includes(o.itemsPerPage as number) ? (o.itemsPerPage as number) : d.options.itemsPerPage,
     },
     search: typeof v.search === 'string' ? v.search : '',
-    selectedDateRange: toLegacy(fromLegacy(v.selectedDateRange)),
-    fromDate: typeof v.fromDate === 'string' && ISO.test(v.fromDate) ? v.fromDate : '',
-    toDate: typeof v.toDate === 'string' && ISO.test(v.toDate) ? v.toDate : '',
+    ...sanitizeRange(v),
   }
+}
+
+/** A custom range needs two valid days with from ≤ to, else the default range (Last month). */
+function sanitizeRange(v: ReportState): Pick<ReportState, 'selectedDateRange' | 'fromDate' | 'toDate'> {
+  const d = defaultState()
+  const id = toLegacy(fromLegacy(v.selectedDateRange))
+  const from = validDay(v.fromDate) ? v.fromDate : ''
+  const to = validDay(v.toDate) ? v.toDate : ''
+  if (id === 'custom' && (!from || !to || from > to)) return { selectedDateRange: d.selectedDateRange, fromDate: '', toDate: '' }
+  return { selectedDateRange: id, fromDate: from, toDate: to }
 }

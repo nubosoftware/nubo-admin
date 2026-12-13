@@ -73,6 +73,8 @@ const rangeOk = computed(() => !props.report.hasDateRange || resolveRange(range.
 
 // ---- query ------------------------------------------------------------------------------------------------
 class ReportError extends Error {}
+/** The server sometimes sends an Error object as `message` (serialised as `{}`): only a non-empty string is shown. */
+const textOf = (m: unknown): string => (typeof m === 'string' && m.trim() ? m : '')
 const day = (d: Date) => format(d, 'yyyy-MM-dd')
 
 const query = useQuery({
@@ -85,7 +87,7 @@ const query = useQuery({
       params = { from: day(b.from), to: day(b.to) }
     }
     const d = await getReport(code, params)
-    if (Number(d.status) !== 1) throw new ReportError(d.message || t('Error'))
+    if (Number(d.status) !== 1) throw new ReportError(textOf(d.message) || t('Error'))
     return d
   },
   // The parent's gate already keeps this view out on a non-enterprise server; the check here keeps the query safe anyway.
@@ -93,16 +95,18 @@ const query = useQuery({
 })
 
 const httpStatus = computed(() => (axios.isAxiosError(query.error.value) ? query.error.value.response?.status : undefined))
-// 403/404 are the gate's; any other failure is shown here with the server message (§6.8-1; never /Login).
+// Only a 403 goes to the gate (permission state). Reports is a core API, so a 404 is an ordinary error, shown here
+// with the server message and Retry like any other failure (§6.8-1; never /Login).
+const gateError = computed(() => (httpStatus.value === 403 ? query.error.value : undefined))
 const errorMessage = computed(() => {
   const e = query.error.value
-  if (!e || httpStatus.value === 403 || httpStatus.value === 404) return ''
+  if (!e || httpStatus.value === 403) return ''
   if (axios.isAxiosError(e)) {
     const data = e.response?.data as unknown
-    if (data && typeof data === 'object' && typeof (data as { message?: unknown }).message === 'string') return (data as { message: string }).message
-    if (typeof data === 'string' && data.trim()) return data
+    const m = data && typeof data === 'object' ? textOf((data as { message?: unknown }).message) : textOf(data)
+    return m || t('Error')
   }
-  return e.message || t('Error')
+  return textOf(e.message) || t('Error')
 })
 
 // ---- rows -------------------------------------------------------------------------------------------------
@@ -154,6 +158,7 @@ const columns = computed<ColumnDef<ReportRow>[]>(() =>
     id: k,
     accessorFn: (r: ReportRow) => r[k],
     header: headerLabel(headers.value[i] ?? k, t),
+    sortDescFirst: false, // every column sorts ascending on the first click, as the old table
     cell: (c) => h('span', String(formatCell(k, c.getValue<string | number | null>()))),
   })),
 )
@@ -182,8 +187,8 @@ function exportCsv() {
 
 <template>
   <EnterpriseGate
-    :error="query.error.value"
-    data-test="report-gate"
+    :error="gateError"
+    data-test="report-view-gate"
   >
     <div
       class="space-y-4"

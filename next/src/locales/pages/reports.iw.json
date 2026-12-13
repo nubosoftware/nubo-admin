@@ -1,13 +1,13 @@
 {
   "Reports": "Reports",
-  "Blocked/Disabled Logins": "Blocked/Disabled Logins",
-  "Active users": "Active users",
-  "App list by user": "App list by user",
-  "Number of users per platform": "Number of users per platform",
-  "App usage by user": "App usage by user",
-  "Session Report": "Session Report",
-  "Daily Active Sessions": "Daily Active Sessions",
-  "Daily Active Users": "Daily Active Users",
+  "Blocked/Disabled Logins": "כניסות חסומות/מושבתות",
+  "Active users": "משתמשים פעילים",
+  "App list by user": "רשימת אפליקציות לפי משתמש",
+  "Number of users per platform": "מספר משתמשים לכל פלטפורמה",
+  "App usage by user": "שימוש באפליקציות לפי משתמש",
+  "Session Report": "דוח הפעלות",
+  "Daily Active Sessions": "הפעלות פעילות יומיות",
+  "Daily Active Users": "משתמשים פעילים יומיים",
   "Available in the Enterprise edition": "Available in the Enterprise edition",
   "The enterprise module is not available on this server": "The enterprise module is not available on this server",
   "You don't have permission to view this page": "You don't have permission to view this page",
@@ -40,5 +40,8 @@
   "report-col-sessions": "Sessions",
   "report-col-users": "Users",
   "Could not load the report": "לא ניתן לטעון את הדוח",
-  "Retry": "נסה שוב"
+  "Retry": "נסה שוב",
+  "Download CSV": "הורד CSV",
+  "Report": "דוח",
+  "Time Period": "תקופת זמן"
 }
