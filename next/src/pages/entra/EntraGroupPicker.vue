@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Loader2, X } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
@@ -27,8 +27,14 @@ const items = ref<EntraGroup[]>([])
 const loading = ref(false)
 const loaded = ref(false)
 const open = ref(false)
+const active = ref(-1)
+const listId = `entra-group-list-${useId()}`
+const optionId = (i: number) => `${listId}-opt-${i}`
+const activeId = computed(() => (open.value && active.value >= 0 && active.value < items.value.length ? optionId(active.value) : undefined))
 let timer: ReturnType<typeof setTimeout> | undefined
 let seq = 0
+// A new list resets the active option.
+watch(items, () => (active.value = -1))
 
 async function search(q: string) {
   const mine = ++seq
@@ -61,7 +67,35 @@ function onInput(v: string | number) {
   if (props.disabled) return
   timer = setTimeout(() => void search(text.value), DEBOUNCE)
 }
+/** ArrowUp/Down move the active option, Enter picks it, Escape closes the list. */
+function onKeydown(e: KeyboardEvent) {
+  if (props.disabled) return
+  const n = items.value.length
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault()
+    if (!open.value) {
+      open.value = true
+      return
+    }
+    if (!n) return
+    const step = e.key === 'ArrowDown' ? 1 : -1
+    active.value = active.value < 0 ? (step > 0 ? 0 : n - 1) : (active.value + step + n) % n
+  } else if (e.key === 'Enter') {
+    // Never submits a surrounding form.
+    e.preventDefault()
+    const g = open.value && active.value >= 0 ? items.value[active.value] : undefined
+    if (g) pick(g)
+  } else if (e.key === 'Escape') {
+    if (open.value) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    open.value = false
+    active.value = -1
+  }
+}
 function pick(g: EntraGroup) {
+  active.value = -1
   emit('pick', g)
   clearTimeout(timer)
   text.value = ''
@@ -96,6 +130,9 @@ onBeforeUnmount(() => {
       :disabled="disabled"
       role="combobox"
       :aria-expanded="open"
+      :aria-controls="listId"
+      aria-autocomplete="list"
+      :aria-activedescendant="activeId"
       autocomplete="off"
       class="pe-14"
       data-test="entra-group-search"
@@ -103,6 +140,7 @@ onBeforeUnmount(() => {
       @focus="onFocus"
       @click="onFocus"
       @blur="open = false"
+      @keydown="onKeydown"
     />
     <div class="absolute inset-y-0 end-2 flex items-center gap-1">
       <Loader2
@@ -123,16 +161,19 @@ onBeforeUnmount(() => {
     </div>
     <ul
       v-if="open && !disabled"
+      :id="listId"
       role="listbox"
       class="bg-popover text-popover-foreground absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md border p-1 shadow-md"
       data-test="entra-group-list"
     >
       <li
-        v-for="g in items"
+        v-for="(g, i) in items"
+        :id="optionId(i)"
         :key="g.id"
         role="option"
-        :aria-selected="false"
+        :aria-selected="i === active"
         class="hover:bg-accent cursor-pointer rounded-sm px-2 py-1.5 text-sm"
+        :class="{ 'bg-accent': i === active }"
         :data-test="`entra-group-option-${g.id}`"
         @mousedown.prevent="pick(g)"
       >

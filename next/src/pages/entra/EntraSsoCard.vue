@@ -55,13 +55,18 @@ async function load() {
   }
 }
 
-/** On applies immediately; off revokes every certificate, so it asks first (the switch stays on until confirmed). */
+/** On applies immediately; off revokes every certificate, so it asks first (the switch shows off meanwhile, as old). */
 function toggle(v: boolean) {
+  enabled.value = v
   if (!v) {
     offDialog.value = true
     return
   }
   void save(true)
+}
+function cancelOff() {
+  offDialog.value = false
+  enabled.value = true
 }
 function confirmOff() {
   offDialog.value = false
@@ -146,7 +151,7 @@ onMounted(load)
 
       <Alert
         v-if="missingApps.length"
-        class="border-amber-500/40 text-amber-700 dark:text-amber-400"
+        class="border-warning/40 text-warning"
         data-test="entra-sso-missing-apps"
       >
         <AlertDescription class="text-current">
@@ -216,7 +221,7 @@ onMounted(load)
       cancel-test="entra-sso-off-cancel"
       text-test="entra-sso-off-text"
       @ok="confirmOff"
-      @cancel="offDialog = false"
+      @cancel="cancelOff"
     >
       {{ t("Turn off Microsoft 365 sign-in inside sessions? All certificates issued to this organization's users are revoked. Users stay signed in to Microsoft apps until their Microsoft sessions expire.") }}
     </EntraConfirm>

@@ -123,7 +123,7 @@ onMounted(load)
     >
       <Alert
         v-if="!clientIdConfigured"
-        class="border-amber-500/40 text-amber-700 dark:text-amber-400"
+        class="border-warning/40 text-warning"
         data-test="entra-signin-notconfigured"
       >
         <AlertDescription class="text-current">
@@ -152,7 +152,7 @@ onMounted(load)
         </label>
         <Alert
           v-if="!adminLoginConfigured"
-          class="mt-2 border-amber-500/40 text-amber-700 dark:text-amber-400"
+          class="mt-2 border-warning/40 text-warning"
           data-test="entra-signin-admin-notconfigured"
         >
           <AlertDescription class="text-current">

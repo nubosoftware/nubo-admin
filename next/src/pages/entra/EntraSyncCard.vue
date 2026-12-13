@@ -69,6 +69,7 @@ const groupToRemove = ref<string | null>(null)
 const domainDialog = ref(false)
 const domainToRemove = ref<string | null>(null)
 const removeDialog = ref(false)
+const removing = ref(false)
 const blockedDialog = ref(false)
 const blockedText = ref('')
 
@@ -257,6 +258,7 @@ function addDomain() {
   if (!domains.value.includes(d)) void saveDomains([...domains.value, d])
 }
 function askRemoveDomain(d: string) {
+  if (domainSaving.value) return
   domainToRemove.value = d
   domainDialog.value = true
 }
@@ -316,6 +318,8 @@ async function syncNow(force: boolean) {
 
 async function removeConfig() {
   removeDialog.value = false
+  if (removing.value) return
+  removing.value = true
   try {
     const r = await deleteEntra()
     if (Number(r.status) === 1) {
@@ -335,13 +339,15 @@ async function removeConfig() {
     }
   } catch (e) {
     toast.error(errText(e, t('Error')), TOAST)
+  } finally {
+    removing.value = false
   }
 }
 
 const resultClass = computed(() => {
   const type = syncResult.value?.type
-  if (type === 'success') return 'sync-success border-emerald-500/40 text-emerald-700 dark:text-emerald-400'
-  if (type === 'warning') return 'sync-warning border-amber-500/40 text-amber-700 dark:text-amber-400'
+  if (type === 'success') return 'sync-success border-success/40 text-success'
+  if (type === 'warning') return 'sync-warning border-warning/40 text-warning'
   return 'sync-error border-destructive/40 text-destructive'
 })
 
@@ -452,6 +458,7 @@ onMounted(load)
             <button
               v-if="canEditDomains && !isMainDomain(d)"
               type="button"
+              :disabled="domainSaving"
               class="text-muted-foreground hover:text-foreground"
               :aria-label="t('Remove')"
               :data-test="`entra-domain-close-${d}`"
@@ -667,7 +674,7 @@ onMounted(load)
         <Button
           variant="outline"
           class="border-destructive/50 text-destructive hover:text-destructive"
-          :disabled="!configured || !!loadError"
+          :disabled="!configured || !!loadError || removing"
           data-test="entra-remove"
           @click="removeDialog = true"
         >

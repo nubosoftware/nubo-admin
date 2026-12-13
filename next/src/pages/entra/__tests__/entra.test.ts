@@ -259,6 +259,30 @@ describe('Entra page: directory sync', () => {
     expect(gets()).toBe(2)
   })
 
+  it('ruling §1.8-1: the reload after a cron failure shows what the server stored', async () => {
+    await mountPage()
+    await fill('entra-tenant', G1)
+    await fill('entra-secret', 'typed-secret')
+    h.put.mockResolvedValueOnce({ status: 0, message: 'Config saved, but scheduling the sync job failed' })
+    const prev = h.get.getMockImplementation()!
+    h.get.mockImplementation(async (url: string) => {
+      if (url === 'api/entra') {
+        return {
+          status: 1, canEditDomains: false,
+          config: { ...publicView, tenantId: G2, deltaSync: true, nestedGroups: false, selectedGroups: ['g-7'] },
+          selectedGroupsInfo: [{ id: 'g-7', displayName: 'Stored group', memberCount: 4 }],
+        }
+      }
+      return prev(url)
+    })
+    await click('entra-save')
+    expect(el<HTMLInputElement>('entra-tenant')!.value).toBe(G2)
+    expect(el<HTMLInputElement>('entra-secret')!.value).toBe('')
+    expect(checked('entra-delta')).toBe(true)
+    expect(checked('entra-nested')).toBe(false)
+    expect(el('entra-selected-groups')!.textContent).toContain('Stored group (4 members)')
+  })
+
   it('other status-0 save replies show the message without reloading', async () => {
     await mountPage()
     h.put.mockResolvedValueOnce({ status: 0, message: 'Invalid tenantId' })
@@ -373,6 +397,42 @@ describe('Entra page: directory sync', () => {
     expect(checked('entra-all-users')).toBe(true)
   })
 
+  it('Remove is disabled while the DELETE is in flight (no double request)', async () => {
+    await mountPage()
+    let release!: (v: unknown) => void
+    h.del.mockImplementationOnce(() => new Promise((r) => { release = r }))
+    await click('entra-remove')
+    await click('entra-remove-ok')
+    expect(disabled('entra-remove')).toBe(true)
+    expect(h.del).toHaveBeenCalledTimes(1)
+    release({ status: 0, message: 'nope' })
+    await flushPromises()
+    expect(disabled('entra-remove')).toBe(false)
+    expect(toast.error).toHaveBeenCalledWith('nope', { duration: 2000 })
+  })
+
+  it('Escape does not close the persistent mode dialog', async () => {
+    await mountPage()
+    await click('entra-all-users')
+    const text = el('entra-mode-text')!
+    text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(el('entra-mode-text')).not.toBeNull()
+    expect(checked('entra-all-users')).toBe(true)
+    await click('entra-mode-cancel')
+    expect(el('entra-mode-text')).toBeNull()
+  })
+
+  it('Escape closes a non-persistent dialog as Cancel', async () => {
+    await mountPage()
+    await click('entra-remove')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(el('entra-remove-ok')).toBeNull()
+    expect(h.del).not.toHaveBeenCalled()
+  })
+
   it('remove configuration asks first, then DELETEs and resets the form', async () => {
     await mountPage()
     h.del.mockResolvedValue({ status: 1 })
@@ -473,6 +533,22 @@ describe('Entra page: email domains', () => {
     expect(el('entra-domain-extra.example.com')).toBeNull()
   })
 
+  it('domain close buttons are disabled while a domain save is in flight', async () => {
+    await mountPage(domainsOpts([MAIN, 'a.example.com']))
+    let release!: (v: unknown) => void
+    h.put.mockImplementationOnce(() => new Promise((r) => { release = r }))
+    await fill('entra-new-domain', 'b.example.com')
+    await click('entra-add-domain')
+    expect(disabled('entra-domain-close-a.example.com')).toBe(true)
+    expect(disabled('entra-add-domain')).toBe(true)
+    await click('entra-domain-close-a.example.com')
+    expect(el('entra-domain-remove-text')).toBeNull()
+    release({ status: 1, config: { allowedDomains: [MAIN, 'a.example.com', 'b.example.com'] } })
+    await flushPromises()
+    expect(disabled('entra-domain-close-a.example.com')).toBe(false)
+    expect(h.put).toHaveBeenCalledTimes(1)
+  })
+
   it('a domain error reply shows the server message', async () => {
     await mountPage(domainsOpts([MAIN]))
     h.put.mockResolvedValueOnce({ status: 0, message: 'invalid domain: x' })
@@ -546,6 +622,63 @@ describe('Entra page: group search', () => {
     await flushPromises()
     expect(document.body.textContent).not.toContain('Stale')
     expect(el('entra-group-nodata')!.textContent!.trim()).toBe('No groups found')
+  })
+
+  it('keyboard: ArrowDown/Up move the active option (aria), Enter picks, Escape closes', async () => {
+    await mountPage({
+      config: { ...publicView, selectedGroups: [] },
+      groups: async () => ({ status: 1, groups: [{ id: 'g-1', displayName: 'Engineering' }, { id: 'g-2', displayName: 'Sales' }, { id: 'g-3', displayName: 'Ops' }] }),
+    })
+    const input = el<HTMLInputElement>('entra-group-search')!
+    const key = async (k: string) => {
+      const ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })
+      input.dispatchEvent(ev)
+      await flushPromises()
+      return ev
+    }
+    input.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    const list = el('entra-group-list')!
+    expect(list.getAttribute('role')).toBe('listbox')
+    expect(input.getAttribute('role')).toBe('combobox')
+    expect(input.getAttribute('aria-controls')).toBe(list.id)
+    expect(list.id).not.toBe('')
+    expect(input.getAttribute('aria-expanded')).toBe('true')
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false)
+    const selected = () => [...document.body.querySelectorAll('[role="option"][aria-selected="true"]')].map((o) => o.textContent!.trim())
+    expect(selected()).toEqual([])
+    await key('ArrowDown')
+    expect(selected()).toEqual(['Engineering'])
+    expect(input.getAttribute('aria-activedescendant')).toBe(el('entra-group-option-g-1')!.id)
+    await key('ArrowDown')
+    await key('ArrowDown')
+    expect(selected()).toEqual(['Ops'])
+    await key('ArrowDown')
+    expect(selected()).toEqual(['Engineering'])
+    await key('ArrowUp')
+    expect(selected()).toEqual(['Ops'])
+    await key('ArrowUp')
+    expect(selected()).toEqual(['Sales'])
+    const enter = await key('Enter')
+    expect(enter.defaultPrevented).toBe(true)
+    expect(el('entra-selected-groups')!.textContent).toContain('Sales')
+    expect(el('entra-group-list')).toBeNull()
+    expect(input.value).toBe('')
+    expect(h.put).not.toHaveBeenCalled()
+    // reopen with ArrowDown, then Escape closes
+    await key('ArrowDown')
+    expect(el('entra-group-list')).not.toBeNull()
+    await key('ArrowDown')
+    expect(selected()).toEqual(['Engineering'])
+    await key('Escape')
+    expect(el('entra-group-list')).toBeNull()
+    expect(input.getAttribute('aria-expanded')).toBe('false')
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false)
+    // Enter with nothing active picks nothing
+    input.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    await key('Enter')
+    expect(all('entra-group-chip-g-1')).toHaveLength(0)
   })
 
   it('shows Searching... while the first page loads', async () => {
@@ -761,11 +894,12 @@ describe('Entra page: Microsoft 365 SSO card', () => {
     expect(toast.success).toHaveBeenCalledWith('Saved', { duration: 2000 })
   })
 
-  it('switching off asks; Cancel sends nothing and keeps it on; Turn off sends {enabled:false}', async () => {
+  it('switching off asks (switch shows off meanwhile); Cancel sends nothing and sets it back on; Turn off sends {enabled:false}', async () => {
     await mountPage({ sso: { enabled: true } })
     expect(checked('entra-sso-enabled')).toBe(true)
     await click('entra-sso-enabled')
     expect(el('entra-sso-off-text')!.textContent).toContain('All certificates issued to this organization')
+    expect(checked('entra-sso-enabled')).toBe(false)
     await click('entra-sso-off-cancel')
     expect(checked('entra-sso-enabled')).toBe(true)
     expect(h.put).not.toHaveBeenCalled()
@@ -773,6 +907,15 @@ describe('Entra page: Microsoft 365 SSO card', () => {
     await click('entra-sso-off-ok')
     expect(puts('api/entra/sso')).toEqual([['api/entra/sso', { enabled: false }]])
     expect(checked('entra-sso-enabled')).toBe(false)
+  })
+
+  it('Escape does not close the persistent SSO off dialog', async () => {
+    await mountPage({ sso: { enabled: true } })
+    await click('entra-sso-enabled')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(el('entra-sso-off-text')).not.toBeNull()
+    expect(h.put).not.toHaveBeenCalled()
   })
 
   it('a failed PUT shows the message and reloads', async () => {
