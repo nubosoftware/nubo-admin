@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery } from '@tanstack/vue-query'
+import axios from 'axios'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { CircleAlert, Download, TriangleAlert } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
@@ -34,8 +35,9 @@ async function download(f: LogFile) {
   try {
     await downloadBlob(await api.getBlob(logFileUrl(f.path)), f.path.split('/').pop() || f.path)
   } catch (e) {
-    // A JSON error reply is not saved as the file (ruling §7.8-17).
-    toast.error((e as Error)?.message || t('Download Error'), { duration: 2000 })
+    // A JSON error reply is not saved as the file (ruling §7.8-17); its message is shown when it has one.
+    const msg = !axios.isAxiosError(e) && e instanceof Error && e.message && e.message !== 'Error' ? e.message : ''
+    toast.error(msg ? `${t('Download failed')}: ${msg}` : t('Download failed'), { duration: 2000 })
   }
 }
 

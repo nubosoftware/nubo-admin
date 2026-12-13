@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { keepPreviousData, useQuery } from '@tanstack/vue-query'
 import axios from 'axios'
 import type { ColumnDef } from '@tanstack/vue-table'
-import { CircleAlert } from 'lucide-vue-next'
+import { CircleAlert, Search } from 'lucide-vue-next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
 import DataTable from '@/components/app/DataTable.vue'
-import DataTableToolbar from '@/components/app/DataTableToolbar.vue'
+import { useDebouncedSearch } from '@/composables/useDebouncedSearch'
 import { getLogFilters, querySyslog, type LogRow } from '@/api/logs'
 import { formatDateTime } from '@/lib/format'
 import type { TableState } from '@/lib/tableQuery'
@@ -34,12 +35,15 @@ const firstPage = () => ({ options: { ...ps.value.options, page: 1 } })
 
 // Filter values: loaded once, when the tab first opens (ruling §7.8-2).
 const filters = useQuery({ queryKey: ['logs', 'syslog-filters'], queryFn: getLogFilters, staleTime: Infinity })
-const nonEmpty = (xs: string[]) => [...new Set(xs.filter((x) => x !== ''))].map((x) => ({ value: x, label: x }))
+// A restored value missing from the last-5-days list is still listed, so the select shows what is sent.
+const optionsOf = (xs: string[], current: string) =>
+  [...new Set([...xs, current].filter((x) => x !== ''))].map((x) => ({ value: x, label: x }))
+const filterOk = computed(() => Number(filters.data.value?.status) === 1)
 const compOptions = computed(() =>
-  Number(filters.data.value?.status) === 1 ? nonEmpty((filters.data.value?.ComponentType ?? []).map((x) => x.ComponentType)) : [],
+  optionsOf(filterOk.value ? (filters.data.value?.ComponentType ?? []).map((x) => x.ComponentType) : [], ps.value.comp),
 )
 const serverOptions = computed(() =>
-  Number(filters.data.value?.status) === 1 ? nonEmpty((filters.data.value?.ServerName ?? []).map((x) => x.ServerName)) : [],
+  optionsOf(filterOk.value ? (filters.data.value?.ServerName ?? []).map((x) => x.ServerName) : [], ps.value.serverName),
 )
 const levelOptions = computed(() => SYSLOG_LEVELS.map((l) => ({ value: l.value, label: t(l.labelKey) })))
 
@@ -87,9 +91,20 @@ const error = computed(() => {
 function setFilter(p: Partial<Pick<LogsPageData, 'logLevel' | 'comp' | 'serverName'>>) {
   patch({ ...p, ...firstPage() })
 }
-function onSearch(q: string) {
-  if (q !== ps.value.search) patch({ search: q, ...firstPage() })
-}
+// Any length is searched (old page), debounced.
+const text = ref(ps.value.search)
+useDebouncedSearch(text, (q) => { if (q !== ps.value.search) patch({ search: q, ...firstPage() }) }, { minLength: 1 })
+
+// A restored page past the end goes to the last page once the total is known.
+watch(
+  () => (ok.value && !query.isPlaceholderData.value ? total.value : undefined),
+  (n) => {
+    if (n === undefined) return
+    const o = ps.value.options
+    const last = Math.max(1, Math.ceil(n / o.itemsPerPage))
+    if (o.page > last) patch({ options: { ...o, page: last } })
+  },
+)
 const state = computed(() => toTableState(ps.value.options, ps.value.search))
 function onState(s: TableState | undefined) {
   if (s) patch({ options: fromTableState(s) })
@@ -144,11 +159,16 @@ const rowKey = (r: LogRow) => (r.ID !== undefined ? String(r.ID) : `${r.Time}|${
               @update:model-value="(v) => setFilter({ serverName: v })"
             />
             <div class="ms-auto">
-              <DataTableToolbar
-                :model-value="ps.search"
-                data-test="logs-syslog"
-                @update:model-value="onSearch"
-              />
+              <div class="relative w-64 max-w-full">
+                <Search class="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+                <Input
+                  v-model="text"
+                  :placeholder="t('Search')"
+                  :aria-label="t('Search')"
+                  class="pl-8"
+                  data-test="logs-syslog-search"
+                />
+              </div>
             </div>
           </div>
           <p

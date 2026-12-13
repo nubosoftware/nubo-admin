@@ -1,5 +1,7 @@
 {
   "Logs": "Logs",
+  "Retry": "Retry",
+  "Download failed": "Download failed",
   "Unknown": "Unknown",
   "Unknown Event": "Unknown Event",
   "No additional information": "No additional information",

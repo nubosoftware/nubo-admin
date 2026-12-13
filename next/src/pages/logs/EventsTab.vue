@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { keepPreviousData, useQuery } from '@tanstack/vue-query'
 import axios from 'axios'
 import type { ColumnDef } from '@tanstack/vue-table'
-import { Download, Eye, RefreshCw, Search } from 'lucide-vue-next'
+import { CircleAlert, Download, Eye, RefreshCw, Search } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -81,21 +82,45 @@ const query = useQuery({
     // Bounds computed at fetch time, so presets (and Refresh) never use a stale "now".
     const q = eventsQuery(ps.value)
     if (!q) return { status: 1, events: [], total: 0 }
-    try {
-      const r = await queryEvents(q)
-      if (Number(r.status) !== 1) toast.error(t('Failed to load events', { status: r.status }), TOAST)
-      else if (r.eventTypes) learnTypes(r.eventTypes)
-      return r
-    } catch (e) {
-      if (!isForbidden(e)) toast.error(t('Error loading events', { message: (e as Error)?.message ?? String(e) }), TOAST)
-      throw e
-    }
+    const r = await queryEvents(q)
+    if (Number(r.status) === 1 && r.eventTypes) learnTypes(r.eventTypes)
+    return r
   },
 })
+
+// Errors of the current key only (a replaced key never reports): an in-tab line with Retry, and one toast per failure.
+const errorText = computed(() => {
+  const e = query.error.value
+  if (e) return isForbidden(e) ? '' : t('Error loading events', { message: (e as Error)?.message ?? String(e) })
+  const d = query.data.value
+  if (d && !query.isPlaceholderData.value && Number(d.status) !== 1) return t('Failed to load events', { status: d.status })
+  return ''
+})
+// Only a newer result toasts (switching back to a cached failed key does not).
+let lastResult = 0
+watch(
+  () => Math.max(query.errorUpdatedAt.value, query.dataUpdatedAt.value),
+  (at) => {
+    if (at < lastResult) return
+    lastResult = at
+    if (errorText.value) toast.error(errorText.value, TOAST)
+  },
+)
 const reply = computed(() => (query.data.value && Number(query.data.value.status) === 1 ? query.data.value : undefined))
 // Events have no id: the position in the page keeps row keys unique.
 const rows = computed<(EventRow & { _i: number })[]>(() => (reply.value?.events ?? []).map((e, _i) => ({ ...e, _i })))
 const total = computed(() => reply.value?.total ?? 0)
+
+// A restored page past the end (fewer events now) goes to the last page once the total is known.
+watch(
+  () => (reply.value && !query.isPlaceholderData.value ? total.value : undefined),
+  (n) => {
+    if (n === undefined) return
+    const o = ps.value.eventsOptions
+    const last = Math.max(1, Math.ceil(n / o.itemsPerPage))
+    if (o.page > last) patch({ eventsOptions: { ...o, page: last } })
+  },
+)
 const forbiddenError = computed(() => (isForbidden(query.error.value) ? query.error.value : undefined))
 
 // ---- toolbar ------------------------------------------------------------------------------------------------------------
@@ -196,7 +221,7 @@ function exportEvent(r: EventRow) {
         :page-size-options="EVENTS_SIZES"
         :row-key="rowKey"
         :state="state"
-        :empty-text="t('No events found for the selected criteria')"
+        :empty-text="errorText ? '' : t('No events found for the selected criteria')"
         data-test="logs-events"
         @update:state="onState"
       >
@@ -265,6 +290,26 @@ function exportEvent(r: EventRow) {
               {{ t('Refresh') }}
             </Button>
           </div>
+          <Alert
+            v-if="errorText"
+            variant="destructive"
+            role="alert"
+            class="mb-3"
+            data-test="logs-events-error"
+          >
+            <CircleAlert />
+            <AlertDescription class="flex flex-wrap items-center justify-between gap-2">
+              <span>{{ errorText }}</span>
+              <Button
+                variant="outline"
+                size="sm"
+                data-test="logs-events-retry"
+                @click="query.refetch()"
+              >
+                {{ t('Retry') }}
+              </Button>
+            </AlertDescription>
+          </Alert>
         </template>
 
         <template #cell-time="{ row }">

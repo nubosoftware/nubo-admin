@@ -309,6 +309,46 @@ describe('Events', () => {
   })
 })
 
+describe('Events errors and paging (review fixes)', () => {
+  it('a reply for a replaced key never toasts', async () => {
+    let rejectFirst: (e: unknown) => void = () => {}
+    queryEvents.mockImplementationOnce(() => new Promise((_, rej) => { rejectFirst = rej }))
+    const page = await mountPage()
+    multis(page)[1]!.vm.$emit('update:modelValue', ['err'])
+    await settle()
+    rejectFirst(httpError(500))
+    await settle()
+    expect(toastError).not.toHaveBeenCalled()
+    expect($('[data-test="logs-events-error"]')).toBeNull()
+  })
+
+  it('a failure shows an in-tab error line with Retry instead of "No events found"', async () => {
+    queryEvents.mockRejectedValueOnce(httpError(500))
+    await mountPage()
+    expect(toastError).toHaveBeenCalledTimes(1)
+    expect($('[data-test="logs-events-error"]')!.textContent).toContain('Error loading events')
+    expect(document.body.textContent).not.toContain('No events found for the selected criteria')
+    await click('[data-test="logs-events-retry"]')
+    expect(queryEvents).toHaveBeenCalledTimes(2)
+    expect($('[data-test="logs-events-error"]')).toBeNull()
+    expect($('[data-test="logs-events-row"]')).not.toBeNull()
+  })
+
+  it('a non-1 status also shows the error line', async () => {
+    queryEvents.mockResolvedValueOnce({ status: 0 })
+    await mountPage()
+    expect($('[data-test="logs-events-error"]')!.textContent).toContain('Failed to load events (status: 0)')
+  })
+
+  it('a restored page past the last page is clamped once the total arrives', async () => {
+    localStorage.setItem('page_data_Logs', JSON.stringify({ eventsOptions: { page: 5, itemsPerPage: 10, sortBy: ['time'], sortDesc: [true] } }))
+    await mountPage()
+    expect(queryEvents.mock.calls[0]![0].offset).toBe(40)
+    expect(lastBody(queryEvents).offset).toBe(20)
+    expect(saved().eventsOptions.page).toBe(3)
+  })
+})
+
 describe('Syslog', () => {
   async function openSyslog() {
     await mountPage(true)
@@ -366,6 +406,37 @@ describe('Syslog', () => {
     expect(lastBody(querySyslog).limit).toBe(10000)
   })
 
+  it('a restored component / server missing from getFilters still shows as the selected option', async () => {
+    localStorage.setItem('page_data_Logs', JSON.stringify({ tab: 1, comp: 'old-comp', serverName: 'old-srv' }))
+    await mountPage(true)
+    const comp = $('[data-test="logs-syslog-comp"]') as HTMLSelectElement
+    expect([...comp.options].map((o) => o.value)).toContain('old-comp')
+    expect(comp.value).toBe('old-comp')
+    expect(($('[data-test="logs-syslog-server"]') as HTMLSelectElement).value).toBe('old-srv')
+    expect(lastBody(querySyslog)).toMatchObject({ comp: 'old-comp', serverName: 'old-srv' })
+  })
+
+  it('search sends any length (one character too), resetting the page', async () => {
+    vi.useFakeTimers()
+    querySyslog.mockResolvedValue({ status: 1, logs: [], count: 40 })
+    await openSyslog()
+    await click('[data-test="logs-syslog-next"]')
+    const input = $('[data-test="logs-syslog-search"]') as HTMLInputElement
+    input.value = 'x'
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+    vi.advanceTimersByTime(300)
+    await settle()
+    expect(lastBody(querySyslog)).toMatchObject({ search: 'x', offset: 0 })
+  })
+
+  it('a restored page past the last page is clamped', async () => {
+    localStorage.setItem('page_data_Logs', JSON.stringify({ tab: 1, options: { page: 4, itemsPerPage: 10, sortBy: [], sortDesc: [] } }))
+    await mountPage(true)
+    expect(lastBody(querySyslog).offset).toBe(0)
+    expect(saved().options.page).toBe(1)
+  })
+
   it('a timeout shows "The log server did not answer" (ruling §7.8-5/16)', async () => {
     querySyslog.mockRejectedValue(new AxiosError('timeout of 60000ms exceeded', 'ECONNABORTED'))
     await openSyslog()
@@ -417,7 +488,10 @@ describe('Files', () => {
     getBlob.mockResolvedValue({ blob: new Blob([JSON.stringify({ status: 0, message: 'File not found' })], { type: 'application/json' }), headers: { 'content-type': 'application/json' } })
     await click('[data-test="logs-files-row"]')
     expect(getBlob).toHaveBeenCalledTimes(2)
-    expect(toastError).toHaveBeenCalledWith('File not found', { duration: 2000 })
+    expect(toastError).toHaveBeenCalledWith('Download failed: File not found', { duration: 2000 })
+    getBlob.mockRejectedValue(httpError(500))
+    await click('[data-test="logs-files-download"]')
+    expect(toastError).toHaveBeenLastCalledWith('Download failed', { duration: 2000 })
   })
 
   it('status 2 → warning; other status → error; cleared when a later load succeeds (rulings §7.8-18/19/20)', async () => {
