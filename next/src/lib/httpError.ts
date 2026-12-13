@@ -36,14 +36,16 @@ export function withMessage(prefix: string, message: unknown): string {
 }
 
 /**
- * Text for a caught request error, always a string: an HTTP error → the reply's `message` string, else `fallback`
+ * Text for a caught request error, always a string: an HTTP error → the reply's `message` (or a plugin's `error`)
+ * string, else `fallback`
  * (axios's own English text is never shown); another Error (e.g. a JSON error reply in a download blob) → its message;
  * anything else → `fallback`.
  */
 export function errText(e: unknown, fallback: string): string {
   if (axios.isAxiosError(e)) {
-    const data = e.response?.data as { message?: unknown } | undefined
-    return (data && typeof data === 'object' && str(data.message)) || fallback
+    const data = e.response?.data as { message?: unknown; error?: unknown } | undefined
+    // Plugins (session-monitor) answer errors as `{error}`; the core server as `{message}`.
+    return (data && typeof data === 'object' && (str(data.message) || str(data.error))) || fallback
   }
   return (e instanceof Error && str(e.message)) || fallback
 }

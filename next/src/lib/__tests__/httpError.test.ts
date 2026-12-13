@@ -53,4 +53,10 @@ describe('errText', () => {
     expect(errText({ message: { a: 1 } }, 'Error')).toBe('Error')
     expect(errText(undefined, 'Error')).toBe('Error')
   })
+  it('reads a plugin {error} body when there is no message (inv §0: plugins answer 4xx/5xx {error})', () => {
+    expect(errText(httpErr({ error: 'Session not found' }, 404), 'Error')).toBe('Session not found')
+    expect(errText(httpErr({ message: 'm', error: 'e' }), 'Error')).toBe('m')
+    expect(errText(httpErr({ error: { code: 1 } }), 'Error')).toBe('Error')
+    expect(errText(httpErr({ error: '  ' }), 'Error')).toBe('Error')
+  })
 })

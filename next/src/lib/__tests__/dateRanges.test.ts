@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import {
   DATE_PRESETS,
   logsPresets,
+  monitorPresets,
   presetRange,
   recordingsPresets,
   reportsPresets,
@@ -108,5 +109,35 @@ describe('day-precision lists return whole days (review fix)', () => {
   })
   it('logs custom defaults to today-7d .. today when no dates are kept', () => {
     expect(presetRange('custom', logsPresets, now, { from: undefined, to: undefined })).toEqual({ preset: 'custom', from: '2026-12-03', to: '2026-12-10' })
+  })
+})
+
+describe('monitorPresets (old SessionMonitor / AIUsage, inv §1.3, §3A)', () => {
+  it('= logsPresets + This year + Last year, Custom last', () => {
+    expect(monitorPresets.map((p) => p.id)).toEqual([
+      'last15min', 'last1hour', 'last4hours', 'last24hours', 'last7days', 'last30days', 'thisMonth', 'lastMonth',
+      'thisYear', 'lastYear', 'custom',
+    ])
+    expect(monitorPresets.map((p) => p.labelKey).slice(-3)).toEqual(['This year', 'Last year', 'Custom'])
+  })
+  it.each([
+    ['thisYear', '2026-01-01 00:00:00.000', '2026-12-10 15:30:00.000'],
+    ['lastYear', '2025-01-01 00:00:00.000', '2025-12-31 23:59:59.999'],
+    ['lastMonth', '2026-11-01 00:00:00.000', '2026-11-30 23:59:59.999'],
+    ['last24hours', '2026-12-09 15:30:00.000', '2026-12-10 15:30:00.000'],
+  ])('%s', (p, from, to) => {
+    const r = bounds(monitorPresets, p)
+    expect([stamp(r?.from), stamp(r?.to)]).toEqual([from, to])
+  })
+  it('lastYear in January is the previous calendar year', () => {
+    const r = bounds(monitorPresets, 'lastYear', undefined, undefined, new Date(2027, 0, 1, 0, 5))
+    expect([stamp(r?.from), stamp(r?.to)]).toEqual(['2026-01-01 00:00:00.000', '2026-12-31 23:59:59.999'])
+  })
+  it('custom defaults to today-7d .. today', () => {
+    expect(presetRange('custom', monitorPresets, now)).toEqual({ preset: 'custom', from: '2026-12-03', to: '2026-12-10' })
+    expect(presetRange('lastYear', monitorPresets, now)).toEqual({ preset: 'lastYear', from: '2025-01-01', to: '2025-12-31' })
+  })
+  it('does not change logsPresets', () => {
+    expect(logsPresets.map((p) => p.id)).not.toContain('thisYear')
   })
 })
