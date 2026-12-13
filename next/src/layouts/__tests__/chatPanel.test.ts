@@ -392,16 +392,16 @@ describe('navigate events (ruling 4.7-8)', () => {
     streamMessage.mockResolvedValue(sse([
       frame({ type: 'init', content: {} }),
       frame({ type: 'event', content: { event: 'tool-call-start', name: 'navigate' } }),
-      frame({ type: 'event', content: { event: 'navigate', pageName: 'Plugin/my%2Fplug' } }),
+      frame({ type: 'event', content: { event: 'navigate', pageName: 'Admin/a%2Fb%40x.com' } }),
       frame({ type: 'text', content: 'Opening.' }),
       frame({ type: 'done', content: {} }),
     ]))
-    await sendText('open plugin')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('Plugin'))
-    expect(router.currentRoute.value.params.id).toBe('my/plug')
-    expect(router.currentRoute.value.fullPath).toBe('/Plugin/my%2Fplug')
+    await sendText('open admin')
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('Admin'))
+    expect(router.currentRoute.value.params.email).toBe('a/b@x.com')
+    expect(router.currentRoute.value.fullPath).toBe('/Admin/a%2Fb@x.com')
     await flushPromises()
-    expect(toastSuccess).toHaveBeenCalledWith('Opened Plugins', expect.anything())
+    expect(toastSuccess).toHaveBeenCalledWith('Opened Administrators', expect.anything())
 
     streamMessage.mockResolvedValue(sse([
       frame({ type: 'init', content: {} }),
@@ -411,7 +411,7 @@ describe('navigate events (ruling 4.7-8)', () => {
     await sendText('open bogus')
     await vi.waitFor(() => expect(useChatStore().generating).toBe(false))
     await flushPromises()
-    expect(router.currentRoute.value.name).toBe('Plugin')
+    expect(router.currentRoute.value.name).toBe('Admin')
     expect(document.body.textContent).toContain("I can't open Bogus")
   })
 
