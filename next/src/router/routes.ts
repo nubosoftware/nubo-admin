@@ -19,6 +19,12 @@ declare module 'vue-router' {
     titleKey?: string
     /** Present = the AI assistant may open this route (filtered by the menu's permission predicates). */
     chat?: ChatRouteMeta
+    /** Plugin routes (API v2): the plugin id, set by the loader. */
+    pluginId?: string
+    /** Plugin routes: permission the page needs, `[path, mode]` as `session.checkPermission` (checked by PluginGate). */
+    permission?: [string, 'r' | 'w' | 'rw']
+    /** Plugin routes: site administrators (`@/ rw`) only. */
+    siteAdmin?: boolean
   }
 }
 

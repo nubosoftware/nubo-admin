@@ -27,7 +27,23 @@ export interface SessionLike {
   pluginsEnabled: boolean
   isEnterprise: boolean
   checkPermission: (perm: string, access: 'r' | 'w' | 'rw') => boolean
+  /** Handed to plugin `menu(ctx)` functions. */
+  productName?: string
 }
+
+/** A menu item and the group it goes to (plugin menu items, `plugin-api/menu.ts`). */
+export interface MenuEntry {
+  group: NavGroupId
+  item: NavItem
+}
+
+/** Keys of the core menu items (a plugin item may not reuse one). */
+export const CORE_MENU_KEYS: readonly string[] = [
+  'Dashboard', 'SessionMonitor', 'AIUsage', 'Profiles', 'Groups', 'Admins', 'Apps', 'Telephony', 'Recordings',
+  'Organizations', 'Platforms', 'Plugins', 'Firewalls', 'Entra', 'LDAP', 'EmailSetup', 'Security', 'Logs', 'Reports',
+]
+
+export const NAV_GROUP_IDS: readonly NavGroupId[] = ['overview', 'users', 'workspace', 'infrastructure', 'identity', 'security', 'plugins']
 
 export interface MenuOptions {
   disabled: string[]
@@ -44,7 +60,7 @@ export const GROUP_TITLES: Record<NavGroupId, string> = {
   plugins: 'Plugins',
 }
 
-const GROUP_ORDER: NavGroupId[] = ['overview', 'users', 'workspace', 'infrastructure', 'identity', 'security', 'plugins']
+const GROUP_ORDER: readonly NavGroupId[] = NAV_GROUP_IDS
 
 /**
  * Who may open what: the old App.vue updatePermissions predicates, keyed by menu item (plus the route-only keys `Orgs`
@@ -81,11 +97,14 @@ export function menuVisibility(s: SessionLike, o: MenuOptions): Record<string, b
   }
 }
 
-/** Pure port of the old App.vue updatePermissions (plugin menu items arrive in M5). */
-export function buildMenu(s: SessionLike, o: MenuOptions): NavGroup[] {
+/**
+ * Pure port of the old App.vue updatePermissions. `extra` = plugin menu items, already filtered (`pluginMenuEntries`):
+ * they follow the core items of their group, in the order given.
+ */
+export function buildMenu(s: SessionLike, o: MenuOptions, extra: readonly MenuEntry[] = []): NavGroup[] {
   if (!s.isAuthenticated) return []
   const v = menuVisibility(s, o)
-  const found: { group: NavGroupId; item: NavItem }[] = []
+  const found: MenuEntry[] = []
   const add = (group: NavGroupId, key: string, titleKey: string, icon: Component, to: string) =>
     found.push({ group, item: { key, titleKey, icon, to } })
 
@@ -112,6 +131,7 @@ export function buildMenu(s: SessionLike, o: MenuOptions): NavGroup[] {
   if (v.Admins) add('users', 'Admins', 'Administrators', UserCog, '/Admins')
   if (v.Security) add('security', 'Security', 'Security', ShieldCheck, '/Security')
   if (v.Reports) add('security', 'Reports', 'Reports', FileChartColumn, '/Reports')
+  found.push(...extra)
 
   // Order inside a group follows the spec (§6.2), not the old flat order.
   const order: Record<string, string[]> = {
@@ -122,12 +142,17 @@ export function buildMenu(s: SessionLike, o: MenuOptions): NavGroup[] {
     identity: ['Entra', 'LDAP', 'EmailSetup'],
     security: ['Security', 'Logs', 'Reports'],
   }
+  // Keys not in the list (plugin items) go after the core ones, in their own order (the sort is stable).
+  const rank = (id: NavGroupId, key: string) => {
+    const i = (order[id] ?? []).indexOf(key)
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i
+  }
   return GROUP_ORDER.map((id) => ({
     id,
     titleKey: GROUP_TITLES[id],
     items: found
       .filter((f) => f.group === id)
       .map((f) => f.item)
-      .sort((a, b) => (order[id] ?? []).indexOf(a.key) - (order[id] ?? []).indexOf(b.key)),
+      .sort((a, b) => rank(id, a.key) - rank(id, b.key)),
   })).filter((g) => g.items.length > 0)
 }

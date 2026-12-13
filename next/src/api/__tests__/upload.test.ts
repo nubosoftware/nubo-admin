@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const h = vi.hoisted(() => ({ post: vi.fn() }))
-vi.mock('@/api/client', () => ({ http: { post: h.post } }))
+const h = vi.hoisted(() => ({ post: vi.fn(), put: vi.fn() }))
+vi.mock('@/api/client', () => ({ http: { post: h.post, put: h.put } }))
 import { uploadFile } from '@/api/upload'
 
-beforeEach(() => { h.post.mockReset() })
+beforeEach(() => { h.post.mockReset(); h.put.mockReset() })
 
 describe('uploadFile', () => {
   it('posts multipart with file + fields, timeout, signal; returns data', async () => {
@@ -38,5 +38,15 @@ describe('uploadFile', () => {
     const p = uploadFile('u', new File(['a'], 'a'), { onProgress: vi.fn(), signal: ac.signal })
     ac.abort()
     await expect(p).rejects.toThrow('canceled')
+  })
+  it('method PUT (plugin upload), extra headers, custom file field; options are optional', async () => {
+    h.put.mockResolvedValue({ data: { status: 1, id: 'p' } })
+    const d = await uploadFile('api/plugins', new File(['a'], 'p.tgz'), { method: 'PUT', headers: { 'X-A': '1' }, fileField: 'pkg' })
+    expect(d).toEqual({ status: 1, id: 'p' })
+    expect(h.post).not.toHaveBeenCalled()
+    const [url, body, cfg] = h.put.mock.calls[0]!
+    expect(url).toBe('api/plugins')
+    expect((body as FormData).get('pkg')).toBeInstanceOf(File)
+    expect(cfg.headers).toEqual({ 'X-A': '1' })
   })
 })
