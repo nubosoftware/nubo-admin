@@ -201,5 +201,9 @@
   "ai-detection-url_pattern": "URL pattern",
   "ai-detection-content_analysis": "Content analysis",
   "ai-detection-ui_pattern": "UI pattern",
-  "ai-detection-llm_classification": "LLM classification"
+  "ai-detection-llm_classification": "LLM classification",
+  "Retry": "Retry",
+  "Built-in service": "Built-in service",
+  "ai-registry-builtin-note": "It can be edited but not deleted.",
+  "ai-settings-counter": "{n} / {max} characters"
 }

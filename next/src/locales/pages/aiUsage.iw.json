@@ -201,5 +201,9 @@
   "ai-detection-url_pattern": "תבנית כתובת",
   "ai-detection-content_analysis": "ניתוח תוכן",
   "ai-detection-ui_pattern": "תבנית ממשק",
-  "ai-detection-llm_classification": "סיווג LLM"
+  "ai-detection-llm_classification": "סיווג LLM",
+  "Retry": "נסה שוב",
+  "Built-in service": "שירות מובנה",
+  "ai-registry-builtin-note": "ניתן לערוך אותו אך לא למחוק.",
+  "ai-settings-counter": "{n} / {max} תווים"
 }
