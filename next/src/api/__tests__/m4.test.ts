@@ -72,6 +72,9 @@ const cases: Case[] = [
   ['A3 listAiPrompts sensitive false as a string', () => ai.listAiPrompts({ ...page, contains_sensitive_data: false }), { method: 'post', url: 'api/ai-prompt-analysis', data: { ...page, sortBy: [], sortDesc: [], contains_sensitive_data: 'false' } }],
   ['A3 listAiPrompts sensitive unset is omitted', () => ai.listAiPrompts({ ...page, contains_sensitive_data: null, sortBy: ['contains_sensitive_data', 'user'], sortDesc: [true, true] }), { method: 'post', url: 'api/ai-prompt-analysis', data: { ...page, sortBy: ['contains_sensitive_data'], sortDesc: [true] } }],
   ['A4 listAiExposures', () => ai.listAiExposures({ ...page, data_type: 'api_keys', exposure_method: 'copy_paste', ai_service: 'x', min_confidence: 0.6, max_confidence: 0.9, sortBy: ['confidence'], sortDesc: [true] }), { method: 'post', url: 'api/ai-sensitive-exposures', data: { ...page, sortBy: ['confidence'], sortDesc: [true], data_type: 'api_keys', exposure_method: 'copy_paste', ai_service: 'x', min_confidence: 0.6, max_confidence: 0.9 } }],
+  ['A4 percent bounds are scaled to 0–1', () => ai.listAiExposures({ ...page, min_confidence: 60, max_confidence: 90 }), { method: 'post', url: 'api/ai-sensitive-exposures', data: { ...page, sortBy: [], sortDesc: [], min_confidence: 0.6, max_confidence: 0.9 } }],
+  ['A4 max 100 (percent) and min 0 are not sent', () => ai.listAiExposures({ ...page, min_confidence: 0, max_confidence: 100 }), { method: 'post', url: 'api/ai-sensitive-exposures', data: { ...page, sortBy: [], sortDesc: [] } }],
+  ['A4 max ≤ 0 and negative min are not sent', () => ai.listAiExposures({ ...page, min_confidence: -1, max_confidence: 0 }), { method: 'post', url: 'api/ai-sensitive-exposures', data: { ...page, sortBy: [], sortDesc: [] } }],
   ['A4 full confidence range is not sent', () => ai.listAiExposures({ ...page, min_confidence: 0, max_confidence: 1 }), { method: 'post', url: 'api/ai-sensitive-exposures', data: { ...page, sortBy: [], sortDesc: [] } }],
   // A5/A6 registry
   ['A5 listAiServices no filters', () => ai.listAiServices({ offset: 0, limit: 10 }), { method: 'post', url: 'api/ai-service-registry', data: { offset: 0, limit: 10, sortBy: ['name'], sortDesc: [false] } }],
@@ -150,7 +153,15 @@ describe('aiUsage.unwrapList', () => {
     ['double-encoded, several', '["[\\"openai.com\\",\\"chat.openai.com\\"]"]', ['openai.com', 'chat.openai.com']],
     ['triple-encoded', JSON.stringify([JSON.stringify([JSON.stringify(['x', 'y'])])]), ['x', 'y']],
     ['array holding an encoded list', ['["a","b"]', 'c'], ['a', 'b', 'c']],
-    ['JSON-string scalar', '"a"', ['a']],
+    ['JSON-string scalar keeps its text', '"a"', ['"a"']],
+    ['quoted title stays as written', '"\\"Untitled\\""', ['"\\"Untitled\\""']],
+    ['string-encoded list unwraps', JSON.stringify(JSON.stringify(['a', 'b'])), ['a', 'b']],
+    ['item parsing to a list of numbers stays', ['[12]'], ['[12]']],
+    ['item parsing to a string stays', ['"a"'], ['"a"']],
+    ['item parsing to an object stays', ['{"a":1}'], ['{"a":1}']],
+    ['object items skipped', [{ a: 1 }, 'b'], ['b']],
+    ['top-level object → []', { a: 1 }, []],
+    ['number items kept as text', [12, 'b'], ['12', 'b']],
     ['plain string', 'openai.com', ['openai.com']],
     ['pattern that looks like a bracket but is not JSON', '[abc', ['[abc']],
     ['glob pattern kept', ['*://chat.openai.com/*'], ['*://chat.openai.com/*']],
@@ -164,6 +175,28 @@ describe('aiUsage.unwrapList', () => {
   it('serviceBody repairs a stored double-encoded list into a real array', () => {
     const body = ai.serviceBody({ ...svc, domains: '["[\\"a.com\\"]"]' as unknown as string[] })
     expect(body.domains).toEqual(['a.com'])
+  })
+})
+
+describe('aiUsage.confidencePct', () => {
+  it.each([
+    ['0–1 string', '0.85', 85], ['0–1 number', 0.5, 50], ['1', 1, 100], ['0', 0, 0], ['already percent', 85, 85],
+    ['percent string', '72.5', 72.5], ['clamped high', 150, 100], ['clamped low', -0.2, 0],
+    ['null', null, null], ['undefined', undefined, null], ['empty', '', null], ['NaN', 'abc', null], ['object', {}, null],
+  ] as [string, unknown, number | null][])('%s', (_n, v, want) => {
+    const r = ai.confidencePct(v)
+    if (want === null) expect(r).toBeNull()
+    else expect(r).toBeCloseTo(want, 6)
+  })
+})
+
+describe('chatbot.ChatHttpError', () => {
+  it('sessionExpired: 401 always; 403 only with a non-JSON body', () => {
+    expect(new chat.ChatHttpError(401, 'x').sessionExpired).toBe(true)
+    expect(new chat.ChatHttpError(403, 'x', 'Forbidden').sessionExpired).toBe(true)
+    expect(new chat.ChatHttpError(403, 'x', '{"error":"no"}').sessionExpired).toBe(false)
+    expect(new chat.ChatHttpError(403, 'x').sessionExpired).toBe(false)
+    expect(new chat.ChatHttpError(500, 'x', 'oops').sessionExpired).toBe(false)
   })
 })
 
@@ -224,7 +257,8 @@ describe('chatbot.streamMessage', () => {
     ['plugin {error}', 500, JSON.stringify({ status: 0, error: 'Internal server error' }), 'Internal server error', false],
     ['plugin 401', 401, JSON.stringify({ error: 'Unauthorized' }), 'Unauthorized', true],
     ['{message}', 400, JSON.stringify({ message: 'Message is required' }), 'Message is required', false],
-    ['core text/plain 403', 403, 'Forbidden', '403', false],
+    ['core text/plain 403 (no login) → expired', 403, 'Forbidden', '403', true],
+    ['plugin JSON 403 → not expired', 403, JSON.stringify({ status: 0, error: 'Access denied' }), 'Access denied', false],
     ['empty body', 502, '', '502', false],
   ] as [string, number, string, string, boolean][])('non-2xx (%s) → ChatHttpError', async (_n, status, body, text, expired) => {
     fetchMock.mockResolvedValue(new Response(body, { status }))

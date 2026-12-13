@@ -79,9 +79,11 @@ describe('route meta.chat', () => {
 })
 
 describe('buildChatRoutes', () => {
-  it('site admin enterprise with the plugin gets all 34', () => {
+  it('site admin enterprise with the plugin gets all 34 but the NotMigrated Plugins / Plugin', () => {
     const r = buildChatRoutes(full, opts)
-    expect(r).toHaveLength(34)
+    expect(r).toHaveLength(32)
+    expect(names(r)).not.toContain('Plugins')
+    expect(names(r)).not.toContain('Plugin')
     expect(r.find((x) => x.name === 'GroupAD')).toEqual({
       name: 'GroupAD',
       description: 'View and edit a specific group with Active Directory domain',
@@ -114,7 +116,8 @@ describe('buildChatRoutes', () => {
       for (const o of optionSets) {
         const menuPaths = buildMenu(s, o).flatMap((g) => g.items.map((i) => i.to)).filter((p) => p in toName)
         const chatLists = names(buildChatRoutes(s, o)).filter((n) => Object.values(toName).includes(n))
-        expect(chatLists.sort()).toEqual(menuPaths.map((p) => toName[p]).sort())
+        // Plugins is in the menu but left out of the catalogue while it renders NotMigrated.
+        expect(chatLists.sort()).toEqual(menuPaths.map((p) => toName[p]).filter((n) => n !== 'Plugins').sort())
       }
     }
   })
@@ -134,6 +137,12 @@ describe('buildChatRoutes', () => {
     const off = names(buildChatRoutes({ ...full, activePlugins: [] }, opts))
     expect(off).not.toContain('SessionView')
     expect(off).not.toContain('AIUsage')
+  })
+
+  it('NotMigrated routes are left out (and come back once they get a component)', () => {
+    const migrated = routes.map((r) => (r.name === 'Plugins' || r.name === 'Plugin' ? { ...r, component: {} } : r))
+    expect(names(buildChatRoutes(full, opts, migrated as never))).toEqual(expect.arrayContaining(['Plugins', 'Plugin']))
+    expect(resolveChatNavigation('Plugins', buildChatRoutes(full, opts))).toEqual({ error: 'unknown', name: 'Plugins' })
   })
 
   it('ignores routes without meta.chat or without a permission key', () => {
@@ -197,5 +206,19 @@ describe('resolveChatNavigation', () => {
     expect(resolveChatNavigation('Platforms', org)).toEqual({ error: 'unknown', name: 'Platforms' })
     expect(resolveChatNavigation('Org', org)).toEqual({ error: 'arity', name: 'Org' })
     expect(resolveChatNavigation('Org/acme.com', org)).toEqual({ name: 'OrgDomain', params: { domain: 'acme.com' } })
+  })
+
+  it('org admin (no @/ rw): OrgDomain only for the own main domain', () => {
+    const s = session({ perms: { '/': 'rw' } })
+    const org = buildChatRoutes(s, opts)
+    expect(resolveChatNavigation('Org/acme.com', org, { session: s })).toEqual({ name: 'OrgDomain', params: { domain: 'acme.com' } })
+    expect(resolveChatNavigation('OrgDomain/acme.com', org, { session: s })).toEqual({ name: 'OrgDomain', params: { domain: 'acme.com' } })
+    expect(resolveChatNavigation('Org/other.com', org, { session: s })).toEqual({ error: 'unknown', name: 'Org' })
+    expect(resolveChatNavigation('OrgDomain/other.com', org, { session: s })).toEqual({ error: 'unknown', name: 'OrgDomain' })
+    // other routes are unaffected
+    expect(resolveChatNavigation('Profiles', org, { session: s })).toEqual({ name: 'Profiles', params: {} })
+  })
+  it('site admin: any OrgDomain', () => {
+    expect(resolveChatNavigation('Org/other.com', all, { session: full })).toEqual({ name: 'OrgDomain', params: { domain: 'other.com' } })
   })
 })

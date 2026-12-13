@@ -227,21 +227,50 @@ export interface AiExposuresQuery extends AiListQuery {
   ai_service?: string | null
   exposure_method?: ExposureMethod | null
   risk_level?: RiskLevel | null
-  /** 0–1; 0 is the same as unset (the server drops a falsy bound). */
+  /**
+   * Lower confidence bound on the DB scale 0–1 (`confidence` is DECIMAL(3,2)). A value > 1 is read as a percentage and
+   * divided by 100, so 60 and 0.6 are the same. ≤ 0 is not sent (the server ignores a falsy bound).
+   */
   min_confidence?: number | null
-  /** 0–1; 1 is not sent (no upper bound). */
+  /** Upper bound, same scale and percentage rule; ≥ 1 (100%) or ≤ 0 is not sent (no upper bound). */
   max_confidence?: number | null
 }
-/** A4. */
+
+/** A bound as 0–1 (a value > 1 is a percentage), or undefined when it is not a finite number. */
+function unitBound(v: number | null | undefined): number | undefined {
+  const n = typeof v === 'number' ? v : NaN
+  if (!Number.isFinite(n)) return undefined
+  return n > 1 ? n / 100 : n
+}
+
+/**
+ * A stored confidence → 0–100 for `Meter` / display. The DB holds DECIMAL(3,2) 0–1, often as a string ("0.85" → 85);
+ * a value > 1 is taken as already a percentage; clamped to 0–100; missing / non-numeric → null.
+ */
+export function confidencePct(v: unknown): number | null {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN
+  if (!Number.isFinite(n)) return null
+  return Math.min(100, Math.max(0, n > 1 ? n : n * 100))
+}
+
+/** A4. Confidence bounds: see `AiExposuresQuery`. */
 export const listAiExposures = (q: AiExposuresQuery) =>
   api.post<StatusReply & { count: number; exposures: AiSensitiveExposure[] }>(
     'api/ai-sensitive-exposures',
     listBody(q, AI_SORT_KEYS.exposures, {
       data_type: q.data_type, ai_service: q.ai_service, exposure_method: q.exposure_method, risk_level: q.risk_level,
-      min_confidence: q.min_confidence ? q.min_confidence : undefined,
-      max_confidence: q.max_confidence != null && q.max_confidence < 1 ? q.max_confidence : undefined,
+      ...confidenceBounds(q),
     }),
   )
+
+function confidenceBounds(q: AiExposuresQuery): { min_confidence?: number; max_confidence?: number } {
+  const min = unitBound(q.min_confidence)
+  const max = unitBound(q.max_confidence)
+  return {
+    min_confidence: min !== undefined && min > 0 ? min : undefined,
+    max_confidence: max !== undefined && max > 0 && max < 1 ? max : undefined,
+  }
+}
 
 export interface AiRegistryQuery {
   offset: number
@@ -274,6 +303,9 @@ export const listAiServiceNames = async (): Promise<string[]> => {
 /**
  * A stored list field → string[]. Accepts an array, a JSON string, and the double-encoded values the old UI caused
  * (`'["[\"a\",\"b\"]"]'` → `['a','b']`, any depth); a plain non-JSON string becomes one item; null/empty → [].
+ * Only a JSON array is unwrapped: a string that decodes to anything else (`'"Untitled"'`) keeps its original text; an
+ * item is unwrapped only when it decodes to an array of strings (`'["a"]'`), so `'[12]'` or `'{"a":1}'` stay as
+ * written. Object items are skipped; numbers / booleans become their text.
  */
 export function unwrapList(value: unknown, depth = 0): string[] {
   if (value == null || depth > 8) return []
@@ -281,24 +313,35 @@ export function unwrapList(value: unknown, depth = 0): string[] {
   if (typeof value === 'string') {
     const s = value.trim()
     if (!s) return []
-    if (s.startsWith('[') || s.startsWith('"')) {
-      try {
-        return unwrapList(JSON.parse(s) as unknown, depth + 1)
-      } catch {
-        return [s]
-      }
-    }
-    return [s]
+    const list = decodeArray(s, depth)
+    return list ? unwrapList(list, depth + 1) : [s]
   }
+  if (typeof value === 'object') return []
   return [String(value)]
+}
+
+/** JSON-decodes `s` (again while the result is a string, for string-encoded lists) → the array it ends in, else null. */
+function decodeArray(s: string, depth: number): unknown[] | null {
+  let cur: unknown = s
+  for (let d = depth; typeof cur === 'string' && d <= 8; d++) {
+    const t = cur.trim()
+    if (!t.startsWith('[') && !t.startsWith('"')) return null
+    try {
+      cur = JSON.parse(t) as unknown
+    } catch {
+      return null
+    }
+  }
+  return Array.isArray(cur) ? cur : null
 }
 
 function unwrapItem(v: unknown, depth: number): string[] {
   if (typeof v === 'string') {
     const s = v.trim()
-    // An item that is itself an encoded list (or string) is unwrapped; an ordinary pattern stays as it is.
-    if (s.startsWith('[') || (s.startsWith('"') && s.endsWith('"'))) return unwrapList(s, depth)
-    return s ? [s] : []
+    if (!s) return []
+    // An item that is itself an encoded list of strings is unwrapped; an ordinary pattern stays as it is.
+    const list = decodeArray(s, depth)
+    return list && list.every((x) => typeof x === 'string') ? unwrapList(list, depth + 1) : [s]
   }
   return unwrapList(v, depth)
 }

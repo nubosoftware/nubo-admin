@@ -4,16 +4,21 @@ import { useI18n } from 'vue-i18n'
 import { cn } from '@/lib/utils'
 import { meterTone, toneClass } from '@/lib/tones'
 
-/** A 0–100 bar (confidence): ≥ 80 ok, ≥ 60 warn, else bad; label "NN%". Missing value → "N/A". */
-const props = withDefaults(defineProps<{ value?: number | null; showLabel?: boolean; dataTest?: string }>(), {
+/**
+ * A 0–100 bar (confidence): ≥ 80 ok, ≥ 60 warn, else bad; label "NN%". A numeric string is parsed ("85"); missing or
+ * non-numeric → "N/A". The value is already a percentage: convert a DB 0–1 confidence with `confidencePct` first.
+ */
+const props = withDefaults(defineProps<{ value?: number | string | null; showLabel?: boolean; dataTest?: string }>(), {
   value: null,
   showLabel: true,
   dataTest: undefined,
 })
 const { t } = useI18n()
-const pct = computed(() =>
-  typeof props.value === 'number' && Number.isFinite(props.value) ? Math.min(100, Math.max(0, props.value)) : null,
-)
+const pct = computed(() => {
+  const v = props.value
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : null
+})
 const tone = computed(() => (pct.value === null ? 'neutral' : meterTone(pct.value)))
 const sub = (s: string) => (props.dataTest ? `${props.dataTest}-${s}` : undefined)
 </script>

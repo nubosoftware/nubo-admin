@@ -31,15 +31,28 @@ export const getChat = (id: string) => api.get<StatusReply & { chat: ChatDetail 
 
 export const deleteChat = (id: string) => api.del<StatusReply>(`api/chatbot/history/${enc(id)}`)
 
-/** A failed send (non-2xx). `sessionExpired` (HTTP 401) → the app's session-expired flow. */
+function isJson(body: string): boolean {
+  try {
+    JSON.parse(body)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * A failed send (non-2xx). `sessionExpired` → the app's session-expired flow: HTTP 401, or a 403 whose body is not
+ * JSON (core's no-login reply is a text/plain 403, restGet.js; the plugin's own 403s are JSON `{error}`). `body` is the
+ * raw response text; without it a 403 is not treated as expired.
+ */
 export class ChatHttpError extends Error {
   readonly status: number
   readonly sessionExpired: boolean
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, body?: string) {
     super(message)
     this.name = 'ChatHttpError'
     this.status = status
-    this.sessionExpired = status === 401
+    this.sessionExpired = status === 401 || (status === 403 && body !== undefined && !isJson(body))
   }
 }
 
@@ -61,13 +74,15 @@ export function apiUrl(path: string): string {
 export const chatSendPath = (chatId?: string | null): string =>
   chatId ? `api/chatbot/chat/${enc(chatId)}/message` : 'api/chatbot/chat/new'
 
-async function errorText(res: Response): Promise<string> {
-  let body = ''
+async function readBody(res: Response): Promise<string> {
   try {
-    body = await res.text()
+    return await res.text()
   } catch {
-    // no body
+    return '' // no body
   }
+}
+
+function errorText(res: Response, body: string): string {
   try {
     const j = JSON.parse(body) as { error?: unknown; message?: unknown }
     for (const v of [j?.error, j?.message]) if (typeof v === 'string' && v.trim()) return v.trim()
@@ -96,6 +111,9 @@ export async function streamMessage({ chatId, message, context, signal }: Stream
     body: JSON.stringify({ stream: true, message, context }),
     signal,
   })
-  if (!res.ok) throw new ChatHttpError(res.status, await errorText(res))
+  if (!res.ok) {
+    const body = await readBody(res)
+    throw new ChatHttpError(res.status, errorText(res, body), body)
+  }
   return res
 }

@@ -22,7 +22,8 @@ declare module 'vue-router' {
   }
 }
 
-const NotMigrated = () => import('@/pages/NotMigrated.vue')
+/** The placeholder component of routes not migrated yet (exported so the chat catalogue can leave them out). */
+export const NotMigrated = () => import('@/pages/NotMigrated.vue')
 
 /** Every route of the old admin, same paths and names. Home, Login, the M1 user pages, the M2 workspace/infrastructure pages, the M3 identity/security pages and the M4 plugin pages (Session Monitor, Session View, AI Usage) have their own components; the rest render NotMigrated. `meta.chat` = the AI assistant's route catalogue (descriptions as the old ChatbotSidebar, inv §4.4). */
 export const routes: RouteRecordRaw[] = [

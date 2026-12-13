@@ -9,8 +9,8 @@ import { useSessionStore } from '@/stores/session'
 
 enableAutoUnmount(afterEach)
 const g = { global: { plugins: [i18n] } }
-const httpErr = (status: number) =>
-  new AxiosError('x', 'ERR', undefined, undefined, { status, statusText: '', data: {}, headers: {}, config: { headers: new AxiosHeaders() } })
+const httpErr = (status: number, data: unknown = {}) =>
+  new AxiosError('x', 'ERR', undefined, undefined, { status, statusText: '', data, headers: {}, config: { headers: new AxiosHeaders() } })
 const child = vi.fn()
 const Child = defineComponent({ setup: () => { child(); return () => vh('p', { 'data-test': 'child' }, 'page') } })
 const mountGate = (props: Record<string, unknown>) =>
@@ -67,5 +67,31 @@ describe('PluginGate', () => {
   it('shows the optional description', () => {
     const w = mountGate({ description: 'Ask the site administrator' })
     expect(w.text()).toContain('Ask the site administrator')
+  })
+
+  it("core's text/plain 404 → inactive; the plugin's own JSON {error} 404 renders the slot", () => {
+    useSessionStore().activePlugins = ['session-monitor']
+    expect(mountGate({ error: httpErr(404, '404 Not Found') }).find('[data-test="plugin-gate-inactive"]').exists()).toBe(true)
+    const w = mountGate({ error: httpErr(404, { status: 0, error: 'Session not found' }) })
+    expect(w.find('[data-test="plugin-gate-inactive"]').exists()).toBe(false)
+    expect(w.find('[data-test="child"]').exists()).toBe(true)
+  })
+  it('requireSiteAdmin: an admin without @/ rw sees the permission state, the slot is never created', () => {
+    const s = useSessionStore()
+    s.activePlugins = ['session-monitor']
+    s.isAuthenticated = true
+    s.permissions = { '/': 'rw' }
+    const w = mountGate({ requireSiteAdmin: true })
+    expect(w.find('[data-test="plugin-gate-forbidden"]').text()).toContain("You don't have permission to view this page")
+    expect(child).not.toHaveBeenCalled()
+    // without the prop the gate does not check
+    expect(mountGate({}).find('[data-test="child"]').exists()).toBe(true)
+  })
+  it('requireSiteAdmin: a site admin gets the slot', () => {
+    const s = useSessionStore()
+    s.activePlugins = ['session-monitor']
+    s.isAuthenticated = true
+    s.permissions = { '@/': 'rw' }
+    expect(mountGate({ requireSiteAdmin: true }).find('[data-test="child"]').exists()).toBe(true)
   })
 })

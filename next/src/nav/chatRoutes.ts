@@ -1,5 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router'
-import { routes as appRoutes, type ChatRouteParam } from '@/router/routes'
+import { NotMigrated, routes as appRoutes, type ChatRouteParam } from '@/router/routes'
 import { menuVisibility, type MenuOptions, type SessionLike } from './menu'
 
 /** One catalogue entry, as sent to the assistant in the page context (`context.routes`). */
@@ -51,7 +51,10 @@ export const CHAT_ROUTE_PERMISSION: Record<string, string> = {
   Report: 'Reports',
 }
 
-/** Routes with `meta.chat` the admin may open (unknown permission key → hidden). */
+/**
+ * Routes with `meta.chat` the admin may open (unknown permission key → hidden). Routes that still render NotMigrated
+ * (Plugins / Plugin today) are left out until they get a page.
+ */
 export function buildChatRoutes(
   session: SessionLike,
   menuOptions: MenuOptions,
@@ -62,7 +65,7 @@ export function buildChatRoutes(
   for (const r of routes) {
     const chat = r.meta?.chat
     const name = typeof r.name === 'string' ? r.name : undefined
-    if (!chat || !name) continue
+    if (!chat || !name || ('component' in r && r.component === NotMigrated)) continue
     const key = CHAT_ROUTE_PERMISSION[name]
     if (!key || !v[key]) continue
     out.push({ name, description: chat.description, params: (chat.params ?? []).map((p) => ({ ...p })) })
@@ -95,9 +98,21 @@ function decode(s: string): string {
  * The plugin's `navigate` page name (`Name/arg/arg`, args positional and possibly URL-encoded) → a router target among
  * the permitted `routes` (from `buildChatRoutes`). The first segment is a route name (case-sensitive); the args are
  * zipped to the route's param keys. Unknown, not permitted or wrong arity → `{error}` (the caller says "I can't open
- * <name>" and does not navigate).
+ * <name>" and does not navigate). Pass `opts.session` to pin an org admin's `OrgDomain` to their own domain.
  */
-export function resolveChatNavigation(pageName: string, routes: readonly ChatRoute[]): ChatNavigation {
+export interface ResolveChatNavigationOptions {
+  /**
+   * The signed-in admin. When given and not a site admin (`@/ rw`), `OrgDomain` opens only the admin's own
+   * organization (`domain` = `session.mainDomain`; any other → unknown).
+   */
+  session?: Pick<SessionLike, 'mainDomain' | 'checkPermission'>
+}
+
+export function resolveChatNavigation(
+  pageName: string,
+  routes: readonly ChatRoute[],
+  opts: ResolveChatNavigationOptions = {},
+): ChatNavigation {
   const raw = String(pageName ?? '').trim().replace(/^#?\/+/, '')
   const segs = raw.split('/')
   while (segs.length > 1 && segs[segs.length - 1] === '') segs.pop()
@@ -111,5 +126,10 @@ export function resolveChatNavigation(pageName: string, routes: readonly ChatRou
   if (candidates.length === 0) return { error: 'unknown', name }
   const route = candidates.find((r) => r.params.length === args.length)
   if (!route || args.some((a) => a === '')) return { error: 'arity', name }
-  return { name: route.name, params: Object.fromEntries(route.params.map((p, i) => [p.name, args[i]!])) }
+  const params: Record<string, string> = Object.fromEntries(route.params.map((p, i) => [p.name, args[i]!]))
+  const s = opts.session
+  if (route.name === 'OrgDomain' && s && !s.checkPermission('@/', 'rw') && params.domain !== s.mainDomain) {
+    return { error: 'unknown', name }
+  }
+  return { name: route.name, params }
 }

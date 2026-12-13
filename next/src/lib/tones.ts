@@ -236,7 +236,9 @@ export interface ToneLookup extends ToneEntry {
 export function lookupTone(map: EnumMap, value: unknown): ToneLookup {
   const s = typeof value === 'string' ? value.trim() : ''
   const key = s.toLowerCase()
-  const hit = key ? (map.entries as Record<string, ToneEntry>)[key] : undefined
+  const entries = map.entries as Record<string, ToneEntry>
+  // Own keys only: "constructor" / "__proto__" must not hit Object.prototype.
+  const hit = key && Object.hasOwn(entries, key) ? entries[key] : undefined
   if (hit) return { ...hit, value: key }
   if (s && map.rawUnknown) return { ...map.unknown, tone: 'neutral', value: null, raw: s }
   return { ...map.unknown, value: null }

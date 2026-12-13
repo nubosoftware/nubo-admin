@@ -80,6 +80,8 @@ describe('usePageContext', () => {
       },
     })
 
+  const OrgPage = Page('OrgPage')
+
   beforeEach(async () => {
     setActivePinia(createPinia())
     router = createRouter({
@@ -88,6 +90,8 @@ describe('usePageContext', () => {
         { path: '/', name: 'Home', component: Page('HomePage') },
         { path: '/Profile/:id', name: 'Profile', component: Page('ProfilePage') },
         { path: '/Groups', name: 'Groups', component: Page('GroupsPage') },
+        { path: '/Org', name: 'Org', component: OrgPage },
+        { path: '/Org/:domain', name: 'OrgDomain', component: OrgPage },
       ],
     })
     await router.push('/')
@@ -122,6 +126,17 @@ describe('usePageContext', () => {
     await router.push('/?tab=2')
     await flushPromises()
     expect(snap().page.sections.main).toBeDefined()
+  })
+  it('re-keys on a replace to a sibling route that reuses the component (Org → OrgDomain)', async () => {
+    await router.push('/Org')
+    mountApp()
+    await flushPromises()
+    expect(snap().page.sections.main).toEqual({ view: 'OrgPage', summary: { n: 0 } })
+    await router.replace('/Org/acme.com')
+    await flushPromises()
+    expect(snap().page.name).toBe('OrgDomain')
+    expect(snap().page.sections.main).toEqual({ view: 'OrgPage', summary: { n: 0 } })
+    expect(usePageContextStore().size()).toBe(1)
   })
   it('getters run only at snapshot time', async () => {
     mountApp()

@@ -203,3 +203,104 @@ describe('adminContext', () => {
     })
   })
 })
+
+describe('M4 review: redaction and size cap', () => {
+  it.each([
+    'passcode', 'pincode', 'pinCode', 'private_key', 'privateKey', 'private-key', 'access_key', 'accessKey', 'ssh-key',
+    'sshKey', 'authorization', 'Authorization', 'bearer', 'bearerToken', 'jwt', 'idJwt', 'salt', 'passwordSalt',
+    'signature', 'mfa', 'mfaCode', 'mfa-code', 'totp', 'totp_secret', 'x-api-key', 'auth-key', 'user-pin', 'otp-code',
+  ])('secret: %s', (k) => expect(isSecretKey(k)).toBe(true))
+  it.each(['sessionId', 'session_id', 'session-id', 'pinned', 'spinner', 'typing', 'email', 'amfa', 'totpage'])('not secret: %s', (k) =>
+    expect(isSecretKey(k)).toBe(false),
+  )
+  it('PII whole-word ip still works with dashes', () => {
+    expect(isPiiKey('client-ip')).toBe('ip')
+    expect(isPiiKey('ip-address')).toBe('ip')
+  })
+  it.each([
+    'Bearer abc.def', 'OAuth 123abc', 'basic dXNlcjpwYXNz', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig-_x',
+    'https://h/x?token=abc', 'a=1&password=x', 'q?api_key=zzz', 'see access_token=abc',
+  ])('secret-looking value is redacted: %s', (v) => {
+    expect(sanitize({ note: v })).toEqual({ note: REDACTED })
+    expect(sanitize([v])).toEqual([REDACTED])
+  })
+  it.each(['Bearer', 'OAuth', 'eyJ only', 'token count', 'password reset requested', 'a.b.c'])('ordinary value kept: %s', (v) =>
+    expect(sanitize({ note: v })).toEqual({ note: v }),
+  )
+  it('route params: secret names and secret-looking values are redacted; at most 10', () => {
+    const params: Record<string, string> = { id: 'abc', token: 'tok', q: 'Bearer xyz' }
+    for (let i = 0; i < 20; i++) params[`p${i}`] = String(i)
+    const ctx = buildChatContext({ ...base, route: { name: 'X', path: '/X', params }, sections: [] })
+    expect(ctx.route.params.id).toBe('abc')
+    expect(ctx.route.params.token).toBe(REDACTED)
+    expect(ctx.route.params.q).toBe(REDACTED)
+    expect(Object.keys(ctx.route.params)).toHaveLength(10)
+  })
+  it('SessionView keeps its sessionId param and section ids', () => {
+    const ctx = buildChatContext({
+      ...base,
+      route: { name: 'SessionView', path: '/SessionView/3f2a', params: { id: '3f2a' } },
+      sections: [sec('session', { sessionId: '3f2a-11' })],
+    })
+    expect(ctx.route.params.id).toBe('3f2a')
+    expect((ctx.page.sections.session as Any).sessionId).toBe('3f2a-11')
+  })
+  it('admin.perms capped at 50', () => {
+    const perms = Array.from({ length: 200 }, (_, i) => `/p${i} r`)
+    const ctx = buildChatContext({ ...base, admin: { siteAdmin: false, perms }, sections: [] })
+    expect(ctx.admin.perms).toHaveLength(50)
+  })
+  it('200 long perms + big catalogue: the result is ≤ 16 KB (perms and routes dropped last, truncated)', () => {
+    const perms = Array.from({ length: 200 }, (_, i) => `/${String(i).padStart(3, '0')}${'x'.repeat(400)} rw`)
+    const routes = Array.from({ length: 100 }, (_, i) => ({ name: `R${i}`, description: 'd'.repeat(200) }))
+    const params = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`p${i}`, 'v'.repeat(400)]))
+    const ctx = buildChatContext({
+      ...base,
+      route: { name: 'X', path: '/X', params },
+      admin: { siteAdmin: true, perms },
+      routes,
+      sections: [sec('a', { s: 'x'.repeat(200) })],
+    })
+    expect(jsonBytes(ctx)).toBeLessThanOrEqual(CONTEXT_MAX_BYTES)
+    expect(ctx.truncated).toBe(true)
+    expect(ctx.admin.perms).toEqual([])
+    expect(ctx.routes).toEqual([])
+  })
+  it('Sets are capped like arrays and report their size', () => {
+    const out = sanitize({ s: new Set(Array.from({ length: 30 }, (_, i) => i)) }) as Any
+    expect(out.s).toHaveLength(20)
+    expect(out.sTotal).toBe(30)
+  })
+})
+
+describe('M4 review: phone whole word, value-level IP scrub', () => {
+  it.each(['phone', 'phoneNumber', 'mobile_phone', 'mobile-phone', 'msisdn', 'userMsisdn', 'PHONE', 'telephoneNumber'])('pii phone: %s', (k) =>
+    expect(isPiiKey(k)).toBe('phone'),
+  )
+  it.each(['iPhone', 'iphone', 'iphones', 'iPhones', 'iPhoneCount', 'headphones'])('not phone: %s', (k) => expect(isPiiKey(k)).toBe(null))
+  it('an iPhone device count is kept', () => {
+    expect(sanitize({ summary: { iPhone: 3, android: 2 } })).toEqual({ summary: { iPhone: 3, android: 2 } })
+  })
+  it.each([
+    ['logged in from 1.2.3.4', 'logged in from [ip]'],
+    ['10.0.0.1 and 192.168.1.255.', '[ip] and [ip].'],
+    ['peer 2001:db8:85a3:0:0:8a2e:370:7334 up', 'peer [ip] up'],
+    ['peer 2001:db8::1 up', 'peer [ip] up'],
+    ['loopback ::1', 'loopback [ip]'],
+    ['fe80::1ff:fe23:4567:890a%eth0', '[ip]%eth0'],
+  ])('IP in free text scrubbed: %s', (v, want) => {
+    expect(sanitize({ info: v })).toEqual({ info: want })
+    expect(sanitize([v])).toEqual([want])
+  })
+  it.each([
+    'client 3.2.176.1.5 build', 'v1.2.3.4', 'version 1.2.3.4', 'Version 10.0.0.1', '999.1.1.1', '1.2.3', 'at 10:30:00',
+    'std::vector', '1.2.3.4.5',
+  ])('not an IP: %s', (v) => expect(sanitize({ info: v })).toEqual({ info: v }))
+  it("allowPii 'ip' keeps addresses in values", () => {
+    expect(sanitize({ info: 'from 1.2.3.4' }, { allowPii: ['ip'] })).toEqual({ info: 'from 1.2.3.4' })
+  })
+  it('the scrub applies inside sections (build path)', () => {
+    const ctx = buildChatContext({ ...base, sections: [sec('ev', { last: 'login from 8.8.8.8' })] })
+    expect((ctx.page.sections.ev as Any).last).toBe('login from [ip]')
+  })
+})

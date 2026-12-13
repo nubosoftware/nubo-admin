@@ -113,3 +113,12 @@ describe('hashTone / toneClass', () => {
     }
   })
 })
+
+describe('lookupTone: own keys only', () => {
+  it.each(['constructor', '__proto__', 'toString', 'hasOwnProperty'])('%s → unknown', (v) => {
+    const r = lookupTone(severityTones, v)
+    expect(r.value).toBeNull()
+    expect(r.labelKey).toBe('enum-unknown')
+    expect(lookupTone(registryCategoryTones, v)).toMatchObject({ value: null, raw: v })
+  })
+})

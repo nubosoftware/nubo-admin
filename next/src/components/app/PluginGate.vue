@@ -7,24 +7,41 @@ import EmptyState from '@/components/app/EmptyState.vue'
 import { useSessionStore } from '@/stores/session'
 
 /**
- * Page wrapper for plugin pages. In order: the plugin is not in `session.activePlugins` → "<name> is not enabled on
- * this server" (the slot is never created, so no query inside it runs); `error` with HTTP 404 → the same state (the
- * plugin answered nothing: inactive or unloaded); HTTP 403 → no permission. Anything else renders the slot.
+ * Page wrapper for plugin pages. In order: `requireSiteAdmin` and the admin lacks `@/ rw` (the menu's SessionMonitor
+ * predicate) → no permission; the plugin is not in `session.activePlugins` → "<name> is not enabled on this server"
+ * (in both cases the slot is never created, so no query inside it runs); `error` with HTTP 404 whose body is not a
+ * JSON `{error}` → the same not-enabled state (core's text/plain "404 Not Found": the plugin is inactive or unloaded;
+ * the plugin's own 404s, e.g. `{error: 'Session not found'}`, render the slot so the page shows its not-found);
+ * HTTP 403 → no permission. Anything else renders the slot.
  *
  * Contract (as EnterpriseGate): a page query whose error is passed in as `error` runs outside the gate, so it must be
  * `enabled` only when `session.activePlugins.includes(plugin)`.
  */
 const props = withDefaults(
-  defineProps<{ plugin: string; displayName?: string; error?: unknown; description?: string; dataTest?: string }>(),
-  { displayName: undefined, error: undefined, description: undefined, dataTest: 'plugin-gate' },
+  defineProps<{
+    plugin: string
+    displayName?: string
+    error?: unknown
+    description?: string
+    dataTest?: string
+    /** Site-admin-only page (`@/ rw`, as the menu's SessionMonitor entry). */
+    requireSiteAdmin?: boolean
+  }>(),
+  { displayName: undefined, error: undefined, description: undefined, dataTest: 'plugin-gate', requireSiteAdmin: false },
 )
 const { t } = useI18n()
 const session = useSessionStore()
 
 const status = computed(() => (axios.isAxiosError(props.error) ? props.error.response?.status : undefined))
+/** The plugin's own error replies are JSON `{error}`; core's inactive-plugin 404 is text. */
+const pluginReply = computed(() => {
+  const data: unknown = axios.isAxiosError(props.error) ? props.error.response?.data : undefined
+  return !!data && typeof data === 'object' && 'error' in data
+})
 const state = computed<'inactive' | 'forbidden' | null>(() => {
+  if (props.requireSiteAdmin && !session.checkPermission('@/', 'rw')) return 'forbidden'
   if (!session.activePlugins.includes(props.plugin)) return 'inactive'
-  if (status.value === 404) return 'inactive'
+  if (status.value === 404 && !pluginReply.value) return 'inactive'
   if (status.value === 403) return 'forbidden'
   return null
 })

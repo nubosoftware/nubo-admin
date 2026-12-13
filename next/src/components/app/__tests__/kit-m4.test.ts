@@ -122,6 +122,11 @@ describe('Meter', () => {
     expect(w.text()).toBe('N/A')
     expect(w.find('[data-test="m-bar"]').exists()).toBe(false)
   })
+  it('accepts numeric strings; non-numeric strings → N/A', () => {
+    expect(mount(Meter, { props: { value: '85', dataTest: 'm' }, ...g }).find('[data-test="m-label"]').text()).toBe('85%')
+    expect(mount(Meter, { props: { value: ' 72.5 ', dataTest: 'm' }, ...g }).find('[data-test="m-bar"]').attributes('style')).toContain('width: 72.5%')
+    for (const v of ['abc', '', ' ']) expect(mount(Meter, { props: { value: v, dataTest: 'm' }, ...g }).text()).toBe('N/A')
+  })
   it('can hide the label', () => {
     expect(mount(Meter, { props: { value: 50, showLabel: false, dataTest: 'm' }, ...g }).find('[data-test="m-label"]').exists()).toBe(false)
   })
