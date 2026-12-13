@@ -42,12 +42,14 @@ const id = computed(() => {
   return String((Array.isArray(p) ? p[0] : p) ?? '')
 })
 const pluginOn = computed(() => session.activePlugins.includes(PLUGIN))
+// Same predicate as PluginGate's `require-site-admin`: nothing is fetched or shown for a non-site-admin.
+const canView = computed(() => pluginOn.value && session.checkPermission('@/', 'rw'))
 
 const query = useQuery({
-  queryKey: computed(() => ['memsy-session', id.value]),
+  queryKey: computed(() => ['memsy-session', session.mainDomain, id.value]),
   queryFn: () => getSession(id.value),
-  // PluginGate contract: never runs without the plugin.
-  enabled: computed(() => pluginOn.value && !!id.value),
+  // PluginGate contract: never runs without the plugin (or for a non-site-admin).
+  enabled: computed(() => canView.value && !!id.value),
 })
 const detail = computed(() => query.data.value ?? null)
 
@@ -67,7 +69,7 @@ const errorMessage = computed(() => errText(query.error.value, t('Could not load
 const analysis = computed(() => parseAnalysis(detail.value?.metadata))
 const frames = computed(() => extractFrames(detail.value?.actions))
 const processing = computed(() => extractProcessing(detail.value?.processing_results))
-const title = computed(() => (detail.value ? sessionTitle(detail.value, analysis.value) || t('Session') : t('Session')))
+const title = computed(() => (canView.value && detail.value ? sessionTitle(detail.value, analysis.value) || t('Session') : t('Session')))
 const ongoing = computed(() => ['active', 'processing'].includes(String(detail.value?.status ?? '').toLowerCase()))
 
 const index = ref(0)
@@ -95,7 +97,7 @@ const sev = (v: unknown) => str(v).toLowerCase() || 'unknown'
 usePageContext(
   'session',
   (): PageContextSection | undefined => {
-    if (!pluginOn.value) return undefined
+    if (!canView.value) return undefined
     if (errorKind.value) {
       const error = errorKind.value === 'other' ? errorMessage.value : errorKind.value
       return { view: 'error', summary: { id: id.value }, error }
@@ -129,7 +131,7 @@ usePageContext(
 usePageContext(
   'playback',
   (): PageContextSection | undefined => {
-    if (!frames.value.length) return undefined
+    if (!canView.value || !frames.value.length) return undefined
     const active = visibleProcessing(processing.value, currentTs.value)
       .filter((r) => r.active)
       .slice(0, 5)
@@ -155,7 +157,7 @@ usePageContext(
     <PageHeader :title="title">
       <template #actions>
         <Button
-          v-if="detail && ongoing"
+          v-if="canView && detail && ongoing"
           variant="outline"
           size="sm"
           :disabled="query.isFetching.value"

@@ -1,7 +1,6 @@
 import { computed, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { keepPreviousData, useQuery } from '@tanstack/vue-query'
-import { toast } from 'vue-sonner'
 import { errText, httpStatus } from '@/lib/httpError'
 import type { TableState } from '@/lib/tableQuery'
 import { usePageContext } from '@/composables/usePageContext'
@@ -21,8 +20,6 @@ import {
   type QueryOf,
 } from './state'
 
-const TOAST = { duration: 2000 }
-
 export interface FindingsReply<R> {
   rows: R[]
   count: number
@@ -31,7 +28,7 @@ export interface FindingsReply<R> {
 /**
  * The shared mechanics of a findings tab (inv §3A–3D): one vue-query per state change (query key = options, filters,
  * range; ruling 3.8-4/9), range bounds computed at fetch time, page → 1 on any filter change, a restored page past the
- * end clamped, errors as an in-tab line + one toast (plugin 403/404 go to the PluginGate), and the tab's chat context.
+ * end clamped, errors as an in-tab alert only, as Session Monitor (plugin 403/404 go to the PluginGate), no stale rows under an error, and the tab's chat context.
  */
 export function useFindings<K extends FindingTab, R extends { id: string | number }>(opts: {
   tab: K
@@ -84,18 +81,9 @@ export function useFindings<K extends FindingTab, R extends { id: string | numbe
     if (!e || gateError.value) return ''
     return errText(e, t(opts.errorKey))
   })
-  let lastResult = 0
-  watch(
-    () => query.errorUpdatedAt.value,
-    (at) => {
-      if (at <= lastResult) return
-      lastResult = at
-      if (errorText.value) toast.error(errorText.value, TOAST)
-    },
-  )
-
-  const rows = computed<R[]>(() => query.data.value?.rows ?? [])
-  const total = computed(() => query.data.value?.count ?? 0)
+  // A failed load shows nothing under the error (never the previous filter's or the last good fetch's rows).
+  const rows = computed<R[]>(() => (query.error.value ? [] : (query.data.value?.rows ?? [])))
+  const total = computed(() => (query.error.value ? 0 : (query.data.value?.count ?? 0)))
 
   watch(
     () => (query.data.value && !query.isPlaceholderData.value ? total.value : undefined),

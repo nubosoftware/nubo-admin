@@ -68,14 +68,14 @@ function httpError(status: number, data: unknown = '') {
 }
 
 let w: VueWrapper | undefined
-async function mountPage({ plugin = true } = {}) {
+async function mountPage({ plugin = true, perms = { '@/': 'rw' } as Record<string, string> } = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const s = useSessionStore()
   s.isAuthenticated = true
   s.mainDomain = 'nubo0.com'
   s.email = 'admin@nubo0.com'
-  s.permissions = { '@/': 'rw' }
+  s.permissions = perms
   s.activePlugins = plugin ? ['session-monitor'] : []
   w = mount(AiUsagePage, {
     attachTo: document.body,
@@ -124,6 +124,13 @@ describe('shell', () => {
   it('without the plugin: EmptyState, no API calls', async () => {
     await mountPage({ plugin: false })
     expect($('[data-test="ai-usage-gate-inactive"]')).not.toBeNull()
+    expect($('[data-test="ai-tab"]')).toBeNull()
+    expect(h.post).not.toHaveBeenCalled()
+  })
+
+  it('a non-site-admin: the forbidden state and no API calls (not even the service names)', async () => {
+    await mountPage({ perms: { '/': 'rw' } })
+    expect($('[data-test="ai-usage-gate-forbidden"]')).not.toBeNull()
     expect($('[data-test="ai-tab"]')).toBeNull()
     expect(h.post).not.toHaveBeenCalled()
   })
@@ -273,20 +280,46 @@ describe('sessions tab', () => {
     expect(saveBlob).toHaveBeenCalledTimes(2)
   })
 
-  it('a server error shows the plugin {error} text with Retry and a toast; a 404 → the plugin EmptyState', async () => {
+  it('a server error shows the plugin {error} text with Retry in the tab only (no toast); a 404 → the plugin EmptyState', async () => {
     h.post.mockImplementation(async (url: string, body: Record<string, unknown>) => {
       if (url === 'api/ai-usage-sessions') throw httpError(500, { error: 'table missing' })
       return reply(url, body)
     })
     await mountPage()
     expect($('[data-test="ai-sessions-error"]')?.textContent).toContain('table missing')
-    expect(toastError).toHaveBeenCalledWith('table missing', expect.anything())
+    expect(toastError).not.toHaveBeenCalled()
     h.post.mockImplementation(async (url: string, body: Record<string, unknown>) => {
       if (url === 'api/ai-usage-sessions') throw httpError(404)
       return reply(url, body)
     })
     await click('[data-test="ai-sessions-error-retry"]')
     expect($('[data-test="ai-sessions-gate-inactive"]')).not.toBeNull()
+  })
+})
+
+describe('findings errors (M1)', () => {
+  it('a failed load (new filter or Refresh) shows no stale rows and total 0', async () => {
+    await mountPage()
+    expect($$('[data-test="ai-sessions-row"]').length).toBeGreaterThan(0)
+    h.post.mockImplementation(async (url: string, body: Record<string, unknown>) => {
+      if (url === 'api/ai-usage-sessions') throw httpError(500, { error: 'boom' })
+      return reply(url, body)
+    })
+    await select('[data-test="ai-sessions-filter-risk"]', 'high')
+    expect($('[data-test="ai-sessions-error"]')?.textContent).toContain('boom')
+    expect($$('[data-test="ai-sessions-row"]')).toHaveLength(0)
+    await select('[data-test="ai-sessions-filter-risk"]', '')
+    h.post.mockImplementation(async (url: string, body: Record<string, unknown>) => reply(url, body))
+    await click('[data-test="ai-sessions-refresh"]')
+    expect($$('[data-test="ai-sessions-row"]').length).toBeGreaterThan(0)
+    h.post.mockImplementation(async (url: string, body: Record<string, unknown>) => {
+      if (url === 'api/ai-usage-sessions') throw httpError(500, { error: 'boom' })
+      return reply(url, body)
+    })
+    await click('[data-test="ai-sessions-refresh"]')
+    expect($('[data-test="ai-sessions-error"]')?.textContent).toContain('boom')
+    expect($$('[data-test="ai-sessions-row"]')).toHaveLength(0)
+    expect(JSON.stringify(usePageContextStore().snapshot(h.route as never, { org: { mainDomain: 'nubo0.com', orgName: 'Org' }, admin: { siteAdmin: true, perms: [] }, routes: [] }).page.sections)).toContain('"total":0')
   })
 })
 

@@ -309,6 +309,16 @@ describe('auth keys (ruling B4)', () => {
     expect(api.listSessions).not.toHaveBeenCalled()
     expect(api.listKeys).not.toHaveBeenCalled()
   })
+  it('without @/ rw, whichever tab was saved: no tab request at all', async () => {
+    for (const tab of [0, 1, 2, 3]) {
+      localStorage.setItem('page_data_SessionMonitorList', JSON.stringify({ tab }))
+      await mountPage({ write: false })
+      expect($('session-monitor-gate-forbidden')).not.toBeNull()
+      w!.unmount()
+      w = undefined
+    }
+    for (const m of [api.listSessions, api.listKeys, api.listAlerts, api.getSettings, listProfiles]) expect(m).not.toHaveBeenCalled()
+  })
   it('keys never in the chat context', async () => {
     await mountPage()
     await click('sm-tab-keys')

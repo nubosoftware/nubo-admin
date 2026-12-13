@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { AxiosError, AxiosHeaders } from 'axios'
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 
 const h = vi.hoisted(() => ({
   get: vi.fn(),
@@ -35,13 +36,17 @@ const click = async (sel: string) => {
 const axiosErr = (status: number, data: object) =>
   new AxiosError('x', 'ERR', undefined, undefined, { status, data, statusText: '', headers: {}, config: { headers: new AxiosHeaders() } })
 
+let queryClient: QueryClient
 function setup(perms: Record<string, string> = { '/': 'rw' }) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const s = useSessionStore()
   s.isAuthenticated = true
   s.permissions = perms
-  return mount(AiSettingsTab, { attachTo: document.body, global: { plugins: [pinia, i18n] } })
+  s.mainDomain = 'nubo0.com'
+  s.activePlugins = ['session-monitor']
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return mount(AiSettingsTab, { attachTo: document.body, global: { plugins: [pinia, i18n, [VueQueryPlugin, { queryClient }]] } })
 }
 const checked = (sel: string) => q(sel)!.getAttribute('data-state') === 'checked'
 
@@ -120,11 +125,38 @@ describe('AiSettingsTab', () => {
     }))
     expect(h.put).not.toHaveBeenCalled()
     h.confirm.mockResolvedValueOnce(true)
+    // the server then returns the defaults (the save invalidates the settings query)
+    h.get.mockResolvedValue({ domain: 'nubo0.com', aiMonitoringEnabled: 1, dynamicServiceLearning: 1, aiAnalysisCustomInstructions: '' })
     await click('ai-settings-reset')
     expect(h.put).toHaveBeenCalledWith(URL, { aiMonitoringEnabled: true, dynamicServiceLearning: true, aiAnalysisCustomInstructions: '' })
     expect(checked('ai-settings-learning')).toBe(true)
     expect((q('ai-settings-instructions') as HTMLTextAreaElement).value).toBe('')
     expect(h.success).toHaveBeenCalledWith('Settings reset to default values', expect.anything())
+  })
+
+  it('a plugin 403 on load → the permission EmptyState; a core 404 → not enabled', async () => {
+    h.get.mockRejectedValueOnce(axiosErr(403, { error: 'Forbidden' }))
+    setup()
+    await flushPromises()
+    expect(q('ai-settings-gate-forbidden')).not.toBeNull()
+    expect(q('ai-settings-card')).toBeNull()
+    document.body.innerHTML = ''
+    h.get.mockRejectedValueOnce(new AxiosError('x', 'ERR', undefined, undefined, {
+      status: 404, data: '404 Not Found', statusText: '', headers: {}, config: { headers: new AxiosHeaders() },
+    }))
+    setup()
+    await flushPromises()
+    expect(q('ai-settings-gate-inactive')).not.toBeNull()
+  })
+
+  it('cached per org; a save invalidates the settings query (it loads again)', async () => {
+    setup()
+    await flushPromises()
+    const keys = queryClient.getQueryCache().getAll().map((x) => x.queryKey)
+    expect(keys).toContainEqual(['aiUsage', 'settings', 'nubo0.com'])
+    expect(h.get).toHaveBeenCalledTimes(1)
+    await click('ai-settings-save')
+    expect(h.get).toHaveBeenCalledTimes(2)
   })
 
   it('without / w: no Save or Reset, inputs disabled', async () => {
