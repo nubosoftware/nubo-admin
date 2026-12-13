@@ -304,3 +304,36 @@ describe('M4 review: phone whole word, value-level IP scrub', () => {
     expect((ctx.page.sections.ev as Any).last).toBe('login from [ip]')
   })
 })
+
+describe('M4 review: free-text IMEIs and phone numbers', () => {
+  const s = (info: string, allowPii?: ('imei' | 'ip' | 'phone')[]) => (sanitize({ info }, { allowPii }) as Any).info
+
+  it('masks 14–16 digit runs as [imei] and phone numbers (≥ 9 digits) as [phone]', () => {
+    expect(s('device 356938035643809 enrolled')).toBe('device [imei] enrolled')
+    expect(s('IMEI:35693803564380')).toBe('IMEI:[imei]')
+    expect(s('call +972-54-123-4567 now')).toBe('call [phone] now')
+    expect(s('call (054) 123 4567')).toBe('call [phone]')
+    expect(s('sms to 0541234567.')).toBe('sms to [phone].')
+    expect(s('+1 (555) 010-9999 and +44 20 7946 0958')).toBe('[phone] and [phone]')
+  })
+
+  it('section allowPii keeps them', () => {
+    expect(s('device 356938035643809', ['imei'])).toBe('device 356938035643809')
+    expect(s('call +972-54-123-4567', ['phone'])).toBe('call +972-54-123-4567')
+    expect(s('device 356938035643809 call 0541234567', ['phone'])).toBe('device [imei] call 0541234567')
+  })
+
+  it('leaves timestamps, versions, UUIDs, hex ids and short numbers alone', () => {
+    for (const v of [
+      '2026-12-13T10:00:00.000Z',
+      '2026-12-13 10:00:00',
+      'from 2026-12-01 - 2026-12-13',
+      'client 3.2.176.1.5 build 10.2.176.1234',
+      'session 123e4567-e89b-12d3-a456-426614174000',
+      'id 550e8400-e29b-41d4-a716-446655440000 and 507f1f77bcf86cd799439011',
+      'ext 1234 or 12345678',
+      'row abcdef1234567890',
+      '1h 2m 3s',
+    ]) expect(s(v), v).toBe(v)
+  })
+})
