@@ -22,6 +22,8 @@ import AppPage from '../AppPage.vue'
 import ConfirmDialog from '@/components/app/ConfirmDialog.vue'
 import ActionDialog from '@/components/app/ActionDialog.vue'
 import { useSessionStore } from '@/stores/session'
+import { usePageContextStore } from '@/stores/pageContext'
+import { contextSections, expectNoPii } from '@/pages/__tests__/pageContextTestUtils'
 
 enableAutoUnmount(afterEach)
 const q = (s: string) => document.querySelector<HTMLElement>(`[data-test="${s}"]`)
@@ -242,5 +244,41 @@ describe('Groups tab', () => {
     await click('app-group-remove')
     await confirmUninstall()
     expect(h.uninstallAppFromGroup).toHaveBeenCalledWith('com.a', 'Devs', '')
+  })
+})
+
+describe('App chat context', () => {
+  it('page + details sections; unregistered on unmount', async () => {
+    const w = await mountPage()
+    const secs = contextSections(h.route)
+    expect(secs.page).toEqual({
+      view: 'details',
+      tab: 'details',
+      summary: {
+        packageName: 'com.a', appName: 'Alpha', versionName: '1.2', versionCode: 7, displayProtocol: 2, baseImageApp: true,
+        totalProfiles: 9, loaded: true, notFound: false, canEdit: true, canInstall: true,
+      },
+    })
+    expect(secs.details.summary).toEqual({ appSummary: 'S', categories: 'c1,c2', description: 'D', canEdit: true })
+    expect(secs.profiles).toBeUndefined()
+    expectNoPii(secs)
+    w.unmount()
+    expect(usePageContextStore().size()).toBe(0)
+  })
+
+  it('profiles and groups tab sections', async () => {
+    await mountPage()
+    await click('app-tab-profiles')
+    let secs = contextSections(h.route)
+    expect(secs.page.tab).toBe('profiles')
+    expect(secs.details).toBeUndefined()
+    expect(secs.profiles.items).toEqual({ kind: 'installedProfile', total: 1, sample: [{ email: 'bob@nubo0.com', firstName: 'Bob', lastName: 'Lee' }] })
+    await click('app-tab-groups')
+    secs = contextSections(h.route)
+    expect(secs.profiles).toBeUndefined()
+    expect(secs.groups.items.sample).toEqual([
+      { name: 'Devs', adDomain: null, type: 'Manual' },
+      { name: 'All', adDomain: null, type: 'Automatic' },
+    ])
   })
 })

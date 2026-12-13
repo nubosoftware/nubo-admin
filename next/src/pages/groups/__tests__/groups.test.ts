@@ -30,6 +30,8 @@ import PickProfilesDialog from '@/components/app/PickProfilesDialog.vue'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { usePageContextStore } from '@/stores/pageContext'
+import { contextSections, expectNoPii } from '@/pages/__tests__/pageContextTestUtils'
 
 enableAutoUnmount(afterEach)
 const ok = (o: object = {}) => ({ status: '1', ...o })
@@ -376,6 +378,55 @@ describe('PickProfilesDialog', () => {
     await flushPromises()
     body('addprofiles-assign')!.click()
     expect(w.emitted('confirm')![0]).toEqual([['a@nubo0.com']])
+    w.unmount()
+  })
+})
+
+describe('Groups chat context', () => {
+  it('GroupsPage: counts, groups and search; unregistered on unmount', async () => {
+    h.get.mockResolvedValue(ok({ groups: [
+      { groupName: 'All', adDomain: '' },
+      { groupName: 'Sales', adDomain: '' },
+      { groupName: 'Sales/EU', adDomain: 'corp.local' },
+    ] }))
+    const w = mountPage(GroupsPage, setup())
+    await flushPromises()
+    await w.find('[data-test="groups-search"]').setValue('corp')
+    await new Promise((r) => setTimeout(r, 350))
+    const sec = contextSections(h.route).page
+    expect(sec.view).toBe('list')
+    expect(sec.summary).toEqual({ count: 3, adGroups: 1, manualGroups: 2, canCreate: true, canDelete: true })
+    expect(sec.items.sample[2]).toEqual({ name: 'Sales/EU', adDomain: 'corp.local', type: 'Active Directory' })
+    expect(sec.filters).toEqual({ search: 'corp' })
+    expectNoPii(sec)
+    w.unmount()
+    expect(usePageContextStore().size()).toBe(0)
+  })
+
+  it('GroupPage: group, members, selection; dialog section only while the picker is open', async () => {
+    h.get.mockResolvedValue(ok({ profiles: people }))
+    h.post.mockResolvedValue(ok({ profiles: people, totalItems: 2 }))
+    const w = mountPage(GroupPage, setup({ groupName: 'Sales' }))
+    await flushPromises()
+    let secs = contextSections(h.route)
+    expect(secs.page.view).toBe('details')
+    expect(secs.page.summary).toEqual({ groupName: 'Sales', adDomain: null, type: 'Manual', isReadOnly: false, memberCount: 2, canModify: true })
+    expect(secs.page.items.sample).toEqual(people)
+    expect(secs.dialog).toBeUndefined()
+    await w.find('[data-test="group-add-profiles"]').trigger('click')
+    await flushPromises()
+    secs = contextSections(h.route)
+    expect(secs.dialog).toEqual({ view: 'addProfiles', summary: { groupName: 'Sales', isNewGroup: false, existingMembers: 2, saving: false } })
+    expectNoPii(secs)
+    w.unmount()
+    expect(usePageContextStore().size()).toBe(0)
+  })
+
+  it('GroupPage new: view new', async () => {
+    h.get.mockResolvedValue(ok({ groups: [] }))
+    const w = mountPage(GroupPage, setup())
+    await flushPromises()
+    expect(contextSections(h.route).page.view).toBe('new')
     w.unmount()
   })
 })

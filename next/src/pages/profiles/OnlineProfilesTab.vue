@@ -6,6 +6,7 @@ import type { ColumnDef } from '@tanstack/vue-table'
 import DataTable from '@/components/app/DataTable.vue'
 import { listOnlineProfiles, type OnlineProfile } from '@/api/profiles'
 import type { TableState } from '@/lib/tableQuery'
+import { usePageContext } from '@/composables/usePageContext'
 import { CLIENT_SIZES, fromTableState, toTableState, type Opts } from './state'
 
 type Device = NonNullable<OnlineProfile['user_devices']>[number]
@@ -18,6 +19,21 @@ const router = useRouter()
 const rows = ref<OnlineProfile[]>([])
 const loading = ref(false)
 const state = computed(() => toTableState(options.value))
+
+// Chat context: who is online (name, email, device count; no device ids).
+usePageContext('online', () => ({
+  view: 'list',
+  summary: { total: rows.value.length },
+  items: {
+    kind: 'onlineProfile',
+    total: rows.value.length,
+    sample: rows.value.map((r) => ({
+      name: `${r.firstname ?? ''} ${r.lastname ?? ''}`.trim(),
+      email: r.email,
+      deviceCount: r.user_devices?.length ?? 0,
+    })),
+  },
+}))
 
 // Loaded when the tab is selected (it is mounted then); no auto-refresh (inv §2.3).
 onMounted(async () => {

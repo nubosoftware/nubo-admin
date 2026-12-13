@@ -12,8 +12,9 @@ import { errText } from '@/lib/httpError'
 import { downloadLogFile, listLogFiles, type LogFile } from '@/api/logs'
 import { downloadBlob } from '@/lib/download'
 import { formatDateTime } from '@/lib/format'
-import type { TableState } from '@/lib/tableQuery'
-import { CLIENT_SIZES, fromTableState, toTableState, type Opts } from './state'
+import { fromTableState, toTableState, type Opts, type TableState } from '@/lib/tableQuery'
+import { CLIENT_SIZES } from './state'
+import { usePageContext } from '@/composables/usePageContext'
 
 const options = defineModel<Opts>('options', { required: true })
 const { t } = useI18n()
@@ -29,6 +30,21 @@ const error = computed(() => {
   if (!d || Number(d.status) === 1 || Number(d.status) === 2) return ''
   return d.message || `${t('Error')}: ${d.status}`
 })
+
+// Chat context: file count and the 5 most recently modified files (no new fetch).
+usePageContext('files', () => ({
+  view: 'logs',
+  summary: { total: files.value.length, downloadDisabled: disabled.value },
+  items: {
+    kind: 'logFile',
+    total: files.value.length,
+    sample: [...files.value]
+      .sort((a, b) => String(b.lastModified ?? '').localeCompare(String(a.lastModified ?? '')))
+      .slice(0, 5)
+      .map((f) => ({ path: f.path, size: f.sizeStr, lastModified: f.lastModified })),
+  },
+  ...(error.value ? { error: error.value } : {}),
+}))
 
 async function download(f: LogFile) {
   try {

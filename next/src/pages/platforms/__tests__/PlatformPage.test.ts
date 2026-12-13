@@ -21,6 +21,8 @@ vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 import PlatformPage from '@/pages/platforms/PlatformPage.vue'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
+import { usePageContextStore } from '@/stores/pageContext'
+import { contextSections, expectNoPii } from '@/pages/__tests__/pageContextTestUtils'
 import { toast } from 'vue-sonner'
 
 let server: Record<string, unknown>
@@ -178,5 +180,21 @@ describe('PlatformPage', () => {
     await flushPromises()
     expect(q('platform-denied').exists()).toBe(false)
     expect(q('platform-header').text()).toContain('7')
+  })
+})
+
+describe('Platform chat context', () => {
+  it('metrics and sessions {email, deviceName}; no IP, IMEI or vm fields; unregistered on unmount', async () => {
+    await mountPage()
+    const sec = contextSections(h.route).page
+    expect(sec.view).toBe('details')
+    expect(sec.summary).toMatchObject({
+      platID: '7', loaded: true, status: 'running', type: 'emulator', cpuLoad: 5, memTotal: 4096, memAvailable: 2048, memActive: 1024,
+      createdSessions: 5, sessionCount: 1, canEndSession: true,
+    })
+    expect(sec.items).toEqual({ kind: 'session', total: 1, sample: [{ email: 'a@b.c', deviceName: 'Pix' }] })
+    expectNoPii(sec, ['10.0.0.7', '1.2.3.4', 'IM1', 'vm1'])
+    w.unmount()
+    expect(usePageContextStore().size()).toBe(0)
   })
 })

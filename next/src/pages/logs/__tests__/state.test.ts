@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { sanitizeOpts } from '@/lib/tableQuery'
 import {
   CATEGORY_ICONS,
   SYSLOG_ALL,
@@ -8,7 +9,6 @@ import {
   exportPayload,
   levelLabelKey,
   levelTone,
-  sanitizeOpts,
   sanitizePageData,
   syslogLevel,
   tabOf,

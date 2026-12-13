@@ -57,3 +57,53 @@ export function dateTimeSeconds(v?: string | number | Date | null): string {
   const d = typeof v === 'string' ? parseISO(v) : new Date(v)
   return isValid(d) ? format(d, 'PP pp') : String(v)
 }
+
+// ---- shared by the M4 pages (Session Monitor, Session View, AI Usage) and Logs --------------------------------------
+
+/** `fmt` (date-fns) of an ISO time; missing → ''; invalid → the raw value. */
+export function fmtTime(v: string | null | undefined, fmt = 'PPp'): string {
+  if (!v) return ''
+  const d = parseISO(v)
+  return isValid(d) ? format(d, fmt) : v
+}
+
+/** An ISO time or epoch ms (number or digit string) → ms; NaN when missing or invalid. */
+function timeMs(v: unknown): number {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : NaN
+  if (typeof v !== 'string' || !v.trim()) return NaN
+  const s = v.trim()
+  if (/^\d+$/.test(s)) return Number(s)
+  const d = parseISO(s)
+  return isValid(d) ? d.getTime() : NaN
+}
+
+/** Whole seconds (rounded, ≥ 0) from `start` to `end`; null when either is missing or invalid. */
+export function durationSecondsBetween(start: unknown, end: unknown): number | null {
+  const a = timeMs(start)
+  const b = timeMs(end)
+  if (Number.isNaN(a) || Number.isNaN(b)) return null
+  return Math.max(0, Math.round((b - a) / 1000))
+}
+
+type Translate = (key: string, params?: Record<string, unknown>) => string
+
+/**
+ * "1h 2m 3s" / "2m 3s" / "3s" (`sm-duration-*`). `missing` (default '') for a null duration, e.g. "In progress" or
+ * "N/A"; `zero`, when given, for 0 s (e.g. "< 1 sec"). Both are already translated by the caller.
+ */
+export function formatDuration(sec: number | null, t: Translate, texts: { missing?: string; zero?: string } = {}): string {
+  if (sec === null) return texts.missing ?? ''
+  if (sec <= 0 && texts.zero !== undefined) return texts.zero
+  const h = Math.floor(sec / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  const s = sec % 60
+  if (h) return t('sm-duration-hms', { h, m, s })
+  if (m) return t('sm-duration-ms', { m, s })
+  return t('sm-duration-s', { s })
+}
+
+/** A DB boolean as MySQL / the plugins return it (`true`/`1`/`'1'`/`'true'`) → boolean; missing (`undefined`/`null`/`''`) → `dflt`. */
+export function dbBool(v: unknown, dflt = false): boolean {
+  if (v === undefined || v === null || v === '') return dflt
+  return v === true || v === 1 || v === '1' || v === 'true'
+}

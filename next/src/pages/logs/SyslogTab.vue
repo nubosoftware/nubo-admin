@@ -12,16 +12,15 @@ import DataTable from '@/components/app/DataTable.vue'
 import { useDebouncedSearch } from '@/composables/useDebouncedSearch'
 import { getLogFilters, querySyslog, type LogRow } from '@/api/logs'
 import { formatDateTime } from '@/lib/format'
-import type { TableState } from '@/lib/tableQuery'
 import FilterSelect from './FilterSelect.vue'
+import { usePageContext } from '@/composables/usePageContext'
+import { fromTableState, toTableState, type TableState } from '@/lib/tableQuery'
 import {
   SYSLOG_ALL,
   SYSLOG_LEVELS,
   SYSLOG_SIZES,
   TONE_CLASS,
-  fromTableState,
   syslogLevel,
-  toTableState,
   type LogsPageData,
   type SyslogLevel,
 } from './state'
@@ -86,6 +85,22 @@ const error = computed(() => {
   const d = query.data.value
   if (d && Number(d.status) !== 1) return t('Failed to load logs', { status: d.status })
   return ''
+})
+
+// Chat context: total, the first 5 rows of the shown page and the filters (no new fetch).
+usePageContext('syslog', () => {
+  const v = ps.value
+  return {
+    view: 'logs',
+    summary: { total: total.value, page: v.options.page, itemsPerPage: v.options.itemsPerPage },
+    items: {
+      kind: 'log',
+      total: total.value,
+      sample: rows.value.slice(0, 5).map((l) => ({ time: l.Time, level: syslogLevel(l.LogLevel).labelKey, component: l.ComponentType, message: l.Message })),
+    },
+    filters: { search: v.search, level: v.logLevel, component: v.comp, serverName: v.serverName },
+    ...(error.value ? { error: error.value } : {}),
+  }
 })
 
 function setFilter(p: Partial<Pick<LogsPageData, 'logLevel' | 'comp' | 'serverName'>>) {

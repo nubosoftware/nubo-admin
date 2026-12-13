@@ -12,6 +12,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { deleteAppFromProfile, reinstallApp } from '@/api/apps'
 import type { ProfileDetails } from '@/api/profiles'
 import { useSessionStore } from '@/stores/session'
+import { usePageContext } from '@/composables/usePageContext'
 import type { TableState } from '@/lib/tableQuery'
 
 type App = NonNullable<ProfileDetails['apps']>[number]
@@ -21,6 +22,17 @@ const { t } = useI18n()
 const session = useSessionStore()
 const confirm = useConfirm()
 const canInstall = computed(() => session.checkPermission('/apps', 'i'))
+
+// Chat context: app count + the first 3 apps.
+usePageContext('apps', () => ({
+  view: 'details',
+  summary: { appCount: props.apps.length, canInstall: canInstall.value },
+  items: {
+    kind: 'app',
+    total: props.apps.length,
+    sample: props.apps.slice(0, 3).map((a) => ({ name: a.appName, packageName: a.packageName })),
+  },
+}))
 const TOAST = { duration: 2000 }
 const isPrivate = (a: App) => a.privateApp === true || Number(a.privateApp) === 1
 

@@ -31,6 +31,8 @@ vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 import ProfilePage from '@/pages/profile/ProfilePage.vue'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
+import { usePageContextStore } from '@/stores/pageContext'
+import { contextSections, expectNoPii } from '@/pages/__tests__/pageContextTestUtils'
 import { toast } from 'vue-sonner'
 
 const ok = { status: 1 }
@@ -282,5 +284,62 @@ describe('Groups tab', () => {
     expect(h.push).toHaveBeenCalledWith('/Group/Ops/corp.com')
     await rows[1]!.trigger('click')
     expect(h.push).toHaveBeenCalledWith('/Group/Mine')
+  })
+})
+
+describe('Profile chat context', () => {
+  const IMEIS = ['i1', 'i2', 'i3']
+  it('page + details sections; unregistered on unmount', async () => {
+    await mountPage()
+    const secs = contextSections(h.route)
+    expect(secs.page).toEqual({
+      view: 'details',
+      tab: 'details',
+      summary: { email: EMAIL, name: 'Ann Lee', isActive: true, online: true, appCount: 2, deviceCount: 3, groupCount: 3, canEdit: true },
+    })
+    expect(secs.details.summary).toMatchObject({ firstName: 'Ann', lastName: 'Lee', email: EMAIL, isActive: true, canEdit: true })
+    expect(secs.activity).toBeUndefined()
+    expectNoPii(secs)
+    w.unmount()
+    expect(usePageContextStore().size()).toBe(0)
+  })
+
+  it('activity: facts and the 3 newest logs', async () => {
+    await mountPage()
+    await openTab('activity')
+    const secs = contextSections(h.route)
+    expect(secs.page.tab).toBe('activity')
+    expect(secs.details).toBeUndefined()
+    expect(secs.activity.summary).toMatchObject({ dataCenter: 'dc1', storageUsage: '5' })
+    expect(secs.activity.items.sample.map((l: { message: string }) => l.message)).toEqual(['newer', 'older'])
+    expect(secs.activity.items.sample[0]).toEqual({ time: '2026-01-03T10:00:00Z', component: 'c', message: 'newer' })
+  })
+
+  it('apps: count and the first 3', async () => {
+    await mountPage()
+    await openTab('apps')
+    const sec = contextSections(h.route).apps
+    expect(sec.summary).toEqual({ appCount: 2, canInstall: true })
+    expect(sec.items.sample).toEqual([{ name: 'Bravo', packageName: 'p.b' }, { name: 'Alpha', packageName: 'p.a' }])
+  })
+
+  it('devices: 3 devices without IMEI', async () => {
+    await mountPage()
+    await openTab('devices')
+    const sec = contextSections(h.route).devices
+    expect(sec.summary).toEqual({ deviceCount: 3, onlineDevices: 1, canEdit: true })
+    expect(sec.items.sample).toHaveLength(3)
+    expect(sec.items.sample[0]).toMatchObject({ name: 'D1', isOnline: true, isActive: true, platform: 'android' })
+    expectNoPii(sec, IMEIS.map((i) => `"${i}"`))
+  })
+
+  it('groups: name and type', async () => {
+    await mountPage()
+    await openTab('groups')
+    expect(contextSections(h.route).groups.items.sample).toEqual([
+      { name: 'All', type: 'Automatic' },
+      { name: 'Mine', type: 'Manual' },
+      { name: 'Ops', type: 'Active Directory' },
+    ])
   })
 })

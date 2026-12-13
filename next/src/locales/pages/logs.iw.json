@@ -2,7 +2,7 @@
   "Logs": "Logs",
   "Retry": "נסה שוב",
   "Download failed": "Download failed",
-  "Unknown": "Unknown",
+  "Unknown": "לא ידוע",
   "Unknown Event": "Unknown Event",
   "No additional information": "No additional information",
   "No additional information available": "No additional information available",
@@ -20,9 +20,9 @@
   "Event type ID": "Event type ID",
   "Logs download is disabled": "Logs download is disabled",
   "Search in event details": "Search in event details",
-  "Last 15 minutes": "Last 15 minutes",
-  "Last hour": "Last hour",
-  "Last 4 hours": "Last 4 hours",
-  "Last 24 hours": "Last 24 hours",
-  "Last 30 days": "Last 30 days"
+  "Last 15 minutes": "15 הדקות האחרונות",
+  "Last hour": "השעה האחרונה",
+  "Last 4 hours": "4 השעות האחרונות",
+  "Last 24 hours": "24 השעות האחרונות",
+  "Last 30 days": "30 הימים האחרונים"
 }

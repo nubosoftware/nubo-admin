@@ -12,6 +12,8 @@ import { Eraser, Trash2 } from 'lucide-vue-next'
 import SectionCard from '@/components/app/SectionCard.vue'
 import { emailSchema, required } from '@/lib/validation'
 import { useSessionStore } from '@/stores/session'
+import { usePageContext } from '@/composables/usePageContext'
+import type { PageContextSection } from '@/stores/pageContext'
 import { getExtensions } from '@/extensions/registry'
 import type { ProfileBody } from '@/api/profiles'
 
@@ -34,6 +36,23 @@ const { t } = useI18n()
 const session = useSessionStore()
 
 const canWrite = computed(() => session.checkPermission('/profiles', 'w'))
+
+// Chat context: the loaded details (props, not the form being typed).
+usePageContext('details', (): PageContextSection => {
+  if (props.isNew) return { view: 'new', summary: { canEdit: canWrite.value } }
+  const a = props.details.isActive
+  return {
+    view: 'details',
+    summary: {
+      firstName: String(props.details.firstname ?? ''),
+      lastName: String(props.details.lastname ?? ''),
+      email: props.email,
+      isActive: a === undefined ? true : a === true || a === 'true' || Number(a) === 1,
+      storageSize: props.totalSize || null,
+      canEdit: canWrite.value,
+    },
+  }
+})
 const extFields = computed(() =>
   getExtensions('profile.fields').map((f) => ({
     ...f,

@@ -11,6 +11,7 @@ import { getLogs, type LogRow } from '@/api/logs'
 import { sendTestNotification } from '@/api/notifications'
 import { formatDateTime } from '@/lib/format'
 import { useSessionStore } from '@/stores/session'
+import { usePageContext } from '@/composables/usePageContext'
 import type { TableState } from '@/lib/tableQuery'
 
 const props = defineProps<{ email: string; details: Record<string, unknown> }>()
@@ -30,6 +31,24 @@ const columns = computed<ColumnDef<LogRow>[]>(() => [
 
 const text = (k: string) => String(props.details[k] ?? '')
 const when = (k: string) => formatDateTime(props.details[k] as string | undefined)
+
+// Chat context: activity facts + the 3 most recent important logs already loaded by this tab.
+usePageContext('activity', () => ({
+  view: 'details',
+  summary: {
+    lastActivity: when('lastActivityTime') || null,
+    dataCenter: text('dataCenter') || null,
+    storageUsage: text('storageUsage') || null,
+  },
+  items: {
+    kind: 'log',
+    total: rows.value.length,
+    sample: [...rows.value]
+      .sort((a, b) => String(b.Time ?? '').localeCompare(String(a.Time ?? '')))
+      .slice(0, 3)
+      .map((l) => ({ time: l.Time, component: l.ComponentType, message: l.Message })),
+  },
+}))
 
 // Fetched every time the tab opens (inv §3.2 #19): last 5 days, important, 200 rows.
 onMounted(async () => {

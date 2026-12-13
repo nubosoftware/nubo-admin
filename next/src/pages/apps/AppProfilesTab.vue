@@ -7,11 +7,23 @@ import { Button } from '@/components/ui/button'
 import DataTable from '@/components/app/DataTable.vue'
 import SectionCard from '@/components/app/SectionCard.vue'
 import type { TableState } from '@/lib/tableQuery'
+import { usePageContext } from '@/composables/usePageContext'
 
 type P = { email: string; firstname?: string; lastname?: string }
-defineProps<{ profiles: P[]; canInstall: boolean }>()
+const props = defineProps<{ profiles: P[]; canInstall: boolean }>()
 const emit = defineEmits<{ assign: []; remove: [p: P] }>()
 const { t } = useI18n()
+
+// Chat context: profiles the app is installed for.
+usePageContext('profiles', () => ({
+  view: 'details',
+  summary: { count: props.profiles.length, canInstall: props.canInstall },
+  items: {
+    kind: 'installedProfile',
+    total: props.profiles.length,
+    sample: props.profiles.map((p) => ({ email: p.email, firstName: p.firstname, lastName: p.lastname })),
+  },
+}))
 const state = ref<TableState>({ pageIndex: 0, pageSize: 10, sorting: [], globalFilter: '' })
 const columns = computed<ColumnDef<P>[]>(() => [
   { id: 'lastname', accessorKey: 'lastname', header: t('Last Name') },

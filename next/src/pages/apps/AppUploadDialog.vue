@@ -14,6 +14,7 @@ import ReadonlyField from '@/components/app/ReadonlyField.vue'
 import { listDebs } from '@/api/apps'
 import { enc } from '@/api/util'
 import { useSessionStore } from '@/stores/session'
+import { usePageContext } from '@/composables/usePageContext'
 import UploadStatus from './UploadStatus.vue'
 import { useAppUpload } from './useAppUpload'
 
@@ -38,6 +39,24 @@ let debsLoading: Promise<string[]> | undefined
 
 const up = useAppUpload({ onInstalled: () => emit('installed') })
 const isDeb = computed(() => appType.value === 'deb')
+
+// Chat context: section `dialog` while the upload dialog is open (stage, progress, file name, status text).
+usePageContext('dialog', () =>
+  open.value
+    ? {
+        view: 'upload',
+        summary: {
+          stage: up.stage.value,
+          progress: up.pct.value,
+          fileName: file.value?.name ?? null,
+          aptPackage: aptPackage.value || null,
+          appType: appType.value,
+          status: up.message.value || null,
+          packageName: up.packageName.value || null,
+        },
+      }
+    : undefined,
+)
 
 watch(open, (o) => {
   if (!o) {

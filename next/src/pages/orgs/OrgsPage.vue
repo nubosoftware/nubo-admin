@@ -12,6 +12,7 @@ import { listOrgs, deleteOrg, type OrgDetails } from '@/api/orgs'
 import { useConfirm } from '@/composables/useConfirm'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { usePageContext } from '@/composables/usePageContext'
 import { refreshSessionOrgs } from './refreshSessionOrgs'
 import { isHttpError } from '@/lib/httpError'
 
@@ -23,6 +24,13 @@ const session = useSessionStore()
 const confirm = useConfirm()
 const rows = ref<OrgDetails[]>([])
 const loading = ref(true)
+
+// Chat context (inv §4.8-D): domain and name only (no invite URL / watermark / recording settings).
+usePageContext('page', () => ({
+  view: 'list',
+  summary: { count: rows.value.length, currentDomain: session.mainDomain },
+  items: { kind: 'org', total: rows.value.length, sample: rows.value.map((o) => ({ domain: o.maindomain, name: o.orgname })) },
+}))
 
 const columns = computed<ColumnDef<OrgDetails>[]>(() => [
   { id: 'maindomain', accessorKey: 'maindomain', header: t('Domain') },

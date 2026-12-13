@@ -41,6 +41,8 @@ import OrgsPage from '@/pages/orgs/OrgsPage.vue'
 import OrgPage from '@/pages/orgs/OrgPage.vue'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
+import { usePageContextStore } from '@/stores/pageContext'
+import { contextSections, expectNoPii } from '@/pages/__tests__/pageContextTestUtils'
 
 const ROWS = [
   { maindomain: 'a.com', orgname: 'Alpha' },
@@ -248,5 +250,21 @@ describe('OrgPage', () => {
     expect((w.find('[data-test="org-name"]').element as HTMLInputElement).value).toBe('')
     expect((w.find('[data-test="org-save"]').element as HTMLButtonElement).disabled).toBe(true)
     w.unmount()
+  })
+})
+
+describe('Orgs chat context', () => {
+  it('domain and name only; unregistered on unmount', async () => {
+    listOrgs.mockResolvedValue({ status: '1', orgs: ROWS.map((r) => ({ ...r, inviteurl: 'https://x/invite', watermark: 'wm', recordingall: 1 })) })
+    const w = await mountPage(OrgsPage, setup({ '@/': 'rw' }))
+    const sec = contextSections(route).page
+    expect(sec).toEqual({
+      view: 'list',
+      summary: { count: 2, currentDomain: 'a.com' },
+      items: { kind: 'org', total: 2, sample: [{ domain: 'a.com', name: 'Alpha' }, { domain: 'b.com', name: 'Beta' }] },
+    })
+    expectNoPii(sec, ['invite', 'wm'])
+    w.unmount()
+    expect(usePageContextStore().size()).toBe(0)
   })
 })

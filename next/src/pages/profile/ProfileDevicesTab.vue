@@ -13,6 +13,7 @@ import { deleteStorage, getStorage } from '@/api/storage'
 import type { ProfileDetails } from '@/api/profiles'
 import { formatDateTime, formatStorage } from '@/lib/format'
 import { useSessionStore } from '@/stores/session'
+import { usePageContext } from '@/composables/usePageContext'
 import AddDeviceDialog from './AddDeviceDialog.vue'
 
 type Device = NonNullable<ProfileDetails['devices']>[number]
@@ -25,6 +26,27 @@ const canWrite = computed(() => session.checkPermission('/profiles', 'w'))
 const TOAST = { duration: 2000 }
 const on = (v: unknown) => v === true || v === 'true' || Number(v) === 1
 const ok = (r: { status: string | number }) => Number(r.status) === 1
+
+// Chat context: device count + the first 3 devices, without IMEI (ruling B2).
+usePageContext('devices', () => ({
+  view: 'details',
+  summary: {
+    deviceCount: props.devices.length,
+    onlineDevices: props.devices.filter((d) => on(d.isOnline)).length,
+    canEdit: canWrite.value,
+  },
+  items: {
+    kind: 'device',
+    total: props.devices.length,
+    sample: props.devices.slice(0, 3).map((d) => ({
+      name: d.deviceName,
+      isOnline: on(d.isOnline),
+      isActive: d.isActive === undefined ? null : on(d.isActive),
+      platform: d.platform ?? null,
+      storageSize: sizes.value[d.IMEI] || null,
+    })),
+  },
+}))
 
 // Ruling §3.6-3: sizes are fetched when the tab opens and every time the devices reload.
 const sizes = ref<Record<string, string>>({})

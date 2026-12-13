@@ -35,15 +35,20 @@ export function withMessage(prefix: string, message: unknown): string {
   return s ? `${prefix} - ${s}` : prefix
 }
 
+/** The HTTP status of a failed axios request (undefined for network errors and non-axios errors). */
+export function httpStatus(e: unknown): number | undefined {
+  return axios.isAxiosError(e) ? e.response?.status : undefined
+}
+
 /**
- * Text for a caught request error, always a string: an HTTP error → the reply's `message` string, else `fallback`
- * (axios's own English text is never shown); another Error (e.g. a JSON error reply in a download blob) → its message;
- * anything else → `fallback`.
+ * Text for a caught request error, always a string: an HTTP error → the reply's `message` string, else its `error`
+ * string (plugin replies are `{error}`), else `fallback` (axios's own English text is never shown); another Error (e.g.
+ * a JSON error reply in a download blob) → its message; anything else → `fallback`.
  */
 export function errText(e: unknown, fallback: string): string {
   if (axios.isAxiosError(e)) {
-    const data = e.response?.data as { message?: unknown } | undefined
-    return (data && typeof data === 'object' && str(data.message)) || fallback
+    const data = e.response?.data as { message?: unknown; error?: unknown } | undefined
+    return (data && typeof data === 'object' && (str(data.message) || str(data.error))) || fallback
   }
   return (e instanceof Error && str(e.message)) || fallback
 }

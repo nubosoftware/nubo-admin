@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AxiosError } from 'axios'
-import { errText, isHttpError, replyError, withMessage } from '@/lib/httpError'
+import { errText, httpStatus, isHttpError, replyError, withMessage } from '@/lib/httpError'
 
 const t = (k: string) => (k === 'Error' ? 'שגיאה' : k)
 const httpErr = (data: unknown, status = 500) =>
@@ -52,5 +52,32 @@ describe('errText', () => {
     expect(errText(new Error(''), 'Error')).toBe('Error')
     expect(errText({ message: { a: 1 } }, 'Error')).toBe('Error')
     expect(errText(undefined, 'Error')).toBe('Error')
+  })
+  it('reads a plugin {error} body when there is no message (inv §0: plugins answer 4xx/5xx {error})', () => {
+    expect(errText(httpErr({ error: 'Session not found' }, 404), 'Error')).toBe('Session not found')
+    expect(errText(httpErr({ message: 'm', error: 'e' }), 'Error')).toBe('m')
+    expect(errText(httpErr({ error: { code: 1 } }), 'Error')).toBe('Error')
+    expect(errText(httpErr({ error: '  ' }), 'Error')).toBe('Error')
+  })
+})
+
+describe('errText with plugin {error} bodies', () => {
+  it('reads `error` when there is no `message`; `message` wins when both are set', () => {
+    expect(errText(httpErr({ error: 'Session not found' }, 404), 'Error')).toBe('Session not found')
+    expect(errText(httpErr({ status: 0, error: ' Chat not found ' }, 404), 'Error')).toBe('Chat not found')
+    expect(errText(httpErr({ message: 'm', error: 'e' }), 'Error')).toBe('m')
+    expect(errText(httpErr({ message: '', error: 'e' }), 'Error')).toBe('e')
+  })
+  it('a non-string or empty `error` gives the fallback', () => {
+    expect(errText(httpErr({ error: { code: 1 } }), 'Error')).toBe('Error')
+    expect(errText(httpErr({ error: '  ' }), 'Error')).toBe('Error')
+  })
+})
+
+describe('httpStatus', () => {
+  it('the response status of an axios error, else undefined', () => {
+    expect(httpStatus(httpErr({}, 404))).toBe(404)
+    expect(httpStatus(new AxiosError('net', 'ERR_NETWORK'))).toBeUndefined()
+    expect(httpStatus(new Error('x'))).toBeUndefined()
   })
 })

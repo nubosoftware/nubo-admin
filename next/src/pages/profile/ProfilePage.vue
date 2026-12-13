@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/composables/useConfirm'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { usePageContext } from '@/composables/usePageContext'
+import type { PageContextSection } from '@/stores/pageContext'
 import { createProfile, deleteProfile, getProfile, inviteProfile, updateProfile, type ProfileBody, type ProfileDetails } from '@/api/profiles'
 import { deleteStorage, getStorage } from '@/api/storage'
 import { enc } from '@/api/util'
@@ -83,6 +85,24 @@ const pageTabs = computed<PageTab[]>(() =>
   })),
 )
 const tabModel = computed({ get: () => tab.value, set: (v: string) => (tab.value = v as Tab) })
+
+// Chat context (inv §4.8-D): the profile header; each tab adds its own section while it is open.
+usePageContext('page', (): PageContextSection => ({
+  view: isNew.value ? 'new' : 'details',
+  tab: tab.value,
+  summary: isNew.value
+    ? { canEdit: canWrite.value }
+    : {
+        email: id.value,
+        name: title.value,
+        isActive: enabled.value,
+        online: online.value,
+        appCount: loaded.value ? profile.value.apps.length : null,
+        deviceCount: loaded.value ? profile.value.devices.length : null,
+        groupCount: loaded.value ? profile.value.groups.length : null,
+        canEdit: canWrite.value,
+      },
+}))
 
 function setCrumbs() {
   ui.setBreadcrumbs([
