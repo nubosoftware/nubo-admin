@@ -166,10 +166,6 @@ function onUploaded(id: string) {
   const row = rows.value.find((r) => r.id === id)
   if (row && isActive(row)) pw.watch(id, 'upload')
 }
-function activateUploaded(id: string) {
-  void setActive({ id, name: rows.value.find((r) => r.id === id)?.name }, true)
-}
-
 const columns = computed<ColumnDef<PluginRow>[]>(() => [
   { id: 'id', accessorKey: 'id', header: t('ID') },
   { id: 'name', accessorFn: (r) => r.name ?? '', header: t('Name') },
@@ -375,7 +371,6 @@ usePageContext('page', () =>
       v-model:open="uploadOpen"
       @uploaded="onUploaded"
       @open-plugin="open"
-      @activate="activateUploaded"
     />
   </div>
 </template>

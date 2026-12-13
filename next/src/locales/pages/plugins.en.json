@@ -25,7 +25,6 @@
   "Plugin Package": "Plugin Package (.tgz)",
   "plugin-upload-new-help": "Upload a plugin package. A new plugin is installed inactive: activate it to start it.",
   "plugin-upload-update-help": "Upload a new version of {id}. The package must have the same plugin ID.",
-  "plugin-upload-inactive": "{id} is installed and inactive. Open it to review its settings, or activate it now.",
   "Installing the plugin...": "Installing the plugin...",
   "The plugin was installed successfully": "The plugin was installed successfully",
   "Error uploading plugin": "Error uploading plugin",
@@ -54,5 +53,6 @@
   "Enter a JSON object": "Enter a JSON object",
   "Enter a JSON array": "Enter a JSON array",
   "This field is required": "This field is required",
-  "Still building — check again later": "Still building — check again later"
+  "Still building — check again later": "Still building — check again later",
+  "plugin-upload-installed": "{id} is installed and active. Its admin console pages are being built: the list shows when they are ready."
 }

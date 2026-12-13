@@ -25,7 +25,6 @@
   "Plugin Package": "חבילת תוסף (‎.tgz)",
   "plugin-upload-new-help": "העלו חבילת תוסף. תוסף חדש מותקן במצב לא פעיל: הפעילו אותו כדי להתחיל.",
   "plugin-upload-update-help": "העלו גרסה חדשה של {id}. לחבילה חייב להיות אותו מזהה תוסף.",
-  "plugin-upload-inactive": "{id} הותקן ואינו פעיל. פתחו אותו כדי לבדוק את ההגדרות, או הפעילו אותו עכשיו.",
   "Installing the plugin...": "מתקין את התוסף...",
   "The plugin was installed successfully": "התוסף הותקן בהצלחה",
   "Error uploading plugin": "שגיאה בהעלאת התוסף",
@@ -54,5 +53,6 @@
   "Enter a JSON object": "הזינו אובייקט JSON",
   "Enter a JSON array": "הזינו מערך JSON",
   "This field is required": "שדה חובה",
-  "Still building — check again later": "עדיין בבנייה — בדקו שוב מאוחר יותר"
+  "Still building — check again later": "עדיין בבנייה — בדקו שוב מאוחר יותר",
+  "plugin-upload-installed": "{id} הותקן והוא פעיל. דפי הניהול שלו נבנים כעת: הרשימה תציג מתי הם מוכנים."
 }

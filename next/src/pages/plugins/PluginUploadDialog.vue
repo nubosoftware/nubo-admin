@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ExternalLink, Power, UploadCloud } from 'lucide-vue-next'
+import { ExternalLink, UploadCloud } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import FileUploadField from '@/components/app/FileUploadField.vue'
@@ -11,8 +11,8 @@ import { errText } from '@/lib/httpError'
 
 /**
  * Upload a plugin package (`.tgz`): a new plugin (`PUT api/plugins`), or with `pluginId` an update of that plugin
- * (`PUT api/plugins/<id>`). After a new upload the dialog offers to open the plugin or activate it (a new plugin is
- * inactive, ruling C14).
+ * (`PUT api/plugins/<id>`). A new plugin is installed **active** (the plugins table's `active` defaults to 1, as in the
+ * old console): the dialog says so and offers to open it; the list polls its admin pages build.
  */
 const props = defineProps<{ pluginId?: string }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -20,7 +20,6 @@ const emit = defineEmits<{
   /** Upload finished; `id` = the plugin's id (the reply's, or `pluginId`). */
   uploaded: [id: string]
   openPlugin: [id: string]
-  activate: [id: string]
 }>()
 const { t } = useI18n()
 
@@ -97,11 +96,6 @@ function openIt() {
   open.value = false
   emit('openPlugin', id)
 }
-function activateIt() {
-  const id = uploadedId.value
-  open.value = false
-  emit('activate', id)
-}
 </script>
 
 <template>
@@ -139,9 +133,9 @@ function activateIt() {
         <p
           v-if="newDone"
           class="text-sm text-muted-foreground"
-          data-test="plugin-upload-inactive"
+          data-test="plugin-upload-installed"
         >
-          {{ t('plugin-upload-inactive', { id: uploadedId }) }}
+          {{ t('plugin-upload-installed', { id: uploadedId }) }}
         </p>
       </div>
       <DialogFooter>
@@ -154,17 +148,10 @@ function activateIt() {
             {{ t('Close') }}
           </Button>
           <Button
-            variant="outline"
             data-test="plugin-upload-open"
             @click="openIt"
           >
             <ExternalLink class="size-4" />{{ t('Open plugin') }}
-          </Button>
-          <Button
-            data-test="plugin-upload-activate"
-            @click="activateIt"
-          >
-            <Power class="size-4" />{{ t('Activate') }}
           </Button>
         </template>
         <template v-else>

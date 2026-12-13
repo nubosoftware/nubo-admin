@@ -237,7 +237,7 @@ describe('PluginsPage', () => {
     expect(q('plugins-denied').exists()).toBe(true)
   })
 
-  it('uploads a package with PUT, then offers Open / Activate', async () => {
+  it('uploads a package with PUT; a new plugin is installed active and the dialog offers Open', async () => {
     h.upload.mockImplementation(async (_url: string, _f: File, o: { onProgress?: (p: number) => void }) => {
       o.onProgress?.(100)
       return { status: 1, message: 'Uploaded', id: 'newplug' }
@@ -253,11 +253,11 @@ describe('PluginsPage', () => {
     body('plugin-upload-submit')!.click()
     await flushPromises()
     expect(h.upload).toHaveBeenCalledWith('api/plugins', file, expect.objectContaining({ method: 'PUT' }))
-    expect(body('plugin-upload-inactive')!.textContent).toContain('newplug')
+    expect(body('plugin-upload-installed')!.textContent).toContain('newplug')
+    expect(body('plugin-upload-installed')!.textContent).toContain('active')
     expect(listCalls()).toBe(2)
-    body('plugin-upload-activate')!.click()
-    await flushPromises()
-    expect(h.post).toHaveBeenCalledWith('api/plugins/newplug', { active: true })
+    expect(body('plugin-upload-activate')).toBeNull()
+    expect(h.post).not.toHaveBeenCalled()
   })
 
   it('upload failure shows the server message; Open plugin navigates', async () => {
