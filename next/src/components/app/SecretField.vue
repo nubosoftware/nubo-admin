@@ -24,6 +24,11 @@ const inputId = computed(() => props.id ?? `secret-${uid}`)
 const errorId = computed(() => `${inputId.value}-error`)
 // class/style stay on the wrapper; everything else (name, onBlur, aria-*) goes to the input.
 const inputAttrs = computed(() => Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== 'class' && k !== 'style')))
+// The caller's (e.g. FormControl's) aria-describedby / aria-invalid survive; `error` adds its id and forces invalid.
+const describedBy = computed(
+  () => [attrs['aria-describedby'] as string | undefined, props.error ? errorId.value : undefined].filter(Boolean).join(' ') || undefined,
+)
+const ariaInvalid = computed(() => (props.error ? true : (attrs['aria-invalid'] as boolean | 'true' | 'false' | undefined)))
 const rootStyle = computed(() => attrs.style as StyleValue)
 </script>
 
@@ -47,8 +52,8 @@ const rootStyle = computed(() => attrs.style as StyleValue)
         :placeholder="placeholder"
         :required="required || undefined"
         :disabled="disabled"
-        :aria-invalid="error ? true : undefined"
-        :aria-describedby="error ? errorId : undefined"
+        :aria-invalid="ariaInvalid"
+        :aria-describedby="describedBy"
         class="pe-10"
         :data-test="dataTest"
       />

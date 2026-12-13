@@ -13,7 +13,10 @@ function header(headers: BlobResponse['headers'], name: string): string {
   return v === undefined || v === null ? '' : String(v)
 }
 
-/** The file name of a Content-Disposition header (`filename*=UTF-8''…` wins over `filename=`), path parts dropped. */
+/**
+ * The file name of a Content-Disposition header (`filename*=UTF-8''…` wins over `filename=`; `\"` / `\\` unescaped in a
+ * quoted name), path parts dropped; `.` / `..` → null.
+ */
 export function filenameFromDisposition(cd?: string | null): string | null {
   if (!cd) return null
   let name: string | null = null
@@ -26,14 +29,17 @@ export function filenameFromDisposition(cd?: string | null): string | null {
     }
   }
   if (!name) {
-    const plain = /filename\s*=\s*("([^"]*)"|[^;]+)/i.exec(cd)
-    if (plain) name = (plain[2] ?? plain[1]!).trim()
+    const plain = /filename\s*=\s*("((?:[^"\\]|\\.)*)"|[^;]+)/i.exec(cd)
+    if (plain) name = plain[2] !== undefined ? plain[2].replace(/\\(.)/g, '$1') : plain[1]!.trim()
   }
   name = name?.split(/[/\\]/).pop()?.trim() || null
-  return name
+  return name === '.' || name === '..' ? null : name
 }
 
-/** A server error reply (`{status, message}`) inside a blob, or null when the body is a file. */
+/**
+ * A server error reply inside a blob, or null when the body is a file. Only an object with a `status` other than 1/"1"
+ * counts (a real JSON file without `status` downloads), for `application/json` and for small bodies of any type.
+ */
 async function jsonError(blob: Blob, contentType: string): Promise<Error | null> {
   const isJson = /application\/json/i.test(contentType)
   if (!isJson && blob.size > SMALL) return null
@@ -41,17 +47,17 @@ async function jsonError(blob: Blob, contentType: string): Promise<Error | null>
   try {
     body = JSON.parse(await blob.text())
   } catch {
-    return isJson ? new Error('Error') : null
+    return null
   }
   const obj = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null
-  if (!isJson && !(obj && 'status' in obj)) return null
-  const msg = obj?.message
+  if (!obj || !('status' in obj) || obj.status === 1 || obj.status === '1') return null
+  const msg = obj.message
   return new Error(typeof msg === 'string' && msg ? msg : 'Error')
 }
 
 /**
  * Save a downloaded blob as a file: the name from Content-Disposition, else `fallbackName`. A JSON error reply
- * (`application/json`, or a small body that parses as `{status, …}`) throws with its `message` ("Error" without one)
+ * (`{status}` not 1, as `application/json` or a small body of any type) throws with its `message` ("Error" without one)
  * and saves nothing. Returns the file name used.
  */
 export async function downloadBlob(resp: BlobResponse, fallbackName: string): Promise<string> {
@@ -67,7 +73,8 @@ export async function downloadBlob(resp: BlobResponse, fallbackName: string): Pr
     a.click()
   } finally {
     a.remove()
-    URL.revokeObjectURL(url)
+    // Revoking right after click() can cancel the download in some browsers.
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   return name
 }

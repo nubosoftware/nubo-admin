@@ -15,10 +15,12 @@ export interface TreeNode {
 /**
  * Checkbox tree with independent selection: checking a node selects only that node, never its children or parent.
  * Every node starts expanded (`defaultExpanded`). Keyboard (WAI-ARIA tree): one tab stop, Up/Down move, Right
- * expands or goes to the first child, Left collapses or goes to the parent, Home/End, Space toggles the check.
+ * expands or goes to the first child, Left collapses or goes to the parent, Home/End, Space toggles the check. The tab
+ * stop follows a click or focus on a row's checkbox.
  */
-const props = withDefaults(defineProps<{ nodes: TreeNode[]; defaultExpanded?: boolean; dataTest?: string }>(), {
+const props = withDefaults(defineProps<{ nodes: TreeNode[]; defaultExpanded?: boolean; ariaLabel?: string; dataTest?: string }>(), {
   defaultExpanded: true,
+  ariaLabel: undefined,
   dataTest: 'tree-select',
 })
 const model = defineModel<Id[]>({ default: () => [] })
@@ -54,12 +56,13 @@ const rows = computed(() => {
 })
 
 const checked = (id: Id) => model.value.includes(id)
+const focusId = ref<Id | null>(null)
 function toggleCheck(id: Id) {
+  focusId.value = id
   model.value = checked(id) ? model.value.filter((x) => x !== id) : [...model.value, id]
 }
 
 const tree = useTemplateRef<HTMLElement>('tree')
-const focusId = ref<Id | null>(null)
 const tabStop = computed(() => (rows.value.some((r) => r.node.id === focusId.value) ? focusId.value : rows.value[0]?.node.id ?? null))
 async function focusRow(i: number) {
   const r = rows.value[Math.max(0, Math.min(rows.value.length - 1, i))]
@@ -122,6 +125,8 @@ function handle(e: KeyboardEvent, i: number) {
     <ul
       ref="tree"
       role="tree"
+      aria-multiselectable="true"
+      :aria-label="ariaLabel"
       class="space-y-0.5 text-sm"
       :data-test="dataTest"
     >
@@ -141,7 +146,7 @@ function handle(e: KeyboardEvent, i: number) {
         :style="{ paddingInlineStart: `${(r.level - 1) * 1.25 + 0.25}rem` }"
         :data-test="`${dataTest}-node`"
         @keydown="handle($event, i)"
-        @focus="focusId = r.node.id"
+        @focusin="focusId = r.node.id"
       >
         <button
           v-if="r.hasChildren"

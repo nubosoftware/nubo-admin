@@ -88,6 +88,25 @@ describe('presetRange (what DateRangeSelect emits)', () => {
   })
   it('custom keeps the given bounds, else today', () => {
     expect(presetRange('custom', logsPresets, now, { from: '2026-01-02', to: '2026-01-03' })).toEqual({ preset: 'custom', from: '2026-01-02', to: '2026-01-03' })
-    expect(presetRange('custom', logsPresets, now)).toEqual({ preset: 'custom', from: '2026-12-10', to: '2026-12-10' })
+    expect(presetRange('custom', recordingsPresets, now)).toEqual({ preset: 'custom', from: '2026-12-10', to: '2026-12-10' })
+  })
+})
+
+describe('day-precision lists return whole days (review fix)', () => {
+  it.each(['today', 'last7', 'thisMonth', 'lastMonth', 'thisYear', 'last12'])('recordings %s: start of the first day .. end of the last day', (p) => {
+    const r = bounds(recordingsPresets, p)
+    expect(stamp(r?.from)).toMatch(/ 00:00:00\.000$/)
+    expect(stamp(r?.to)).toBe('2026-12-10 23:59:59.999')
+  })
+  it('recordings custom = whole typed days', () => {
+    const r = bounds(reportsPresets, 'custom', '2026-01-02', '2026-01-05')
+    expect([stamp(r?.from), stamp(r?.to)]).toEqual(['2026-01-02 00:00:00.000', '2026-01-05 23:59:59.999'])
+  })
+  it('the emitted model is unchanged (yyyy-MM-dd)', () => {
+    expect(presetRange('last7', recordingsPresets, now)).toEqual({ preset: 'last7', from: '2026-12-03', to: '2026-12-10' })
+    expect(presetRange('custom', recordingsPresets, now)).toEqual({ preset: 'custom', from: '2026-12-10', to: '2026-12-10' })
+  })
+  it('logs custom defaults to today-7d .. today when no dates are kept', () => {
+    expect(presetRange('custom', logsPresets, now, { from: undefined, to: undefined })).toEqual({ preset: 'custom', from: '2026-12-03', to: '2026-12-10' })
   })
 })

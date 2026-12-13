@@ -12,6 +12,13 @@ describe('filenameFromDisposition', () => {
     ['', null],
     [undefined, null],
   ])('%s -> %s', (cd, name) => expect(filenameFromDisposition(cd)).toBe(name))
+  it.each([
+    ['attachment; filename="a\\"b.txt"', 'a"b.txt'],
+    ['attachment; filename="x\\\\y.txt"', 'y.txt'],
+    ['attachment; filename=".."', null],
+    ['attachment; filename="."', null],
+    ["attachment; filename*=UTF-8''..", null],
+  ])('escaped quotes and dot names: %s -> %s', (cd, name) => expect(filenameFromDisposition(cd)).toBe(name))
   it('strips path parts', () => expect(filenameFromDisposition('attachment; filename="../../etc/x.cer"')).toBe('x.cer'))
 })
 
@@ -27,13 +34,21 @@ describe('downloadBlob', () => {
       clicked.push({ href: this.href, download: this.download, inDom: document.body.contains(this) })
     })
   })
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
 
-  it('saves with the Content-Disposition name, removes the anchor and revokes the URL after the click', async () => {
+  it('saves with the Content-Disposition name, removes the anchor and revokes the URL a second after the click', async () => {
+    vi.useFakeTimers()
     const headers = new AxiosHeaders({ 'Content-Disposition': 'attachment; filename="logs.zip"', 'Content-Type': 'application/zip' })
     const name = await downloadBlob({ blob: new Blob(['PK..']), headers }, 'fallback.zip')
     expect(name).toBe('logs.zip')
     expect(clicked).toEqual([{ href: 'blob:x1', download: 'logs.zip', inDom: true }])
+    expect(revoked).toEqual([])
+    vi.advanceTimersByTime(999)
+    expect(revoked).toEqual([])
+    vi.advanceTimersByTime(1)
     expect(revoked).toEqual(['blob:x1'])
     expect(document.querySelectorAll('a').length).toBe(0)
   })
@@ -59,5 +74,16 @@ describe('downloadBlob', () => {
     await downloadBlob({ blob: new Blob(['{not json']), headers: {} }, 'a.txt')
     await downloadBlob({ blob: new Blob(['[1,2]']), headers: {} }, 'b.json')
     expect(clicked.map((c) => c.download)).toEqual(['a.txt', 'b.json'])
+  })
+  it('a JSON file without status, or with status 1, downloads normally (both paths)', async () => {
+    await downloadBlob({ blob: new Blob(['{"users":[1,2]}']), headers: { 'content-type': 'application/json' } }, 'a.json')
+    await downloadBlob({ blob: new Blob(['{"status":1,"data":[]}']), headers: { 'content-type': 'application/json' } }, 'b.json')
+    await downloadBlob({ blob: new Blob(['{"status":"1"}']), headers: {} }, 'c.json')
+    await downloadBlob({ blob: new Blob(['[{"status":0}]']), headers: { 'content-type': 'application/json' } }, 'd.json')
+    expect(clicked.map((c) => c.download)).toEqual(['a.json', 'b.json', 'c.json', 'd.json'])
+  })
+  it('status "0" or 2 is an error on the sniff path', async () => {
+    await expect(downloadBlob({ blob: new Blob(['{"status":"0","message":"nope"}']), headers: {} }, 'f')).rejects.toThrow('nope')
+    await expect(downloadBlob({ blob: new Blob(['{"status":2}']), headers: {} }, 'f')).rejects.toThrow(/^Error$/)
   })
 })

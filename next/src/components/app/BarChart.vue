@@ -17,6 +17,8 @@ const { t } = useI18n()
 
 type Point = { i: number; label: string; value: number }
 const series = computed<Point[]>(() => props.values.map((value, i) => ({ i, label: props.labels[i] ?? '', value })))
+// A fixed lower bound and a non-zero upper one: all-zero data would otherwise give an empty [0, 0] domain.
+const yDomain = computed<[number, number]>(() => [0, Math.max(0, ...props.values) || 1])
 const config = computed(() => ({ value: { label: props.seriesLabel, color: 'var(--chart-1)' } }) satisfies ChartConfig)
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -43,7 +45,7 @@ const triggers = { [GroupedBar.selectors.bar]: tooltip }
   >
     <VisXYContainer
       :data="series"
-      :y-domain="[0, undefined]"
+      :y-domain="yDomain"
     >
       <VisGroupedBar
         :x="(d: Point) => d.i"

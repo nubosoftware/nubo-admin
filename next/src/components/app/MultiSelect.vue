@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T extends string | number">
-import { computed, ref, useId, useTemplateRef } from 'vue'
+import { computed, ref, useAttrs, useId, useTemplateRef, type StyleValue } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { Check, ChevronDown, X } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
@@ -9,9 +9,13 @@ import { cn } from '@/lib/utils'
  * Multiple choice with chips. Closed, it shows the first chip and "+N more"; open (the chevron, ArrowDown, typing or a
  * click in the field) it shows every chip and the option list, filtered by the typed text (substring, case-insensitive).
  * Values missing from `options` still show, as chips with the raw value. With `freeText`, Enter adds the typed text
- * when `validate` accepts it (else `invalidText` shows). Escape closes only the list; Backspace in an empty input
- * removes the last value.
+ * when `validate` accepts it (else `invalidText` shows); with number values (`numeric`, or inferred from the options /
+ * model) the text must be a number and is added as `Number(v)`. Enter on text equal to an option label
+ * (case-insensitive) adds that option. Escape closes only the list; Backspace in an empty input removes the last value;
+ * focus leaving the component closes the list. class/style stay on the root; other attrs (id, name, aria-*, vee
+ * `componentField` handlers) go to the combobox input.
  */
+defineOptions({ inheritAttrs: false })
 const props = withDefaults(
   defineProps<{
     options: { value: T; label: string }[]
@@ -21,9 +25,22 @@ const props = withDefaults(
     validate?: (v: string) => boolean
     invalidText?: string
     disabled?: boolean
+    /** Free text is a number (`T = number`); default: true when an option or model value is a number. */
+    numeric?: boolean
+    ariaLabel?: string
     dataTest?: string
   }>(),
-  { placeholder: '', clearable: true, freeText: false, validate: undefined, invalidText: undefined, disabled: false, dataTest: 'multi-select' },
+  {
+    placeholder: '',
+    clearable: true,
+    freeText: false,
+    validate: undefined,
+    invalidText: undefined,
+    disabled: false,
+    numeric: undefined,
+    ariaLabel: undefined,
+    dataTest: 'multi-select',
+  },
 )
 const model = defineModel<T[]>({ default: () => [] })
 const { t } = useI18n()
@@ -34,7 +51,18 @@ const open = ref(false)
 const text = ref('')
 const active = ref(-1)
 const invalid = ref(false)
-const listId = `ms-list-${useId()}`
+const uid = useId()
+const listId = `ms-list-${uid}`
+const errorId = `ms-error-${uid}`
+const attrs = useAttrs()
+const inputAttrs = computed(() => Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== 'class' && k !== 'style')))
+const rootStyle = computed(() => attrs.style as StyleValue)
+const describedBy = computed(
+  () => [attrs['aria-describedby'] as string | undefined, invalid.value ? errorId : undefined].filter(Boolean).join(' ') || undefined,
+)
+const isNumeric = computed(
+  () => props.numeric ?? (props.options.some((o) => typeof o.value === 'number') || model.value.some((v) => typeof v === 'number')),
+)
 
 const labelOf = (v: T) => props.options.find((o) => o.value === v)?.label ?? String(v)
 const selected = (v: T) => model.value.includes(v)
@@ -86,18 +114,29 @@ function onUp() {
   if (!shown.value) return
   active.value = active.value <= 0 ? visible.value.length - 1 : active.value - 1
 }
+function add(v: T) {
+  if (!model.value.includes(v)) model.value = [...model.value, v]
+  text.value = ''
+  invalid.value = false
+}
 function onEnter() {
   const opt = shown.value && active.value >= 0 ? visible.value[active.value] : undefined
   if (opt) return toggleValue(opt.value)
   const v = text.value.trim()
-  if (!v || !props.freeText) return
-  if (props.validate && !props.validate(v)) {
+  if (!v) return
+  const match = props.options.find((o) => o.label.toLowerCase() === v.toLowerCase())
+  if (match) return add(match.value)
+  if (!props.freeText) return
+  const value = isNumeric.value ? Number(v) : v
+  if ((props.validate && !props.validate(v)) || (typeof value === 'number' && Number.isNaN(value))) {
     invalid.value = true
     return
   }
-  if (!model.value.some((x) => String(x) === v)) model.value = [...model.value, v as T]
-  text.value = ''
-  invalid.value = false
+  add(value as T)
+}
+function onFocusOut(e: FocusEvent) {
+  const next = e.relatedTarget as Node | null
+  if (!next || !root.value?.contains(next)) close()
 }
 function onBackspace() {
   if (!text.value && model.value.length) model.value = model.value.slice(0, -1)
@@ -115,7 +154,10 @@ function onEsc(e: KeyboardEvent) {
   <div
     ref="root"
     class="relative space-y-1"
+    :class="attrs.class"
+    :style="rootStyle"
     :data-test="`${dataTest}-root`"
+    @focusout="onFocusOut"
   >
     <div
       :class="cn(
@@ -153,6 +195,7 @@ function onEsc(e: KeyboardEvent) {
         :data-test="`${dataTest}-more`"
       >{{ t('more-count', { n: more }) }}</span>
       <input
+        v-bind="inputAttrs"
         ref="input"
         :value="text"
         :placeholder="model.length ? '' : placeholder"
@@ -160,10 +203,12 @@ function onEsc(e: KeyboardEvent) {
         :data-test="`${dataTest}-input`"
         role="combobox"
         aria-autocomplete="list"
+        :aria-label="ariaLabel"
         :aria-expanded="shown"
-        :aria-controls="listId"
+        :aria-controls="shown ? listId : undefined"
         :aria-activedescendant="shown && active >= 0 ? `${listId}-${active}` : undefined"
-        :aria-invalid="invalid ? true : undefined"
+        :aria-invalid="invalid ? true : attrs['aria-invalid'] as (boolean | undefined)"
+        :aria-describedby="describedBy"
         autocomplete="off"
         class="placeholder:text-muted-foreground min-w-16 flex-1 bg-transparent py-0.5 outline-none"
         @input="onInput"
@@ -189,7 +234,7 @@ function onEsc(e: KeyboardEvent) {
           tabindex="-1"
           class="text-muted-foreground hover:text-foreground flex w-8 items-center justify-center"
           :aria-label="t('Show options')"
-          :aria-controls="listId"
+          :aria-controls="shown ? listId : undefined"
           :aria-expanded="shown"
           :data-test="`${dataTest}-toggle`"
           @mousedown.prevent="onToggle"
@@ -229,6 +274,7 @@ function onEsc(e: KeyboardEvent) {
     </ul>
     <p
       v-if="invalid"
+      :id="errorId"
       class="text-destructive text-sm"
       :data-test="`${dataTest}-error`"
     >

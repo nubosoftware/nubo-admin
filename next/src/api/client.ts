@@ -19,6 +19,8 @@ http.interceptors.response.use(
     // No response at all = request failed / no reply; HTTP error statuses are not network errors.
     // A cancelled request (navigation away, superseded search) is not a network failure.
     if (axios.isCancel(err) || err?.code === 'ERR_CANCELED') return Promise.reject(err)
+    // A client timeout (e.g. the 60 s syslog limit) is reported by the page itself, not the global dialog.
+    if (err?.code === 'ECONNABORTED' || err?.code === 'ETIMEDOUT') return Promise.reject(err)
     if (axios.isAxiosError(err) && !err.response) useUiStore().networkError = true
     return Promise.reject(err)
   },

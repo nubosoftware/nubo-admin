@@ -67,6 +67,8 @@ export interface RangePreset {
   id: string
   labelKey: string
   range: (now: Date, bounds?: RangeBounds) => RangeBounds | null
+  /** Custom preset only: the days a fresh custom pick starts with when no dates are kept (default: today .. today). */
+  customDefault?: (now: Date) => RangeBounds
 }
 
 export const CUSTOM_PRESET = 'custom'
@@ -76,17 +78,26 @@ const fixed = (id: string, labelKey: string, from: (now: Date) => Date, to: (now
   labelKey,
   range: (now) => ({ from: from(now), to: to(now) }),
 })
-const sameDay: RangePreset['range'] = (_now, b) => (b ? { from: b.from, to: b.to } : null)
+const wholeDays: RangePreset['range'] = (_now, b) => (b ? { from: startOfDay(b.from), to: endOfDay(b.to) } : null)
+/** Day precision: start of the first day .. end of the last day. */
+const days = (id: string, labelKey: string, from: (now: Date) => Date): RangePreset => ({
+  id,
+  labelKey,
+  range: (now) => ({ from: startOfDay(from(now)), to: endOfDay(now) }),
+})
 
-/** Old Recordings / Reports ranges (day precision; "Last 7 days" = today-7..today, "Last month" rolling). */
+/**
+ * Old Recordings / Reports ranges (day precision, whole days: "Last 7 days" = start of today-7 .. end of today, "Last
+ * month" rolling).
+ */
 export const recordingsPresets: RangePreset[] = [
-  fixed('today', 'Today', (n) => n),
-  fixed('last7', 'Last 7 days', (n) => addDays(n, -7)),
-  fixed('thisMonth', 'This month', startOfMonth),
-  fixed('lastMonth', 'Last month', (n) => addMonths(n, -1)),
-  fixed('thisYear', 'This year', startOfYear),
-  fixed('last12', 'Last 12 months', (n) => addMonths(n, -12)),
-  { id: CUSTOM_PRESET, labelKey: 'Custom', range: sameDay },
+  days('today', 'Today', (n) => n),
+  days('last7', 'Last 7 days', (n) => addDays(n, -7)),
+  days('thisMonth', 'This month', startOfMonth),
+  days('lastMonth', 'Last month', (n) => addMonths(n, -1)),
+  days('thisYear', 'This year', startOfYear),
+  days('last12', 'Last 12 months', (n) => addMonths(n, -12)),
+  { id: CUSTOM_PRESET, labelKey: 'Custom', range: wholeDays },
 ]
 
 /** Old Reports.vue 499-507: the same list and semantics as Recordings (inv §6.8-4, kept). */
@@ -94,7 +105,7 @@ export const reportsPresets: RangePreset[] = recordingsPresets
 
 /**
  * Old Logs.vue 883-893 / 1218-1293 (ids kept, so saved page state stays valid): rolling windows to now, "Last month" =
- * the previous calendar month, custom = start of the first day .. end of the last day.
+ * the previous calendar month, custom = start of the first day .. end of the last day (default today-7d .. today).
  */
 export const logsPresets: RangePreset[] = [
   fixed('last15min', 'Last 15 minutes', (n) => addMinutes(n, -15)),
@@ -105,7 +116,8 @@ export const logsPresets: RangePreset[] = [
   fixed('last30days', 'Last 30 days', (n) => addDays(n, -30)),
   fixed('thisMonth', 'This month', startOfMonth),
   fixed('lastMonth', 'Last month', (n) => startOfMonth(addMonths(n, -1)), (n) => endOfMonth(addMonths(n, -1))),
-  { id: CUSTOM_PRESET, labelKey: 'Custom', range: (_now, b) => (b ? { from: startOfDay(b.from), to: endOfDay(b.to) } : null) },
+  // A fresh custom pick starts at today-7d .. today (old Logs.vue).
+  { id: CUSTOM_PRESET, labelKey: 'Custom', range: wholeDays, customDefault: (n) => ({ from: addDays(n, -7), to: n }) },
 ]
 
 const parseDay = (s?: string): Date | null => {
@@ -128,11 +140,16 @@ export function resolveRange(value: { preset: string; from?: string; to?: string
   return p.range(now, { from, to })
 }
 
-/** The value DateRangeSelect emits for a picked preset: its days as yyyy-MM-dd; custom keeps `keep` (else today). */
+/**
+ * The value DateRangeSelect emits for a picked preset: its days as yyyy-MM-dd; custom keeps `keep`, else the list's
+ * `customDefault`, else today.
+ */
 export function presetRange(id: string, presets: RangePreset[], now: Date = new Date(), keep?: { from?: string; to?: string }): DateRange<string> {
-  const today = iso(now)
   const p = presets.find((x) => x.id === id)
   const r = p && p.id !== CUSTOM_PRESET ? p.range(now) : null
-  if (!r) return { preset: CUSTOM_PRESET, from: keep?.from ?? today, to: keep?.to ?? today }
+  if (!r) {
+    const def = presets.find((x) => x.id === CUSTOM_PRESET)?.customDefault?.(now) ?? { from: now, to: now }
+    return { preset: CUSTOM_PRESET, from: keep?.from ?? iso(def.from), to: keep?.to ?? iso(def.to) }
+  }
   return { preset: id, from: iso(r.from), to: iso(r.to) }
 }

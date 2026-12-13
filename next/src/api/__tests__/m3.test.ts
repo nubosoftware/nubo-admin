@@ -118,6 +118,42 @@ describe('M3 API modules', () => {
     }
   })
 
+  it('saveAdminAuthentication sends exactly the 9 known keys, numbers and booleans coerced', async () => {
+    const dirty = {
+      ...admin, minLength: '10', passwordHistoryMonths: '2', maxLoginAttempts: '5', expireSeconds: '900',
+      avoidUserId: 1, noRepeatedChars: '', requiredCharacterTypes: ['uppercase', 3], status: '1', message: 'x', extra: true,
+    } as unknown as security.AdminSecurityConfig
+    await security.saveAdminAuthentication(dirty)
+    expect(seen.data).toEqual({
+      adminSecurityConfig: {
+        minLength: 10, requiredCharacterTypes: ['uppercase', '3'], avoidUserId: true, noRepeatedChars: false,
+        noSequentialChars: true, passwordHistoryMonths: 2, maxLoginAttempts: 5, expireSeconds: 900, oneLoginPerUser: false,
+      },
+    })
+  })
+
+  it('saveAuthentication: passcodeType as a string, empty/nullish expirationDays as "0"', async () => {
+    const base = { minChars: 8, clientauthtype: 3, secondauthmethod: 2, otptype: 1 }
+    for (const expirationDays of ['', null, undefined]) {
+      await security.saveAuthentication({ ...base, passcodeType: 1, expirationDays } as unknown as security.AuthenticationBody)
+      expect(seen.data).toMatchObject({ passcodeType: '1', expirationDays: '0' })
+    }
+    await security.saveAuthentication({ ...base, passcodeType: 0, expirationDays: 30 })
+    expect(seen.data).toMatchObject({ passcodeType: '0', expirationDays: '30' })
+  })
+
+  it('querySyslog trims sortDesc to sortBy and pads it with false', async () => {
+    await logs.querySyslog({ s: 1, offset: 0, limit: 10, sortBy: ['Time'], sortDesc: [true, false, true] })
+    expect(seen.data).toMatchObject({ sortBy: ['Time'], sortDesc: [true] })
+    await logs.querySyslog({ s: 1, offset: 0, limit: 10, sortBy: ['Time', 'LogLevel', 'Message'], sortDesc: [true] })
+    expect(seen.data).toMatchObject({ sortDesc: [true, false, false] })
+  })
+
+  it('saveEntra trims tenantId and clientId', async () => {
+    await entra.saveEntra({ tenantId: ' t1 ', clientId: '\tc1\n', selectedGroups: [], deltaSync: false, nestedGroups: false, syncAllUsers: false })
+    expect(seen.data).toMatchObject({ tenantId: 't1', clientId: 'c1' })
+  })
+
   it('a hung syslog call ends with a timeout error', async () => {
     mock.reset()
     mock.onPost('api/logs').timeout()

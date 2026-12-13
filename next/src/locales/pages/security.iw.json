@@ -1,7 +1,7 @@
 {
   "Security Settings": "Security Settings",
-  "The enterprise module is not available on this server": "The enterprise module is not available on this server",
-  "You don't have permission to view this page": "You don't have permission to view this page",
+  "The enterprise module is not available on this server": "מודול ה-Enterprise אינו זמין בשרת זה",
+  "You don't have permission to view this page": "אין לך הרשאה לצפות בדף זה",
   "Device approval": "Device approval",
   "Authentication": "Authentication",
   "Admin Authentication": "Admin Authentication",

@@ -8,9 +8,13 @@ import { useSessionStore } from '@/stores/session'
 
 /**
  * Page wrapper for edition and access states. In order: `requireEnterprise` on a non-enterprise server → "Available in
- * the Enterprise edition" (the slot is not created, so its queries never run); `error` with HTTP 404 → the enterprise
- * module is missing (expired licence); HTTP 403 → no permission. Anything else renders the slot (pages show other
- * errors themselves).
+ * the Enterprise edition"; with `requireEnterprise`, `error` with HTTP 404 → the enterprise module is missing (expired
+ * licence; without `requireEnterprise` a 404 falls through to the slot); HTTP 403 → no permission. Anything else renders
+ * the slot (pages show other errors themselves).
+ *
+ * Contract: the gate only stops queries *inside its slot* (the slot is not created). The page's own query whose error is
+ * passed in as `error` runs outside the gate, so on an enterprise page it must be `enabled` only when
+ * `session.isEnterprise` (else a community server would fire it and get a 404).
  */
 const props = withDefaults(defineProps<{ requireEnterprise?: boolean; error?: unknown; description?: string; dataTest?: string }>(), {
   requireEnterprise: false,
@@ -24,7 +28,7 @@ const session = useSessionStore()
 const status = computed(() => (axios.isAxiosError(props.error) ? props.error.response?.status : undefined))
 const state = computed<'edition' | 'missing' | 'forbidden' | null>(() => {
   if (props.requireEnterprise && !session.isEnterprise) return 'edition'
-  if (status.value === 404) return 'missing'
+  if (props.requireEnterprise && status.value === 404) return 'missing'
   if (status.value === 403) return 'forbidden'
   return null
 })

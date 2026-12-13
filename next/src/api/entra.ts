@@ -80,6 +80,8 @@ export interface EntraSigninBody {
 
 export interface EntraSsoReply extends StatusReply {
   enabled?: boolean
+  /** Certificate source; only `nubo-ca` exists today. */
+  source?: string
   crlUrl?: string
   caAvailable?: boolean
   counts?: { active: number; revoked: number }
@@ -96,7 +98,8 @@ export const searchEntraGroups = (search: string) =>
 
 /** May start a sync server-side (groups selected or all users). No client timeout (long request). */
 export function saveEntra(body: EntraSaveBody) {
-  const { clientSecret, ...rest } = body
+  const { clientSecret, ...r } = body
+  const rest = { ...r, tenantId: r.tenantId.trim(), clientId: r.clientId.trim() }
   return api.put<EntraReply>('api/entra', clientSecret ? { ...rest, clientSecret } : rest)
 }
 

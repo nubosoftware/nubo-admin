@@ -34,9 +34,14 @@ export interface SyslogQuery {
   serverName?: string
 }
 
-/** JSON body (arrays as JSON arrays). A timeout rejects with `code: 'ECONNABORTED'`. */
+/** JSON body (arrays as JSON arrays; `sortDesc` trimmed/padded to `sortBy`). A timeout rejects with
+ * `code: 'ECONNABORTED'` (it does not open the global network-error dialog). */
 export const querySyslog = (q: SyslogQuery) =>
-  api.post<StatusReply & { logs?: LogRow[]; count?: number }>('api/logs', q, { timeout: SYSLOG_TIMEOUT_MS })
+  api.post<StatusReply & { logs?: LogRow[]; count?: number }>(
+    'api/logs',
+    { ...q, sortDesc: q.sortBy.map((_, i) => !!q.sortDesc[i]) },
+    { timeout: SYSLOG_TIMEOUT_MS },
+  )
 
 /** Filter values seen in the last 5 days. */
 export const getLogFilters = () =>

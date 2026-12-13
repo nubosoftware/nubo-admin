@@ -47,6 +47,8 @@ export interface EventsReply extends StatusReply {
   events?: EventRow[]
   total?: number
   eventTypes?: EventTypeInfo[]
+  /** All categories (`EV_CATEGORY_NAMES`), whether or not any event type is listed. */
+  categories?: { category: string; categoryStr: string }[]
 }
 
 const iso = (d: string | Date): string => (d instanceof Date ? d.toISOString() : d)

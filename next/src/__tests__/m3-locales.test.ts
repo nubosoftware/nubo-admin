@@ -23,4 +23,33 @@ describe('M3 area locale files', () => {
     expect(m.en['report-col-session-duration']).toBe('Session Duration')
     expect(m.iw['The log server did not answer']).toBeTruthy()
   })
+  it('a key shared by several iw files has one value (logs no longer shadows the Hebrew "Download")', () => {
+    const seen: Record<string, string> = {}
+    const clashes: string[] = []
+    for (const [file, mod] of Object.entries(files)) {
+      if (!file.endsWith('.iw.json')) continue
+      for (const [k, v] of Object.entries(mod.default)) {
+        if (k in seen && seen[k] !== v) clashes.push(`${file}: ${k}`)
+        seen[k] = v
+      }
+    }
+    expect(clashes).toEqual([])
+    expect(files['../locales/pages/logs.iw.json'].default.Download).toBeUndefined()
+    expect((loadMessages({}) as Record<string, Record<string, string>>).iw.Download).toBe('הורדה')
+  })
+  it('kit strings are translated', () => {
+    const m = loadMessages({}) as Record<string, Record<string, string>>
+    const want: Record<string, string> = {
+      'Available in the Enterprise edition': 'זמין במהדורת Enterprise',
+      'The enterprise module is not available on this server': 'מודול ה-Enterprise אינו זמין בשרת זה',
+      "You don't have permission to view this page": 'אין לך הרשאה לצפות בדף זה',
+      'The start date must be on or before the end date': 'תאריך ההתחלה חייב להיות לפני תאריך הסיום או באותו יום',
+      'Show password': 'הצג סיסמה',
+      'Hide password': 'הסתר סיסמה',
+    }
+    for (const [k, v] of Object.entries(want)) {
+      expect(m.en[k]).toBe(k)
+      expect(m.iw[k]).toBe(v)
+    }
+  })
 })

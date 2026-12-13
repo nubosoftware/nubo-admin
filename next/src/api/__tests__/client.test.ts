@@ -53,6 +53,18 @@ describe('api client', () => {
     expect(useUiStore().networkError).toBe(false)
   })
 
+  it('a request timeout does not set ui.networkError (pages show their own message)', async () => {
+    mock.onGet('api/hang').timeout()
+    await expect(api.get('api/hang')).rejects.toMatchObject({ code: 'ECONNABORTED' })
+    expect(useUiStore().networkError).toBe(false)
+  })
+
+  it('an ETIMEDOUT error does not set ui.networkError', async () => {
+    mock.onGet('api/hang2').reply(() => Promise.reject(new axios.AxiosError('timeout', 'ETIMEDOUT')))
+    await expect(api.get('api/hang2')).rejects.toBeTruthy()
+    expect(useUiStore().networkError).toBe(false)
+  })
+
   it('HTTP 500 rejects without networkError', async () => {
     mock.onGet('api/boom').reply(500, {})
     await expect(api.get('api/boom')).rejects.toBeTruthy()

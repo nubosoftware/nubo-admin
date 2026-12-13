@@ -1,7 +1,7 @@
 {
   "Logs": "Logs",
-  "The enterprise module is not available on this server": "The enterprise module is not available on this server",
-  "You don't have permission to view this page": "You don't have permission to view this page",
+  "The enterprise module is not available on this server": "מודול ה-Enterprise אינו זמין בשרת זה",
+  "You don't have permission to view this page": "אין לך הרשאה לצפות בדף זה",
   "Last 5 days": "Last 5 days",
   "The log server did not answer": "The log server did not answer",
   "Event type ID": "Event type ID",
@@ -11,6 +11,5 @@
   "Last hour": "Last hour",
   "Last 4 hours": "Last 4 hours",
   "Last 24 hours": "Last 24 hours",
-  "Last 30 days": "Last 30 days",
-  "Download": "Download"
+  "Last 30 days": "Last 30 days"
 }

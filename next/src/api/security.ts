@@ -68,11 +68,30 @@ export const saveDeviceApproval = (body: DeviceApproval) =>
   })
 
 /** A `passcodeType` change forces every user of the org to change their passcode (confirm first). */
-export const saveAuthentication = (body: AuthenticationBody) =>
-  api.post<StatusReply>('api/security/authentication', { ...body, expirationDays: String(body.expirationDays) })
+export const saveAuthentication = (body: AuthenticationBody) => {
+  const days = body.expirationDays as AuthenticationBody['expirationDays'] | null | undefined
+  return api.post<StatusReply>('api/security/authentication', {
+    ...body,
+    passcodeType: String(body.passcodeType),
+    expirationDays: days == null || days === '' ? '0' : String(days),
+  })
+}
 
-export const saveAdminAuthentication = (adminSecurityConfig: AdminSecurityConfig) =>
-  api.post<StatusReply>('api/security/adminAuthentication', { adminSecurityConfig })
+/** Body built from exactly the 9 known keys (a GET reply's extra fields are never echoed back). */
+export const saveAdminAuthentication = (c: AdminSecurityConfig) =>
+  api.post<StatusReply>('api/security/adminAuthentication', {
+    adminSecurityConfig: {
+      minLength: Number(c.minLength),
+      requiredCharacterTypes: (c.requiredCharacterTypes ?? []).map(String),
+      avoidUserId: !!c.avoidUserId,
+      noRepeatedChars: !!c.noRepeatedChars,
+      noSequentialChars: !!c.noSequentialChars,
+      passwordHistoryMonths: Number(c.passwordHistoryMonths),
+      maxLoginAttempts: Number(c.maxLoginAttempts),
+      expireSeconds: Number(c.expireSeconds),
+      oneLoginPerUser: !!c.oneLoginPerUser,
+    } satisfies AdminSecurityConfig,
+  })
 
 export const addDeviceRule = (rule: { ruleName: string; filterName: string }) =>
   api.put<StatusReply>('api/security/deviceRules', { ruleName: rule.ruleName, filterName: rule.filterName })
