@@ -4,7 +4,6 @@ import { createPinia, setActivePinia } from 'pinia'
 import type { Component } from 'vue'
 import i18n from '@/i18n'
 import SessionMonitorPage from '@/pages/sessionMonitor/SessionMonitorPage.vue'
-import SessionViewPage from '@/pages/sessionMonitor/SessionViewPage.vue'
 import AiUsagePage from '@/pages/aiUsage/AiUsagePage.vue'
 import AiRegistryTab from '@/pages/aiUsage/AiRegistryTab.vue'
 import AiSettingsTab from '@/pages/aiUsage/AiSettingsTab.vue'
@@ -19,7 +18,6 @@ beforeEach(() => {
 
 const pages: [string, Component, string, string, string[]][] = [
   ['SessionMonitorPage', SessionMonitorPage, 'session-monitor', 'Session Monitor', ['Nubo', 'Session Monitor']],
-  ['SessionViewPage', SessionViewPage, 'session-view', 'Session', ['Nubo', 'Session Monitor', 'Session']],
   ['AiUsagePage', AiUsagePage, 'ai-usage', 'AI Usage Monitor', ['Nubo', 'AI Usage Monitor']],
 ]
 
