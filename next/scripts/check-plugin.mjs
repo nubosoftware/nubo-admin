@@ -7,6 +7,7 @@
 // `locales` / `coreLocales` (vue-i18n's compiler; `main` is loaded in Node through Vite with `@/plugin-api` reduced to
 // `defineAdminPlugin`; a `main` that cannot load there skips this step with a warning). Prints the errors; exits 0
 // (clean) or 1.
+// The plugin's own tests (`__tests__/`, `*.test.*`, `*.spec.*`) are left out of every step.
 // The generated tsconfig goes to node_modules/.tmp/ and is removed afterwards.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -47,7 +48,15 @@ writeFileSync(
         rel('src/env.d.ts'),
         rel('src/custom-locales.d.ts'),
       ],
-      exclude: [rel('src/plugin-api/__tests__/**')],
+      // The plugin's own tests are not part of its check (they never affect the console build).
+      exclude: [
+        rel('src/plugin-api/__tests__/**'),
+        rel(`src/plugins/${id}/**/__tests__/**`),
+        rel(`src/plugins/${id}/**/*.test.ts`),
+        rel(`src/plugins/${id}/**/*.test.tsx`),
+        rel(`src/plugins/${id}/**/*.spec.ts`),
+        rel(`src/plugins/${id}/**/*.spec.tsx`),
+      ],
     },
     null,
     2,
@@ -55,7 +64,7 @@ writeFileSync(
 )
 
 const bin = (name) => path.join(root, 'node_modules', '.bin', process.platform === 'win32' ? `${name}.cmd` : name)
-const run = (cmd, args) => spawnSync(cmd, args, { cwd: root, stdio: 'inherit' }).status
+const run = (cmd, args, env = process.env) => spawnSync(cmd, args, { cwd: root, stdio: 'inherit', env }).status
 
 let ok = true
 console.log(`check:plugin ${id}: vue-tsc`)
@@ -65,7 +74,8 @@ try {
   rmSync(tsconfig, { force: true })
 }
 console.log(`check:plugin ${id}: eslint`)
-if (run(bin('eslint'), ['--no-warn-ignored', `src/plugins/${id}`]) !== 0) ok = false
+// eslint.config.js ignores src/plugins/** unless NUBO_LINT_PLUGINS=1 (repo-wide `npm run lint` skips installed plugins).
+if (run(bin('eslint'), ['--no-warn-ignored', `src/plugins/${id}`], { ...process.env, NUBO_LINT_PLUGINS: '1' }) !== 0) ok = false
 
 console.log(`check:plugin ${id}: messages`)
 if (!(await checkMessages())) ok = false

@@ -81,6 +81,8 @@ export interface PluginHost {
 /** How long one plugin's `main` import may take before the plugin is marked failed (review #6). */
 export const IMPORT_TIMEOUT_MS = 10_000
 
+/** The `Plugins` menu key (nav/menu.ts): a plugin's `disabledMenu` cannot hide it (the page that fixes a plugin). */
+const PROTECTED_MENU_KEY = 'Plugins'
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 const ENTRY_RE = /\/plugins\/([^/]+)\/main\.(ts|js)$/
 
@@ -552,7 +554,14 @@ export async function loadPlugins(
 
       if (messages.locales) result.messages.namespaces[folder] = messages.locales
       if (messages.coreLocales) result.messages.coreLocales.push(messages.coreLocales)
-      for (const k of d.disabledMenu ?? []) if (!result.disabledMenu.includes(k)) result.disabledMenu.push(k)
+      for (const k of d.disabledMenu ?? []) {
+        // `Plugins` is the only way back to fix or remove a plugin, so no plugin may hide it.
+        if (k === PROTECTED_MENU_KEY) {
+          const w = `disabledMenu "${k}" cannot be hidden by a plugin; ignored`
+          rec.warnings.push(w)
+          console.warn(`admin plugin ${folder}: ${w}`)
+        } else if (!result.disabledMenu.includes(k)) result.disabledMenu.push(k)
+      }
       result.chatRoutes.push(...chat.filter((c) => isChildOf(routes, rec.routes, c.name)))
       result.loaded.push(markRaw({ id: folder, menu, locales: messages.locales ?? {} }))
       rec.status = 'loaded'

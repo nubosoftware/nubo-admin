@@ -5,7 +5,19 @@ import globals from 'globals'
 import { noEscape, PLUGIN_ROOTS } from './eslint-rules/no-escape.js'
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'src/components/ui/**', 'public/customization/**'] },
+  {
+    ignores: [
+      'dist',
+      'node_modules',
+      'src/components/ui/**',
+      'public/customization/**',
+      // Installed plugins are linted by `npm run check:plugin -- <id>` (which sets NUBO_LINT_PLUGINS=1), not by
+      // `npm run lint`; a plugin's own tests are never linted with the console.
+      ...(process.env.NUBO_LINT_PLUGINS === '1' ? [] : ['src/plugins/**']),
+      'src/plugins/*/**/__tests__/**',
+      'src/plugins/*/**/*.{test,spec}.{ts,tsx,js,mjs}',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   ...pluginVue.configs['flat/recommended'],

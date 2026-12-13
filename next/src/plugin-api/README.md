@@ -76,6 +76,8 @@ render):
   plugins whose `permission` / `siteAdmin` hold. Their keys are subject to `disabledMenu` and
   `window.customDisabledMenuItems`, like core items; a key equal to a core key is dropped. A throwing `menu(ctx)` drops
   only that plugin's items.
+- `disabledMenu` applies to every core and plugin item, except `Plugins` (the page that fixes or removes a plugin):
+  that key is ignored with a warning on the plugin's record.
 - Every string in `locales` and `coreLocales` is compiled with vue-i18n's message compiler at load. A message that does
   not compile (an `@` that is not a linked message, as in `help@corp.com`; an unclosed `{`; an empty plural case
   `a |`) is dropped with a warning on the plugin's record; the rest of the plugin loads. Write a literal `@`, `{`,
@@ -135,5 +137,12 @@ from it are `undefined` while `main` loads, so `main` should only build the desc
 cannot load there skips this step with a warning; the browser loader still drops bad messages.
 
 Management runs it before the full build (a failing plugin is removed and marked `buildFailed`). A plugin repo checks
-its v2 folder by copying it to `src/plugins/<id>/` of a scratch `next/` checkout and running the same command.
+its v2 folder by copying it to `src/plugins/<id>/` of a scratch `next/` checkout and running the same command: every
+plugin repo has `npm run check-admin-next -- <next/ dir>` (or `NUBO_ADMIN_NEXT_DIR`), run by `prepack`, which also runs
+the folder's own tests with `NUBO_PLUGIN_TESTS=<id> vitest run` (see `nubo-plugin-template`).
+
+A plugin's own tests (`__tests__/`, `*.test.ts`, `*.spec.ts`) never affect the console: they are left out of
+`check:plugin`, of the app's `vue-tsc -b` (`tsconfig.app.json` `exclude`) and of `npm test` (the vitest `exclude` has
+`src/plugins/**`; `NUBO_PLUGIN_TESTS=<id>` runs only that plugin's tests instead). Plugin packages should not ship them
+anyway. `npm run lint` skips `src/plugins/**`; `check:plugin` lints an installed plugin (`NUBO_LINT_PLUGINS=1`).
 The loader's own tests use fixture plugins under `src/__tests__/fixtures/plugins/` (never under `src/plugins/`).

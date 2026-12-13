@@ -103,6 +103,20 @@ describe('plugin loader', () => {
     expect(js).not.toHaveBeenCalled()
   })
 
+  it('disabledMenu cannot hide Plugins: warned and ignored, the other keys apply', async () => {
+    const r = await loadPlugins(
+      {
+        '../plugins/hider/main.ts': async () => ({
+          default: defineAdminPlugin({ id: 'hider', disabledMenu: ['Telephony', 'Plugins'] }),
+        }),
+      },
+      { coreRoutes, addRoute: () => {} },
+    )
+    expect(r.disabledMenu).toEqual(['Telephony'])
+    expect(r.records[0]).toMatchObject({ status: 'loaded', warnings: ['disabledMenu "Plugins" cannot be hidden by a plugin; ignored'] })
+    expect(console.warn).toHaveBeenCalledWith('admin plugin hider: disabledMenu "Plugins" cannot be hidden by a plugin; ignored')
+  })
+
   it('invalid descriptor fields fail the plugin; invalid static menu items are warnings', async () => {
     const r = await loadPlugins(
       {

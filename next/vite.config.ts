@@ -1,7 +1,14 @@
 import { fileURLToPath, URL } from 'node:url'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
+
+// A plugin's own tests (src/plugins/<id>/) never run with the console's tests: `vitest run` excludes src/plugins/.
+// NUBO_PLUGIN_TESTS=<id> runs only that plugin's tests instead (a plugin repo's check-admin-next script).
+const pluginTests = process.env.NUBO_PLUGIN_TESTS
+if (pluginTests !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pluginTests)) {
+  throw new Error(`NUBO_PLUGIN_TESTS: invalid plugin id "${pluginTests}"`)
+}
 
 export default defineConfig({
   base: process.env.NUBO_ADMIN_BASE ?? '/html/admin-next/',
@@ -24,5 +31,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: false,
+    include: pluginTests ? [`src/plugins/${pluginTests}/**/*.{test,spec}.?(c|m)[jt]s?(x)`] : configDefaults.include,
+    exclude: pluginTests ? configDefaults.exclude : [...configDefaults.exclude, 'src/plugins/**'],
   },
 })
