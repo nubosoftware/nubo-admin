@@ -9,10 +9,22 @@ import { Textarea } from '@/components/ui/textarea'
 import ReadonlyField from '@/components/app/ReadonlyField.vue'
 import SectionCard from '@/components/app/SectionCard.vue'
 import type { AppDetailsBody, AppDetailsData } from '@/api/appDetails'
+import { usePageContext } from '@/composables/usePageContext'
 
 const props = defineProps<{ details: AppDetailsData; canWrite: boolean; ready: boolean; saving: boolean }>()
 const emit = defineEmits<{ save: [body: AppDetailsBody] }>()
 const { t } = useI18n()
+
+// Chat context: the loaded store texts (props, not the form being typed).
+usePageContext('details', () => ({
+  view: 'details',
+  summary: {
+    appSummary: str(props.details.summary) || null,
+    categories: str(props.details.categories) || null,
+    description: str(props.details.description) || null,
+    canEdit: props.canWrite,
+  },
+}))
 
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
 const form = ref({ appName: '', summary: '', categories: '', description: '', displayprotocol: '0' })

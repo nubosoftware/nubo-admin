@@ -7,11 +7,20 @@ import DataTable from '@/components/app/DataTable.vue'
 import SectionCard from '@/components/app/SectionCard.vue'
 import { enc } from '@/api/util'
 import type { ProfileDetails } from '@/api/profiles'
+import { usePageContext } from '@/composables/usePageContext'
 
 type Group = NonNullable<ProfileDetails['groups']>[number]
-defineProps<{ groups: Group[] }>()
+const props = defineProps<{ groups: Group[] }>()
 const router = useRouter()
 const { t } = useI18n()
+
+// Chat context: the profile's groups (name + type, English type codes like the old payload).
+const typeCode = (g: Group) => (g.groupName === 'All' ? 'Automatic' : g.adDomain ? 'Active Directory' : 'Manual')
+usePageContext('groups', () => ({
+  view: 'details',
+  summary: { groupCount: props.groups.length },
+  items: { kind: 'group', total: props.groups.length, sample: props.groups.map((g) => ({ name: g.groupName, type: typeCode(g) })) },
+}))
 
 // Inv §3.3: name All = Automatic, empty domain = Manual, else Active Directory.
 function groupType(g: Group): string {

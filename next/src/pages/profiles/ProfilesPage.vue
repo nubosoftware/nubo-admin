@@ -5,6 +5,7 @@ import PageHeader from '@/components/app/PageHeader.vue'
 import { usePageState } from '@/composables/usePageState'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { usePageContext } from '@/composables/usePageContext'
 import ProfilesListTab from './ProfilesListTab.vue'
 import OnlineProfilesTab from './OnlineProfilesTab.vue'
 import ApprovalsTab from './ApprovalsTab.vue'
@@ -47,6 +48,10 @@ const tabs = computed(() => [
   { id: 'online', label: t('Online Profiles'), count: onlineCount.value },
   { id: 'approvals', label: t('Approvals'), count: approvalsCount.value },
 ])
+
+// Chat context (inv §4.8-D): which tab is open; each tab registers its own section while it is mounted.
+const TAB_IDS = ['list', 'online', 'approvals'] as const
+usePageContext('page', () => ({ view: 'list', tab: TAB_IDS[ps.value.tab] ?? 'list', filters: { search: ps.value.search } }))
 </script>
 
 <template>

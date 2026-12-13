@@ -13,6 +13,7 @@ import { deleteGroup, groupParam, listGroups, type GroupRef } from '@/api/groups
 import { useConfirm } from '@/composables/useConfirm'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import { usePageContext } from '@/composables/usePageContext'
 import type { TableState } from '@/lib/tableQuery'
 
 const { t } = useI18n()
@@ -25,6 +26,22 @@ const groups = ref<GroupRef[]>([])
 const loading = ref(true)
 const state = ref<TableState>({ pageIndex: 0, pageSize: 10, sorting: [], globalFilter: '' })
 const canWrite = computed(() => session.checkPermission('/groups', 'w'))
+
+// Chat context (inv §4.8-D): the loaded groups (name, domain, type), counts and the table's search.
+const typeCode = (g: GroupRef) => (g.groupName === 'All' ? 'Automatic' : !g.adDomain ? 'Manual' : 'Active Directory')
+usePageContext('page', () => {
+  const ad = groups.value.filter((g) => !!g.adDomain).length
+  return {
+    view: 'list',
+    summary: { count: groups.value.length, adGroups: ad, manualGroups: groups.value.length - ad, canCreate: canWrite.value, canDelete: canWrite.value },
+    items: {
+      kind: 'group',
+      total: groups.value.length,
+      sample: groups.value.map((g) => ({ name: g.groupName, adDomain: g.adDomain || null, type: typeCode(g) })),
+    },
+    filters: { search: state.value.globalFilter },
+  }
+})
 
 watchEffect(() => ui.setBreadcrumbs([{ title: session.productName, to: '/' }, { title: t('Groups'), to: '/Groups' }]))
 

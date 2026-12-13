@@ -12,13 +12,16 @@ vi.mock('@/api/apps', () => ({
   checkUploadStatus: h.checkUploadStatus, buildWebApp: h.buildWebApp, getWebAppStatus: h.getWebAppStatus,
 }))
 vi.mock('@/api/upload', () => ({ uploadFile: h.uploadFile }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push: h.push }) }))
+const route = { name: 'Apps', fullPath: '/Apps', path: '/Apps', params: {} }
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: h.push }), useRoute: () => route }))
 vi.mock('vue-sonner', () => ({ toast: { success: h.success, error: h.error, info: h.info } }))
 
 import i18n from '@/i18n'
 import AppsPage from '../AppsPage.vue'
 import { sanitizeAppsState } from '../state'
 import { useSessionStore } from '@/stores/session'
+import { usePageContextStore } from '@/stores/pageContext'
+import { contextSections, expectNoPii } from '@/pages/__tests__/pageContextTestUtils'
 
 enableAutoUnmount(afterEach)
 const q = (s: string) => document.querySelector<HTMLElement>(`[data-test="${s}"]`)
@@ -269,5 +272,35 @@ describe('Generate Web App dialog', () => {
     q('webapp-cancel')!.click()
     await flushPromises()
     expect(h.info).toHaveBeenCalled()
+  })
+})
+
+describe('Apps chat context', () => {
+  it('list section: package/name/version, permissions, search; no dialog section while closed', async () => {
+    h.listApps.mockResolvedValue({ status: 1, apps: apps.map((a) => ({ ...a, versionName: '1.0', description: 'long text' })) })
+    const w = await mountPage()
+    const secs = contextSections(route)
+    expect(secs.page.summary).toEqual({ total: 2, canUpload: true, canDelete: true, isMobile: true, isDesktop: false })
+    expect(secs.page.items.sample[0]).toEqual({ packageName: 'com.z', appName: 'Zed', versionName: '1.0' })
+    expect(secs.page.filters).toEqual({ search: '' })
+    expect(secs.dialog).toBeUndefined()
+    expectNoPii(secs, ['long text'])
+    w.unmount()
+    expect(usePageContextStore().size()).toBe(0)
+  })
+
+  it('upload dialog section while open: stage, progress, file name', async () => {
+    h.uploadFile.mockImplementation(() => new Promise(() => {}))
+    await mountPage()
+    q('apps-upload')!.click()
+    await flushPromises()
+    expect(contextSections(route).dialog).toEqual({ view: 'upload', summary: { stage: 'idle', progress: 0, fileName: null, aptPackage: null, appType: 'apk', status: null, packageName: null } })
+    const input = q('upload-file-input') as HTMLInputElement
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'n.apk')], configurable: true })
+    input.dispatchEvent(new Event('change'))
+    await flushPromises()
+    q('upload-submit')!.click()
+    await flushPromises()
+    expect(contextSections(route).dialog.summary).toMatchObject({ stage: 'upload', fileName: 'n.apk', appType: 'apk' })
   })
 })
