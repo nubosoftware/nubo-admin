@@ -34,6 +34,7 @@ describe('M4 area locale files', () => {
     expect(m.iw['Session monitoring']).toBe('ניטור סשנים')
     expect(m.iw['Shows findings up to the end of the range']).toBeTruthy()
     expect(m.iw['Thinking...']).toBe('חושב...')
+    expect(m.iw['Delete']).toBe('מחק') // confirm buttons in the M4 pages
   })
 
   it('the default alert template keeps the literal {var} tokens when rendered with ALERT_VAR_TOKENS', () => {

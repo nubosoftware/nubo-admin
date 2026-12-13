@@ -121,6 +121,7 @@
     "Saved": "נשמר",
     "Error": "שגיאה",
     "Cancel": "ביטול",
+    "Delete": "מחק",
     "Microsoft sign-in": "כניסה עם Microsoft",
     "Allow Microsoft sign-in to the admin portal": "אפשר כניסה עם Microsoft לפורטל הניהול",
     "Microsoft sign-in to the admin portal is not configured on this Nubo server. Contact your Nubo administrator.": "כניסה עם Microsoft לפורטל הניהול אינה מוגדרת בשרת Nubo זה. פנה למנהל Nubo שלך.",
