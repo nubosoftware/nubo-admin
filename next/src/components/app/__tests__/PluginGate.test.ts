@@ -94,4 +94,14 @@ describe('PluginGate', () => {
     s.permissions = { '@/': 'rw' }
     expect(mountGate({ requireSiteAdmin: true }).find('[data-test="child"]').exists()).toBe(true)
   })
+  it('permission: missing → no permission; held → the slot; inactive still wins', () => {
+    const s = useSessionStore()
+    s.isAuthenticated = true
+    s.permissions = { '/profiles': 'r' }
+    expect(mountGate({ permission: ['/apps', 'r'] }).find('[data-test="plugin-gate-inactive"]').exists()).toBe(true)
+    s.activePlugins = ['session-monitor']
+    expect(mountGate({ permission: ['/apps', 'r'] }).find('[data-test="plugin-gate-forbidden"]').exists()).toBe(true)
+    expect(mountGate({ permission: ['/profiles', 'r'] }).find('[data-test="child"]').exists()).toBe(true)
+    expect(mountGate({ permission: ['/profiles', 'w'] }).find('[data-test="plugin-gate-forbidden"]').exists()).toBe(true)
+  })
 })
