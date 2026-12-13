@@ -15,7 +15,8 @@ import { usePageContext } from '@/composables/usePageContext'
 import { errText } from '@/lib/httpError'
 import type { TableState } from '@/lib/tableQuery'
 import { useSessionStore } from '@/stores/session'
-import { KEY_SIZES, copyText, fmtTime, isGateError, maskKey } from './state'
+import { copyText } from '@/lib/clipboard'
+import { KEY_SIZES, fmtTime, isGateError, maskKey } from './state'
 
 // Ingestion keys (inv §1.3 Auth Keys). Shown masked with Copy (the full key) and a reveal toggle (ruling B4). Never in
 // the chat context.

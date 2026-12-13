@@ -199,36 +199,6 @@ export function formatDuration(sec: number | null, t: T): string {
 /** `abcd1234…`: the first 8 characters only. */
 export const maskKey = (key: string): string => (key.length <= 8 ? '••••••••' : `${key.slice(0, 8)}…`)
 
-function legacyCopy(text: string): boolean {
-  const ta = document.createElement('textarea')
-  ta.value = text
-  ta.setAttribute('readonly', '')
-  ta.style.position = 'fixed'
-  ta.style.opacity = '0'
-  document.body.appendChild(ta)
-  try {
-    ta.select()
-    return document.execCommand('copy')
-  } finally {
-    ta.remove()
-  }
-}
-/** Clipboard API, then the `execCommand('copy')` fallback (old page). */
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text)
-      return true
-    }
-  } catch {
-    /* denied or unavailable: legacy path */
-  }
-  try {
-    return legacyCopy(text)
-  } catch {
-    return false
-  }
-}
 
 // ---- alerts (ruling B5) ------------------------------------------------------------------------------------------------
 
