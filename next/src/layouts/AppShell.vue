@@ -1,14 +1,24 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { useNavMenu } from '@/composables/useNavMenu'
+import { useDirectoryMenu } from '@/composables/useDirectoryMenu'
+import { buildMenu, type MenuOptions } from '@/nav/menu'
+import { useSessionStore } from '@/stores/session'
 import AppSidebar from './AppSidebar.vue'
+import ChatPanel from './ChatPanel.vue'
 import CommandPalette from './CommandPalette.vue'
 import GlobalOverlays from './GlobalOverlays.vue'
 import TopBar from './TopBar.vue'
 
-const groups = useNavMenu()
+// As useNavMenu, but the options are kept: the chat's route catalogue uses the same menu predicates (ruling 4.7-8).
+const session = useSessionStore()
+const showActiveDirectory = useDirectoryMenu()
+const menuOptions = computed<MenuOptions>(() => ({
+  disabled: Array.isArray(window.customDisabledMenuItems) ? window.customDisabledMenuItems : [],
+  showActiveDirectory: showActiveDirectory.value,
+}))
+const groups = computed(() => buildMenu(session, menuOptions.value))
 const paletteOpen = ref(false)
 </script>
 
@@ -22,6 +32,7 @@ const paletteOpen = ref(false)
           <slot />
         </main>
       </SidebarInset>
+      <ChatPanel :menu-options="menuOptions" />
       <CommandPalette
         v-model:open="paletteOpen"
         :groups="groups"
