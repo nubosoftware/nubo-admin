@@ -11,7 +11,7 @@ import CommandPalette from './CommandPalette.vue'
 import GlobalOverlays from './GlobalOverlays.vue'
 import TopBar from './TopBar.vue'
 
-// As useNavMenu, but the options are kept: the chat's route catalogue uses the same menu predicates (ruling 4.7-8).
+// The sidebar menu; the options are kept because the chat's route catalogue uses the same menu predicates (ruling 4.7-8).
 const session = useSessionStore()
 const showActiveDirectory = useDirectoryMenu()
 const menuOptions = computed<MenuOptions>(() => ({
