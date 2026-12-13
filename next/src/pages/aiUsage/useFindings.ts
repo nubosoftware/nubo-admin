@@ -2,18 +2,16 @@ import { computed, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { keepPreviousData, useQuery } from '@tanstack/vue-query'
 import { errText, httpStatus } from '@/lib/httpError'
-import type { TableState } from '@/lib/tableQuery'
 import { usePageContext } from '@/composables/usePageContext'
 import { useSessionStore } from '@/stores/session'
+import { fromTableState, toTableState, type TableState } from '@/lib/tableQuery'
 import {
   CUSTOM_PRESET,
   FILTER_KEY,
   OPTS_KEY,
   activeFilters,
   findingsQuery,
-  fromTableState,
   rangeBounds,
-  toTableState,
   type AiPageData,
   type FiltersOf,
   type FindingTab,

@@ -156,14 +156,6 @@ export function uniqueTactics(f: Finding): string[] {
 
 // ------------------------------------------------------------------------------------------------ facts
 
-export function durationParts(start: unknown, end: unknown): { h: number; m: number; s: number } | null {
-  const a = toMs(start)
-  const b = toMs(end)
-  if (Number.isNaN(a) || Number.isNaN(b)) return null
-  const total = Math.max(0, Math.round((b - a) / 1000))
-  return { h: Math.floor(total / 3600), m: Math.floor((total % 3600) / 60), s: total % 60 }
-}
-
 /** `yyyy-MM-dd HH:mm:ss` (the old overlay format); '' for an invalid time. */
 export function formatFrameTime(ms: number): string {
   return Number.isNaN(ms) ? '' : format(ms, 'yyyy-MM-dd HH:mm:ss')

@@ -4,13 +4,14 @@ import { useI18n } from 'vue-i18n'
 import DescriptionList from '@/components/app/DescriptionList.vue'
 import Meter from '@/components/app/Meter.vue'
 import ToneBadge from '@/components/app/ToneBadge.vue'
-import type { AiSensitiveExposure } from '@/api/aiUsage'
 import { dataTypeTones, exposureMethodTones, lookupTone, severityTones, type EnumMap } from '@/lib/tones'
 import AiServiceChip from './AiServiceChip.vue'
 import DetailSection from './DetailSection.vue'
 import FindingDialog from './FindingDialog.vue'
 import SessionLink from './SessionLink.vue'
-import { FULL_TIME, MEDIUM_TIME, deviceOf, fmtTime, toPercent, userOf } from './state'
+import { fmtTime } from '@/lib/format'
+import { confidencePct, type AiSensitiveExposure } from '@/api/aiUsage'
+import { FULL_TIME, MEDIUM_TIME, deviceOf, userOf } from './state'
 
 /** "Sensitive Exposure Details" (inv §3D). */
 const props = defineProps<{ row?: AiSensitiveExposure }>()
@@ -23,7 +24,7 @@ const label = (map: EnumMap, v: unknown) => {
   return hit.raw ?? t(hit.labelKey)
 }
 const risk = computed(() => t('{risk} risk', { risk: label(severityTones, r.value?.risk_level) }))
-const confidence = computed(() => toPercent(r.value?.confidence))
+const confidence = computed(() => confidencePct(r.value?.confidence))
 const user = computed(() => [
   { label: t('User'), value: userOf(r.value?.session) },
   { label: t('Device'), value: deviceOf(r.value?.session) },

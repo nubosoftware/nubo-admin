@@ -10,7 +10,8 @@ import AiServiceChip from './AiServiceChip.vue'
 import DetailSection from './DetailSection.vue'
 import FindingDialog from './FindingDialog.vue'
 import SessionLink from './SessionLink.vue'
-import { FULL_TIME, MEDIUM_TIME, deviceOf, fmtTime, listOf, truthy, userOf } from './state'
+import { fmtTime, dbBool } from '@/lib/format'
+import { FULL_TIME, MEDIUM_TIME, deviceOf, listOf, userOf } from './state'
 
 /** "Prompt Analysis Details" (inv §3C). */
 const props = defineProps<{ row?: AiPromptAnalysis }>()
@@ -57,7 +58,7 @@ const timeline = computed(() => [
           data-test="ai-prompt-details-compliance"
         />
         <ToneBadge
-          v-if="truthy(r.contains_sensitive_data)"
+          v-if="dbBool(r.contains_sensitive_data)"
           tone="warn"
           :icon="EyeOff"
           :label="t('Contains Sensitive Data')"

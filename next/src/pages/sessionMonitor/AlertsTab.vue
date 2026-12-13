@@ -15,10 +15,10 @@ import { deleteAlert, listAlerts, type MonitorAlert } from '@/api/sessionMonitor
 import { useConfirm } from '@/composables/useConfirm'
 import { usePageContext } from '@/composables/usePageContext'
 import { errText } from '@/lib/httpError'
-import type { TableState } from '@/lib/tableQuery'
 import { useSessionStore } from '@/stores/session'
 import AlertDialog from './AlertDialog.vue'
-import { ALERT_SIZES, ALERT_SORTABLE, fromTableState, isGateError, toTableState, type Opts } from './state'
+import { fromTableState, toTableState, type Opts, type TableState } from '@/lib/tableQuery'
+import { ALERT_SIZES, ALERT_SORTABLE, isGateError } from './state'
 
 // Alerts (inv §1.3): client-paged and sorted (ruling §1.8-10), CRUD with `/ w`.
 const options = defineModel<Opts>('options', { required: true })

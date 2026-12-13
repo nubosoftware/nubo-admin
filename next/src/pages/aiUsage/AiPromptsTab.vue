@@ -16,17 +16,8 @@ import AiPromptDialog from './AiPromptDialog.vue'
 import AiServiceChip from './AiServiceChip.vue'
 import SessionLink from './SessionLink.vue'
 import { useFindings } from './useFindings'
-import {
-  FULL_TIME,
-  PAGE_SIZES,
-  SHORT_TIME,
-  fmtTime,
-  sortableOf,
-  truthy,
-  userOf,
-  withCurrent,
-  type AiPageData,
-} from './state'
+import { fmtTime, dbBool } from '@/lib/format'
+import { FULL_TIME, PAGE_SIZES, SHORT_TIME, sortableOf, userOf, withCurrent, type AiPageData } from './state'
 
 const ps = defineModel<AiPageData>({ required: true })
 const props = defineProps<{ serviceOptions: { value: string; label: string }[] }>()
@@ -198,9 +189,9 @@ function view(r: AiPromptAnalysis) {
         </template>
         <template #cell-contains_sensitive_data="{ row }">
           <ToneBadge
-            :tone="truthy(row.contains_sensitive_data) ? 'warn' : 'neutral'"
-            :icon="truthy(row.contains_sensitive_data) ? EyeOff : Sparkle"
-            :label="truthy(row.contains_sensitive_data) ? t('Sensitive') : t('Clean')"
+            :tone="dbBool(row.contains_sensitive_data) ? 'warn' : 'neutral'"
+            :icon="dbBool(row.contains_sensitive_data) ? EyeOff : Sparkle"
+            :label="dbBool(row.contains_sensitive_data) ? t('Sensitive') : t('Clean')"
             variant="chip"
             data-test="ai-prompts-sensitive"
           />

@@ -17,7 +17,8 @@ import { accessMethodTones, enumOptions, registryCategoryTones, registryStatusTo
 import type { TableState } from '@/lib/tableQuery'
 import { useSessionStore } from '@/stores/session'
 import AiRegistryDialog from './AiRegistryDialog.vue'
-import { isTrue, replyText, triState } from './AiRegistryRules'
+import { dbBool } from '@/lib/format'
+import { replyText, triState } from './AiRegistryRules'
 
 // AI Service Registry tab (inv §3E): server-paged, always ordered by name (the server ignores any other sort, 3.8-13);
 // filters send DB values and tri-state booleans as 'true'/'false' (B9); writes need `/ w` (3.8-2).
@@ -128,7 +129,7 @@ function openEdit(s: AiService) {
 }
 
 async function remove(s: AiService) {
-  if (isTrue(s.isBuiltIn)) {
+  if (dbBool(s.isBuiltIn)) {
     toast.error(t('Built-in services cannot be deleted'), TOAST)
     return
   }
@@ -161,8 +162,8 @@ usePageContext('registry', () => ({
       name: s.name,
       category: s.category,
       riskLevel: s.riskLevel,
-      allowed: isTrue(s.allowed),
-      isBuiltIn: isTrue(s.isBuiltIn),
+      allowed: dbBool(s.allowed),
+      isBuiltIn: dbBool(s.isBuiltIn),
     })),
   },
   ...(loadError.value ? { error: loadError.value } : {}),
@@ -314,9 +315,9 @@ usePageContext('registry', () => ({
         </template>
         <template #cell-allowed="{ row }">
           <ToneBadge
-            :tone="isTrue(row.allowed) ? 'ok' : 'bad'"
-            :icon="isTrue(row.allowed) ? Check : X"
-            :label="isTrue(row.allowed) ? t('Allowed') : t('Blocked')"
+            :tone="dbBool(row.allowed) ? 'ok' : 'bad'"
+            :icon="dbBool(row.allowed) ? Check : X"
+            :label="dbBool(row.allowed) ? t('Allowed') : t('Blocked')"
             data-test="ai-registry-allowed"
           />
         </template>
@@ -328,7 +329,7 @@ usePageContext('registry', () => ({
         </template>
         <template #cell-isBuiltIn="{ row }">
           <ToneBadge
-            v-if="isTrue(row.isBuiltIn)"
+            v-if="dbBool(row.isBuiltIn)"
             tone="slate"
             :icon="Lock"
             :label="t('Built-in')"
@@ -352,7 +353,7 @@ usePageContext('registry', () => ({
               <Pencil class="size-4" />
             </Button>
             <Button
-              v-if="!isTrue(row.isBuiltIn)"
+              v-if="!dbBool(row.isBuiltIn)"
               variant="ghost"
               size="icon"
               :aria-label="t('Delete Service')"

@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   activeFilters,
+  aiDuration,
   defaultPageData,
-  durationSeconds,
   exportFileName,
   exportPayload,
   findingsQuery,
-  formatDuration,
   interactionTone,
   safeHttpUrl,
   sanitizePageData,
   tabOf,
-  toPercent,
   type AiPageData,
 } from '@/pages/aiUsage/state'
 import type { AiUsageSession } from '@/api/aiUsage'
@@ -86,15 +84,13 @@ describe('findingsQuery (B9 bodies before the API module)', () => {
 
 describe('cell helpers', () => {
   it('durations', () => {
-    expect(durationSeconds('2026-12-13T10:00:00Z', '2026-12-13T11:02:03Z')).toBe(3723)
-    expect(formatDuration(3723, t)).toBe('ai-duration-hms:{"h":1,"m":2,"s":3}')
-    expect(formatDuration(0, t)).toBe('ai-duration-less-than-second')
-    expect(formatDuration(durationSeconds(null, 'x'), t)).toBe('N/A')
+    expect(aiDuration('2026-12-13T10:00:00Z', '2026-12-13T11:02:03Z', t)).toBe('sm-duration-hms:{"h":1,"m":2,"s":3}')
+    expect(aiDuration('2026-12-13T10:00:00Z', '2026-12-13T10:02:03Z', t)).toBe('sm-duration-ms:{"m":2,"s":3}')
+    expect(aiDuration('2026-12-13T10:00:00Z', '2026-12-13T10:00:00Z', t)).toBe('ai-duration-less-than-second')
+    expect(aiDuration(null, 'x', t)).toBe('N/A')
   })
-  it('percent, tones, urls', () => {
-    expect(toPercent('0.87')).toBeCloseTo(87)
-    expect(toPercent(null)).toBeNull()
-    expect(toPercent('abc')).toBeNull()
+  it('tones, urls; no local percent helper (confidencePct from the API module is the one)', async () => {
+    expect(Object.keys(await import('@/pages/aiUsage/state'))).not.toContain('toPercent')
     expect([0, 1, 5, 20, 21].map(interactionTone)).toEqual(['neutral', 'info', 'ok', 'warn', 'bad'])
     expect(safeHttpUrl('https://chat.openai.com/c/1')).toBe('https://chat.openai.com/c/1')
     expect(safeHttpUrl('javascript:alert(1)')).toBeNull()

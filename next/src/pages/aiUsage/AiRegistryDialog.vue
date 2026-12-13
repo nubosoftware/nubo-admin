@@ -29,7 +29,8 @@ import {
 } from '@/api/aiUsage'
 import { errText } from '@/lib/httpError'
 import { severityTones, lookupTone } from '@/lib/tones'
-import { isTrue, replyText } from './AiRegistryRules'
+import { dbBool } from '@/lib/format'
+import { replyText } from './AiRegistryRules'
 
 // Add / Edit AI service (inv §3E). Lists go out as arrays (B10); edit unwraps double-encoded lists so the save repairs
 // them; a name already in the registry is refused (3.8-S7); Access Method / Status offer only the DB values (3.8-25).
@@ -75,7 +76,7 @@ watch(open, (v) => {
         category: oneOf<ServiceCategory>(SERVICE_CATEGORIES, s.category, 'other'),
         riskLevel: oneOf<RiskLevel>(RISK_LEVELS, s.riskLevel, 'medium'),
         accessMethod: oneOf<AccessMethod>(ACCESS_METHODS, s.accessMethod, 'web'),
-        allowed: isTrue(s.allowed),
+        allowed: dbBool(s.allowed),
         status: oneOf<ServiceStatus>(SERVICE_STATUSES, s.status, 'active'),
         domains: unwrapList(s.domains),
         urlPatterns: unwrapList(s.urlPatterns),
@@ -87,7 +88,7 @@ watch(open, (v) => {
 watch(() => form.value.name, () => { nameTaken.value = false })
 
 const editing = computed(() => !!props.service)
-const builtIn = computed(() => !!props.service && isTrue(props.service.isBuiltIn))
+const builtIn = computed(() => !!props.service && dbBool(props.service.isBuiltIn))
 const nameError = computed(() => {
   const n = form.value.name.trim()
   if (submitted.value && !n) return t('Name is required')

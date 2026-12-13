@@ -6,8 +6,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { EventRow } from '@/api/events'
-import { fromNow } from '@/lib/format'
-import { FULL_TIME, TONE_CLASS, categoryIcon, fmtTime, levelLabelKey, levelTone } from './state'
+import { fromNow, fmtTime } from '@/lib/format'
+import { FULL_TIME, TONE_CLASS, categoryIcon, levelLabelKey, levelTone } from './state'
 
 const props = defineProps<{ event?: EventRow }>()
 const open = defineModel<boolean>('open', { required: true })

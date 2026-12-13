@@ -35,7 +35,6 @@
   "View Session": "צפייה בסשן",
   "Export Session Data": "ייצוא נתוני הסשן",
   "ai-duration-less-than-second": "פחות משנייה",
-  "ai-duration-hms": "{h} שע׳ {m} דק׳ {s} שנ׳",
   "No AI usage sessions found": "לא נמצאו סשנים של שימוש ב-AI",
   "No policy violations found": "לא נמצאו הפרות מדיניות",
   "No prompt analysis found": "לא נמצא ניתוח הנחיות",

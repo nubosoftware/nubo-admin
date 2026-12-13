@@ -8,8 +8,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import DataTable from '@/components/app/DataTable.vue'
 import { getVersions, type ComponentVersion } from '@/api/versions'
 import { formatDateTime } from '@/lib/format'
-import type { TableState } from '@/lib/tableQuery'
-import { CLIENT_SIZES, NO_INDEX, componentIcon, fromTableState, toTableState, type Opts } from './state'
+import { fromTableState, toTableState, type Opts, type TableState } from '@/lib/tableQuery'
+import { CLIENT_SIZES, NO_INDEX, componentIcon } from './state'
 import { usePageContext } from '@/composables/usePageContext'
 
 const options = defineModel<Opts>('options', { required: true })

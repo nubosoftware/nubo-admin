@@ -18,10 +18,11 @@ import { queryEvents, type EventLevel, type EventRow, type EventTypeInfo } from 
 import { useDebouncedSearch } from '@/composables/useDebouncedSearch'
 import { saveBlob } from '@/lib/download'
 import { CUSTOM_PRESET, logsPresets, type DateRange } from '@/lib/dateRanges'
-import type { TableState } from '@/lib/tableQuery'
 import { useSessionStore } from '@/stores/session'
 import { usePageContext } from '@/composables/usePageContext'
 import EventDetailsDialog from './EventDetailsDialog.vue'
+import { fromTableState, toTableState, type TableState } from '@/lib/tableQuery'
+import { fmtTime } from '@/lib/format'
 import {
   EVENTS_SIZES,
   SHORT_TIME,
@@ -31,11 +32,8 @@ import {
   eventsQuery,
   exportFileName,
   exportPayload,
-  fmtTime,
-  fromTableState,
   levelLabelKey,
   levelTone,
-  toTableState,
   type EventsFilters,
   type LogsPageData,
 } from './state'

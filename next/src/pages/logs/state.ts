@@ -1,4 +1,4 @@
-import { addDays, format, isValid, parseISO } from 'date-fns'
+import { addDays, format } from 'date-fns'
 import type { Component } from 'vue'
 import {
   AppWindow,
@@ -23,7 +23,8 @@ import {
 } from 'lucide-vue-next'
 import type { EventLevel, EventRow, EventsQuery } from '@/api/events'
 import { logsPresets, resolveRange } from '@/lib/dateRanges'
-import type { TableState } from '@/lib/tableQuery'
+import { fmtTime } from '@/lib/format'
+import { sanitizeOpts, type Opts } from '@/lib/tableQuery'
 
 // ---- tabs ------------------------------------------------------------------------------------------------------------
 
@@ -41,14 +42,7 @@ export function tabOf(index: unknown, site: boolean): LogsTab {
   return SITE_TABS.includes(tab) && !site ? 'events' : tab
 }
 
-// ---- table options (Vuetify shape, as the old page persisted them) --------------------------------------------------
-
-export interface Opts {
-  page: number
-  itemsPerPage: number
-  sortBy: string[]
-  sortDesc: boolean[]
-}
+// ---- table options ------------------------------------------------------------------------------------------------
 
 export const EVENTS_SIZES = [5, 10, 15, 20, 50]
 /** Sortable event columns (the server whitelist minus ID/eventtype, as the old headers). */
@@ -60,42 +54,6 @@ export const SYSLOG_COLUMNS = ['Time', 'LogLevel', 'ServerName', 'ComponentType'
 export const CLIENT_SIZES = [10, 20, 50, 100]
 
 const strArr = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
-
-/** Sanitise saved options: unknown sizes → `size`, page ≥ 1, sort keys limited to `sortable` (all when omitted). */
-export function sanitizeOpts(o: unknown, sizes: number[], size: number, sortable?: string[], single = false): Opts {
-  const v = o && typeof o === 'object' && !Array.isArray(o) ? (o as Partial<Opts>) : {}
-  const sizeOk = sizes.includes(v.itemsPerPage as number)
-  let sortBy = strArr(v.sortBy).filter((s) => !sortable || sortable.includes(s))
-  const desc = Array.isArray(v.sortDesc) ? v.sortDesc : []
-  let sortDesc = strArr(v.sortBy)
-    .map((s, i) => [s, !!desc[i]] as const)
-    .filter(([s]) => !sortable || sortable.includes(s))
-    .map(([, d]) => d)
-  if (single) {
-    sortBy = sortBy.slice(0, 1)
-    sortDesc = sortDesc.slice(0, 1)
-  }
-  return {
-    page: sizeOk && Number.isInteger(v.page) && (v.page as number) >= 1 ? (v.page as number) : 1,
-    itemsPerPage: sizeOk ? (v.itemsPerPage as number) : size,
-    sortBy,
-    sortDesc,
-  }
-}
-
-export const toTableState = (o: Opts, search = ''): TableState => ({
-  pageIndex: o.page - 1,
-  pageSize: o.itemsPerPage,
-  sorting: o.sortBy.map((id, i) => ({ id, desc: !!o.sortDesc[i] })),
-  globalFilter: search,
-})
-
-export const fromTableState = (s: TableState): Opts => ({
-  page: s.pageIndex + 1,
-  itemsPerPage: s.pageSize,
-  sortBy: s.sorting.map((x) => x.id),
-  sortDesc: s.sorting.map((x) => x.desc),
-})
 
 // ---- page state ------------------------------------------------------------------------------------------------------
 
@@ -267,16 +225,6 @@ export const CATEGORY_ICONS: Record<string, Component> = {
 }
 export const categoryIcon = (c?: string | null): Component => (c && CATEGORY_ICONS[c]) || Folder
 
-const parse = (v?: string | null) => {
-  if (!v) return null
-  const d = parseISO(v)
-  return isValid(d) ? d : null
-}
-/** `fmt` of an ISO time; invalid → the raw value. */
-export function fmtTime(v: string | null | undefined, fmt: string): string {
-  const d = parse(v)
-  return d ? format(d, fmt) : (v ?? '')
-}
 export const SHORT_TIME = 'MMM dd, HH:mm'
 export const FULL_TIME = 'PPPPp'
 

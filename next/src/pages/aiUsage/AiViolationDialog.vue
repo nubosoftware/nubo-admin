@@ -10,7 +10,8 @@ import AiServiceChip from './AiServiceChip.vue'
 import DetailSection from './DetailSection.vue'
 import FindingDialog from './FindingDialog.vue'
 import SessionLink from './SessionLink.vue'
-import { FULL_TIME, MEDIUM_TIME, deviceOf, fmtTime, listOf, truthy, userOf } from './state'
+import { fmtTime, dbBool } from '@/lib/format'
+import { FULL_TIME, MEDIUM_TIME, deviceOf, listOf, userOf } from './state'
 
 /** "Policy Violation Details" (inv §3B). */
 const props = defineProps<{ row?: AiPolicyViolation }>()
@@ -59,9 +60,9 @@ const timeline = computed(() => [
         />
         <ToneBadge
           v-if="r.is_authorized != null"
-          :tone="truthy(r.is_authorized) ? 'ok' : 'bad'"
-          :icon="truthy(r.is_authorized) ? CircleCheck : CircleX"
-          :label="truthy(r.is_authorized) ? t('Authorized') : t('Unauthorized')"
+          :tone="dbBool(r.is_authorized) ? 'ok' : 'bad'"
+          :icon="dbBool(r.is_authorized) ? CircleCheck : CircleX"
+          :label="dbBool(r.is_authorized) ? t('Authorized') : t('Unauthorized')"
           variant="chip"
         />
         <AiServiceChip :name="r.service_name" />

@@ -35,7 +35,6 @@
   "View Session": "View Session",
   "Export Session Data": "Export Session Data",
   "ai-duration-less-than-second": "< 1 sec",
-  "ai-duration-hms": "{h}h {m}m {s}s",
   "No AI usage sessions found": "No AI usage sessions found",
   "No policy violations found": "No policy violations found",
   "No prompt analysis found": "No prompt analysis found",

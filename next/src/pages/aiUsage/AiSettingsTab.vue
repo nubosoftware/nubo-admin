@@ -23,7 +23,8 @@ import { usePageContext } from '@/composables/usePageContext'
 import { useConfirm } from '@/composables/useConfirm'
 import { errText, httpStatus } from '@/lib/httpError'
 import { useSessionStore } from '@/stores/session'
-import { isTrue, replyText } from './AiRegistryRules'
+import { dbBool } from '@/lib/format'
+import { replyText } from './AiRegistryRules'
 
 // AI Monitor Settings tab (inv §3F). Sends exactly the three fields (3.8-15); writes need `/ w` (3.8-2); reset asks
 // with the confirm dialog, then saves the defaults. The instructions go into the plugin's LLM prompt: capped at 4000.
@@ -48,8 +49,8 @@ const query = useQuery({
 /** The GET has no `status`; missing values are the server's defaults (on, on, none). */
 function toForm(d: AiMonitorSettings | undefined): AiMonitorSettingsForm {
   return {
-    aiMonitoringEnabled: d?.aiMonitoringEnabled == null ? true : isTrue(d.aiMonitoringEnabled),
-    dynamicServiceLearning: d?.dynamicServiceLearning == null ? true : isTrue(d.dynamicServiceLearning),
+    aiMonitoringEnabled: dbBool(d?.aiMonitoringEnabled, true),
+    dynamicServiceLearning: dbBool(d?.dynamicServiceLearning, true),
     aiAnalysisCustomInstructions: String(d?.aiAnalysisCustomInstructions ?? ''),
   }
 }
