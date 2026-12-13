@@ -10,11 +10,11 @@ import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { Eraser, Trash2 } from 'lucide-vue-next'
 import SectionCard from '@/components/app/SectionCard.vue'
-import { emailSchema, required } from '@/lib/validation'
+import { EMAIL_RE, emailSchema, required } from '@/lib/validation'
 import { useSessionStore } from '@/stores/session'
 import { usePageContext } from '@/composables/usePageContext'
 import type { PageContextSection } from '@/stores/pageContext'
-import { getExtensions } from '@/extensions/registry'
+import { getExtensions, profileFieldSource } from '@/extensions/registry'
 import type { ProfileBody } from '@/api/profiles'
 
 const props = defineProps<{
@@ -32,7 +32,7 @@ const emit = defineEmits<{
   resetGeneral: []
   resetAll: []
 }>()
-const { t } = useI18n()
+const { t, te } = useI18n()
 const session = useSessionStore()
 
 const canWrite = computed(() => session.checkPermission('/profiles', 'w'))
@@ -53,9 +53,16 @@ usePageContext('details', (): PageContextSection => {
     },
   }
 })
+// A plugin field's label: `plugins.<plugin id>.<labelKey>` when the plugin's locales define it (as menu/route
+// titleKeys), else `labelKey` as a core message or plain text.
+function extLabel(labelKey: string, source: string | undefined): string {
+  const own = source ? `plugins.${source}.${labelKey}` : ''
+  return own && (te(own) || te(own, 'en')) ? t(own) : t(labelKey)
+}
 const extFields = computed(() =>
   getExtensions('profile.fields').map((f) => ({
     ...f,
+    source: profileFieldSource(f.key),
     editable: !f.readonly && session.checkPermission(f.permission ?? '/profiles', 'w'),
   })),
 )
@@ -100,7 +107,13 @@ const schema = computed(() => {
     email: props.isNew ? emailSchema : z.string(),
     userName: z.string().optional(),
   }
-  for (const f of extFields.value) shape[f.key] = z.string().optional()
+  // type 'email' (C10): empty or a valid address, checked only when the field is saved (editable).
+  for (const f of extFields.value) {
+    shape[f.key] =
+      f.type === 'email' && f.editable
+        ? z.string().optional().refine((v) => !v || EMAIL_RE.test(v), 'Email must be valid')
+        : z.string().optional()
+  }
   return toTypedSchema(z.object(shape))
 })
 
@@ -229,7 +242,7 @@ const onSubmit = handleSubmit((v) => {
             :name="f.key"
           >
             <FormItem>
-              <FormLabel>{{ t(f.labelKey) }}</FormLabel>
+              <FormLabel>{{ extLabel(f.labelKey, f.source) }}</FormLabel>
               <FormControl>
                 <Input
                   v-bind="componentField"
@@ -239,7 +252,7 @@ const onSubmit = handleSubmit((v) => {
                   :data-test="`profile-field-${f.key}`"
                 />
               </FormControl>
-              <FormMessage />
+              <FormMessage :data-test="`profile-field-${f.key}-error`" />
             </FormItem>
           </FormField>
         </div>
