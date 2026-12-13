@@ -88,7 +88,7 @@ const SECRET_KEY =
 /** Short secret words count only as a whole word of the key ("pinCode", "user_pin", "mfa-code"; not "typing"). */
 const SECRET_WORD = /^(otp|pin|mfa|totp)$/i
 /** Values that are credentials whatever their key. */
-const SECRET_VALUE = [/^(Bearer|OAuth|Basic)\s+\S+/i, /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/, /(token|password|api_key)=/i]
+const SECRET_VALUE = [/^(?:[Bb]earer|[Oo][Aa]uth|[Bb]asic)\s+(?=\S{6,}$)(?=\S*(?:\d|[._\-+/=~]|[a-z][A-Z]))[\w\-.~+/]+=*$/, /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/, /(token|password|api_key)=/i]
 const PII_KEY: [PiiKind, RegExp][] = [
   ['imei', /imei/i],
   ['ip', /ip_?address/i],

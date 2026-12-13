@@ -302,11 +302,16 @@ describe('auth keys (ruling B4)', () => {
     await confirmYes()
     expect(toastError).toHaveBeenCalledWith('Auth key not found', { duration: 2000 })
   })
-  it('without / w: Add and Delete disabled; keys never in the chat context', async () => {
+  it('without @/ rw: the permission EmptyState, no request (same gate as the menu)', async () => {
     await mountPage({ write: false })
+    expect($('session-monitor-gate-forbidden')).not.toBeNull()
+    expect($('sm-tab-keys')).toBeNull()
+    expect(api.listSessions).not.toHaveBeenCalled()
+    expect(api.listKeys).not.toHaveBeenCalled()
+  })
+  it('keys never in the chat context', async () => {
+    await mountPage()
     await click('sm-tab-keys')
-    expect(($('sm-keys-add') as HTMLButtonElement).disabled).toBe(true)
-    expect(($('sm-keys-delete') as HTMLButtonElement).disabled).toBe(true)
     const snap = snapshot()
     expect(snap.page.sections).toEqual({ authKeys: { view: 'keys', tab: 'keys', summary: { keyCount: 1 } } })
     expect(JSON.stringify(snap)).not.toContain('abcdef12')
@@ -384,13 +389,6 @@ describe('alerts (ruling B5)', () => {
     expect(api.deleteAlert).toHaveBeenCalledWith(7)
     expect(toastSuccess).toHaveBeenCalledWith('Deleted', { duration: 2000 })
   })
-  it('without / w: no New, no row actions', async () => {
-    await mountPage({ write: false })
-    await click('sm-tab-alerts')
-    expect($('sm-alerts-new')).toBeNull()
-    expect($('sm-alerts-edit')).toBeNull()
-    expect($('sm-alerts-delete')).toBeNull()
-  })
 })
 
 describe('settings (ruling B6)', () => {
@@ -424,7 +422,7 @@ describe('settings (ruling B6)', () => {
     expect($('sm-settings-updated')).toBeNull()
     expect(toastSuccess).toHaveBeenCalledWith('Settings reset to default values', { duration: 2000 })
   })
-  it('reset cancelled → nothing sent; without / w both buttons disabled', async () => {
+  it('reset cancelled → nothing sent', async () => {
     await mountPage()
     await click('sm-tab-settings')
     $('sm-settings-reset')!.click()
@@ -432,13 +430,6 @@ describe('settings (ruling B6)', () => {
     settleConfirm(false)
     await settle()
     expect(api.resetSettings).not.toHaveBeenCalled()
-    w!.unmount()
-    w = undefined
-    document.body.innerHTML = ''
-    await mountPage({ write: false })
-    await click('sm-tab-settings')
-    expect(($('sm-settings-save') as HTMLButtonElement).disabled).toBe(true)
-    expect(($('sm-settings-reset') as HTMLButtonElement).disabled).toBe(true)
   })
   it('a load error is shown with Retry', async () => {
     api.getSettings.mockRejectedValueOnce(httpError(500, { error: 'db down' }))

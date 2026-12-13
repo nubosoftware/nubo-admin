@@ -115,6 +115,7 @@ async function mountPage(opts: { plugins?: string[]; reply?: () => Promise<unkno
   const s = useSessionStore()
   s.isAuthenticated = true
   s.productName = 'Nubo'
+  s.permissions = { '@/': 'rw' }
   s.activePlugins = opts.plugins ?? ['session-monitor']
   h.getSession.mockImplementation(opts.reply ?? (async () => detail()))
   w = mount(SessionViewPage, {

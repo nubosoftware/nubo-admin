@@ -582,7 +582,7 @@ describe('Logs chat context', () => {
     expect(secs.page).toEqual({ view: 'logs', tab: 'events', summary: { canViewSyslog: false, canViewFiles: false, canViewVersions: false } })
     expect(secs.events.summary).toEqual({ total: 30, page: 1, itemsPerPage: 10 })
     expect(secs.events.items.sample).toEqual([{
-      time: EV.time, type: 'Login', category: 'Authentication', level: 'warn', actor: 'actor@nubo0.com', user: 'subj@nubo0.com', info: EV.extrainfo,
+      time: EV.time, type: 'Login', category: 'Authentication', level: 'warn', actor: 'actor@nubo0.com', user: 'subj@nubo0.com', info: 'logged in from [ip]', // IPs in free text are masked centrally (lib/chatContext maskIps)
     }])
     expect(secs.events.filters).toMatchObject({ levels: [], eventTypes: [], categories: [], userEmails: [], search: '' })
     expectNoPii(secs)

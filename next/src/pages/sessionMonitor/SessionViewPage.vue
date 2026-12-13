@@ -169,6 +169,7 @@ usePageContext(
     </PageHeader>
     <PluginGate
       :plugin="PLUGIN"
+      require-site-admin
       :display-name="t('Session monitoring')"
       data-test="sv-gate"
     >

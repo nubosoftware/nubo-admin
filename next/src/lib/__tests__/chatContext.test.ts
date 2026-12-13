@@ -224,11 +224,11 @@ describe('M4 review: redaction and size cap', () => {
     expect(sanitize({ note: v })).toEqual({ note: REDACTED })
     expect(sanitize([v])).toEqual([REDACTED])
   })
-  it.each(['Bearer', 'OAuth', 'eyJ only', 'token count', 'password reset requested', 'a.b.c'])('ordinary value kept: %s', (v) =>
+  it.each(['Bearer', 'OAuth', 'eyJ only', 'token count', 'password reset requested', 'a.b.c', 'Basic info', 'Basic settings', 'Basic Settings', 'OAuth login', 'Bearer of bad news'])('ordinary value kept: %s', (v) =>
     expect(sanitize({ note: v })).toEqual({ note: v }),
   )
   it('route params: secret names and secret-looking values are redacted; at most 10', () => {
-    const params: Record<string, string> = { id: 'abc', token: 'tok', q: 'Bearer xyz' }
+    const params: Record<string, string> = { id: 'abc', token: 'tok', q: 'Bearer xyz123tok' }
     for (let i = 0; i < 20; i++) params[`p${i}`] = String(i)
     const ctx = buildChatContext({ ...base, route: { name: 'X', path: '/X', params }, sections: [] })
     expect(ctx.route.params.id).toBe('abc')

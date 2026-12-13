@@ -101,7 +101,7 @@ function buildContext() {
 
 /** The bot's `navigate` event (ruling 4.7-8): only permitted routes, by name, params from the resolver. */
 function navigate(pageName: string): string | null {
-  const target = resolveChatNavigation(pageName, buildChatRoutes(session, props.menuOptions))
+  const target = resolveChatNavigation(pageName, buildChatRoutes(session, props.menuOptions), { session })
   if ('error' in target) return t("I can't open {name}", { name: target.name || pageName })
   const resolved = router.resolve({ name: target.name, params: target.params })
   const key = resolved.meta.titleKey

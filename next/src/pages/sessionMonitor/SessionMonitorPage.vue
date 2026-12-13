@@ -47,6 +47,7 @@ const onGateError = (e: unknown) => {
     <PageHeader :title="t('Session Monitor')" />
     <PluginGate
       plugin="session-monitor"
+      require-site-admin
       :display-name="t('Session monitoring')"
       :error="gateError"
       data-test="session-monitor-gate"

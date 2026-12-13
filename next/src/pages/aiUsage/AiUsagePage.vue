@@ -92,6 +92,7 @@ usePageContext('page', () => ({ tab: tab.value, summary: { currentTab: tab.value
     <PageHeader :title="t('AI Usage Monitor')" />
     <PluginGate
       plugin="session-monitor"
+      require-site-admin
       :display-name="t('Session monitoring')"
       data-test="ai-usage-gate"
     >
