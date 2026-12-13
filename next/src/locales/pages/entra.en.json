@@ -1,0 +1,9 @@
+{
+  "Microsoft Entra ID": "Microsoft Entra ID",
+  "Available in the Enterprise edition": "Available in the Enterprise edition",
+  "The enterprise module is not available on this server": "The enterprise module is not available on this server",
+  "You don't have permission to view this page": "You don't have permission to view this page",
+  "This can take up to a minute": "This can take up to a minute",
+  "Saving starts a sync when groups are selected or all users are synced": "Saving starts a sync when groups are selected or all users are synced",
+  "Syncing… this can take several minutes": "Syncing… this can take several minutes"
+}

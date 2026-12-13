@@ -1,0 +1,17 @@
+{
+  "LDAP Domains": "LDAP Domains",
+  "LDAP Domain": "LDAP Domain",
+  "Available in the Enterprise edition": "Available in the Enterprise edition",
+  "The enterprise module is not available on this server": "The enterprise module is not available on this server",
+  "You don't have permission to view this page": "You don't have permission to view this page",
+  "This can take up to a minute": "This can take up to a minute",
+  "Delete {addomain} LDAP Domain?": "Delete {addomain} LDAP Domain?",
+  "Synced users and groups are kept.": "Synced users and groups are kept.",
+  "Setup": "Setup",
+  "Organization Units": "Organization Units",
+  "Port must be a number": "Port must be a number",
+  "Re-enter the password to save": "Re-enter the password to save",
+  "Save OUs": "Save OUs",
+  "This LDAP domain already exists": "This LDAP domain already exists",
+  "Saved. Synchronization started in the background.": "Saved. Synchronization started in the background."
+}
