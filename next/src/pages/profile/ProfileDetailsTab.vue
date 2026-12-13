@@ -59,12 +59,12 @@ function extLabel(labelKey: string, source: string | undefined): string {
   const own = source ? `plugins.${source}.${labelKey}` : ''
   return own && (te(own) || te(own, 'en')) ? t(own) : t(labelKey)
 }
+// Only fields of plugins that are active now are shown and saved (an installed but inactive plugin adds nothing).
 const extFields = computed(() =>
-  getExtensions('profile.fields').map((f) => ({
-    ...f,
-    source: profileFieldSource(f.key),
-    editable: !f.readonly && session.checkPermission(f.permission ?? '/profiles', 'w'),
-  })),
+  getExtensions('profile.fields')
+    .map((f) => ({ ...f, source: profileFieldSource(f.key) }))
+    .filter((f) => !!f.source && session.activePlugins.includes(f.source))
+    .map((f) => ({ ...f, editable: !f.readonly && session.checkPermission(f.permission ?? '/profiles', 'w') })),
 )
 
 interface CoreField {

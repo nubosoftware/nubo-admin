@@ -60,13 +60,19 @@ function details(extra: Record<string, unknown> = {}) {
 }
 
 let w: VueWrapper
-async function mountPage(id: string, perms: Record<string, string> = { '/profiles': 'rw' }, extra = {}) {
+async function mountPage(
+  id: string,
+  perms: Record<string, string> = { '/profiles': 'rw' },
+  extra = {},
+  activePlugins = ['test', 'nis-plugin', 'other-plugin'],
+) {
   h.route.params.id = id
   const pinia = createPinia()
   setActivePinia(pinia)
   const s = useSessionStore()
   s.isAuthenticated = true
   s.permissions = perms
+  s.activePlugins = activePlugins
   s.productName = 'Nubo'
   h.get.mockImplementation(async (url: string) => {
     if (url.startsWith('api/storage/')) return storage
@@ -393,6 +399,22 @@ describe('profile.fields extension', () => {
     h.post.mockResolvedValue(ok)
     await submit()
     expect(h.post).toHaveBeenCalled()
+  })
+  it('fields of a plugin that is not active are neither shown nor saved (review #12)', async () => {
+    registerExtension('profile.fields', [{ key: 'orguser', labelKey: 'Organization User Name', type: 'text' }], 'nis-plugin')
+    registerExtension('profile.fields', [{ key: 'orgemail', labelKey: 'Organization Email', type: 'email' }], 'kogas-plugin')
+    await mountPage('a@x.com', { '/profiles': 'rw' }, { orguser: 'ou1', orgemail: 'bad value' }, ['nis-plugin'])
+    expect(q('profile-field-orguser').exists()).toBe(true)
+    expect(q('profile-field-orgemail').exists()).toBe(false)
+    expect(w.text()).not.toContain('Organization Email')
+    h.post.mockResolvedValue(ok)
+    await submit()
+    const body = h.post.mock.calls[0]![1] as Record<string, unknown>
+    expect(body).toMatchObject({ orguser: 'ou1' })
+    expect('orgemail' in body).toBe(false)
+    w.unmount()
+    await mountPage('a@x.com', { '/profiles': 'rw' }, { orguser: 'ou1' }, [])
+    expect(q('profile-field-orguser').exists()).toBe(false)
   })
   it("label: the plugin's own namespace (plugins.<source>.<labelKey>) first, else the core message / plain text", async () => {
     i18n.global.mergeLocaleMessage('en', { plugins: { 'nis-plugin': { 'Organization User Name': 'Org user (nis)' } } })
