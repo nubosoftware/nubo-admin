@@ -135,5 +135,7 @@
   "No processing results up to this frame": "No processing results up to this frame",
   "No analysis yet": "No analysis yet",
   "This session is still being processed": "This session is still being processed",
-  "Unknown": "Unknown"
+  "Unknown": "Unknown",
+  "Select Profiles": "Select Profiles",
+  "Add Selected": "Add Selected"
 }
