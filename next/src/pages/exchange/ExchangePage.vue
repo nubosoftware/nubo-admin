@@ -310,6 +310,7 @@ async function run(fn: () => Promise<boolean>) {
               v-model="groups"
               :options="groupOptions"
               :placeholder="t('Select groups')"
+              :aria-label="t('Select groups')"
               data-test="exchange-groups"
             />
             <p

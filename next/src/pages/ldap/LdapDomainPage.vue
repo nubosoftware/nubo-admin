@@ -500,6 +500,7 @@ const title = computed(() => (createMode.value ? t('Add LDAP Domain') : `${t('LD
             <TreeSelect
               v-model="ouSelected"
               :nodes="ouNodes"
+              :aria-label="t('Organization Units')"
               data-test="ldap-domain-ous-tree"
             />
             <Button

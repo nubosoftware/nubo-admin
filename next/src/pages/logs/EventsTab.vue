@@ -232,6 +232,7 @@ function exportEvent(r: EventRow) {
               <MultiSelect
                 :model-value="ps.eventsFilters.eventTypes"
                 :options="typeOptions"
+                :aria-label="t('Event Type')"
                 data-test="logs-events-type"
                 @update:model-value="(v) => setFilter('eventTypes', v as number[])"
               />
@@ -241,6 +242,7 @@ function exportEvent(r: EventRow) {
               <MultiSelect
                 :model-value="ps.eventsFilters.levels"
                 :options="levelOptions"
+                :aria-label="t('Level')"
                 data-test="logs-events-level"
                 @update:model-value="(v) => setFilter('levels', v as EventLevel[])"
               />
@@ -250,6 +252,7 @@ function exportEvent(r: EventRow) {
               <MultiSelect
                 :model-value="ps.eventsFilters.categories"
                 :options="categoryOptions"
+                :aria-label="t('Category')"
                 data-test="logs-events-category"
                 @update:model-value="(v) => setFilter('categories', v as string[])"
               />
@@ -261,6 +264,7 @@ function exportEvent(r: EventRow) {
                 :model-value="ps.eventsFilters.userEmails"
                 :options="[]"
                 free-text
+                :aria-label="t('Subject')"
                 data-test="logs-events-subject"
                 @update:model-value="(v) => setFilter('userEmails', v as string[])"
               />

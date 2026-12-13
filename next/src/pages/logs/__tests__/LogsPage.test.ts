@@ -484,7 +484,7 @@ describe('Files', () => {
     expect(getBlob).toHaveBeenCalledTimes(1)
     expect(getBlob).toHaveBeenCalledWith('api/logs/files/b%2Fsecond.log')
     expect(URL.createObjectURL).toHaveBeenCalled()
-    expect(URL.revokeObjectURL).toHaveBeenCalled()
+    await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalled(), { timeout: 2000 }) // revoked 1 s after the click (kit)
     getBlob.mockResolvedValue({ blob: new Blob([JSON.stringify({ status: 0, message: 'File not found' })], { type: 'application/json' }), headers: { 'content-type': 'application/json' } })
     await click('[data-test="logs-files-row"]')
     expect(getBlob).toHaveBeenCalledTimes(2)
