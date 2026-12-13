@@ -124,6 +124,25 @@ describe('SecurityPage shell', () => {
     expect(h.get.mock.calls.map((c) => c[0])).not.toContain(RULES)
   })
 
+  it('session turning mobile after mount loads the rules once and shows the tab', async () => {
+    await mountPage(false)
+    expect(h.get.mock.calls.map((c) => c[0])).not.toContain(RULES)
+    useSessionStore().deviceTypes = ['mobile']
+    await flushPromises()
+    expect(h.get.mock.calls.filter((c) => c[0] === RULES)).toHaveLength(1)
+    expect($('security-tab-rules')).not.toBeNull()
+    expect($$('security-rules-table-row')).toHaveLength(2)
+  })
+
+  it('radio groups are fieldsets with a legend (a11y)', async () => {
+    replies[APPROVAL] = ok({ deviceApprovalType: 2, notifierAdmin: 'PUSH@nubo.local', allowdevicereg: 1 })
+    await mountPage()
+    const legend = (sel: string) => $(sel)!.closest('fieldset')?.querySelector('legend')?.textContent?.trim()
+    expect(legend('security-approval-type-0')).toBe('Device approval options')
+    expect(legend('security-approval-notify-push')).toBe('Notify admins by')
+    expect(legend('security-auth-passcode-type-0')).toBe('Password options')
+  })
+
   it('HTTP 403 on load → permission EmptyState, no forms (ruling §5.8-12)', async () => {
     replies[APPROVAL] = http(403)
     replies[AUTH] = http(403)
@@ -227,6 +246,15 @@ describe('Device approval', () => {
     expect(($('security-approval-type-2') as HTMLInputElement).checked).toBe(true)
     await click('security-approval-save')
     expect(posted(APPROVAL)[1]).toMatchObject({ deviceApprovalType: '2' })
+  })
+
+  it('a loaded type 3 → unchecking SMS selects Automatic and posts "0"', async () => {
+    replies[APPROVAL] = ok({ deviceApprovalType: 3, notifierAdmin: '', allowdevicereg: 1 })
+    await mountPage()
+    await click('security-approval-sms')
+    expect(($('security-approval-type-0') as HTMLInputElement).checked).toBe(true)
+    await click('security-approval-save')
+    expect(posted(APPROVAL)[0]).toEqual({ deviceApprovalType: '0', notifierAdmin: '', allowdevicereg: 1 })
   })
 
   it('a loaded type 3 shows SMS checked; picking a radio unchecks it', async () => {
@@ -339,6 +367,28 @@ describe('Authentication', () => {
     expect(posted(AUTH)[0]).toEqual({ passcodeType: '1', minChars: 8, expirationDays: '30', clientauthtype: 2, secondauthmethod: 2, otptype: 0 })
   })
 
+  it('a stored second factor outside 1–3 shows "Biometric or OTP" (3)', async () => {
+    replies[AUTH] = ok({ ...(defaults()[AUTH] as object), secondauthmethod: 0 })
+    await mountPage()
+    expect(($('security-auth-second') as HTMLSelectElement).value).toBe('3')
+  })
+
+  it('saving Authentication keeps unsaved Admin edits, and vice versa (shared GET)', async () => {
+    await mountPage()
+    await typeIn('security-admin-minlength', '12')
+    await typeIn('security-auth-minchars', '10')
+    replies[AUTH] = ok({ ...(defaults()[AUTH] as object), passcodeMinChars: 10 })
+    await click('security-auth-save')
+    expect(h.get.mock.calls.filter((c) => c[0] === AUTH)).toHaveLength(2)
+    expect(($('security-admin-minlength') as HTMLInputElement).value).toBe('12')
+    await typeIn('security-auth-expiration', '45')
+    replies[AUTH] = ok({ ...(defaults()[AUTH] as object), passcodeMinChars: 10, adminSecurityConfig: { ...adminCfg(), minLength: 12 } })
+    await click('security-admin-save')
+    expect(h.get.mock.calls.filter((c) => c[0] === AUTH)).toHaveLength(3)
+    expect(($('security-auth-expiration') as HTMLInputElement).value).toBe('45')
+    expect(($('security-admin-minlength') as HTMLInputElement).value).toBe('12')
+  })
+
   it('save failure toasts "Error - <message>" and clears the spinner', async () => {
     await mountPage()
     h.post.mockResolvedValueOnce(fail)
@@ -431,6 +481,7 @@ describe('Device rules', () => {
   it('new rule: both fields required, hint, Cancel, failure stays open, success closes and reloads', async () => {
     await mountPage()
     await click('security-rules-new')
+    expect($('security-rules-dialog')!.textContent).toContain('Add Rule')
     expect($('security-rules-filter-hint')!.textContent).toContain('Blocks devices whose name or IMEI contains this text (case-insensitive)')
     await click('security-rules-save')
     expect(h.put).not.toHaveBeenCalled()
@@ -470,5 +521,21 @@ describe('Device rules', () => {
     $$('security-rules-delete')[0]!.click()
     await flushPromises()
     expect(h.error).toHaveBeenCalledWith('Error - bad', { duration: 2000 })
+  })
+
+  it('a second delete while one is in flight sends nothing', async () => {
+    await mountPage()
+    h.confirm.mockResolvedValue(true)
+    let done: (v: unknown) => void = () => {}
+    h.del.mockImplementationOnce(() => new Promise((r) => (done = r)))
+    $$('security-rules-delete')[0]!.click()
+    await flushPromises()
+    expect(($$('security-rules-delete')[1] as HTMLButtonElement).disabled).toBe(true)
+    $$('security-rules-delete')[1]!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    expect(h.del).toHaveBeenCalledTimes(1)
+    done({ status: 1 })
+    await flushPromises()
+    expect(($$('security-rules-delete')[1] as HTMLButtonElement).disabled).toBe(false)
   })
 })

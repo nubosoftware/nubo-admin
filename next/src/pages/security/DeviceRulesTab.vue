@@ -36,6 +36,7 @@ const title = ref('')
 const filter = ref('')
 const tried = ref(false)
 const adding = ref(false)
+const deleting = ref(false)
 const titleError = computed(() => (tried.value && !title.value.trim() ? t('Field is required') : ''))
 const filterError = computed(() => (tried.value && !filter.value.trim() ? t('Field is required') : ''))
 
@@ -72,7 +73,8 @@ async function remove(rule: DeviceRule) {
     confirmText: t('Delete'),
     destructive: true,
   })
-  if (!yes) return
+  if (!yes || deleting.value) return
+  deleting.value = true
   try {
     const r = await deleteDeviceRule(rule)
     if (Number(r.status) === 1) {
@@ -81,6 +83,8 @@ async function remove(rule: DeviceRule) {
     } else toast.error(`${t('Error')} - ${r.message ?? ''}`, TOAST)
   } catch {
     toast.error(t('Error'), TOAST)
+  } finally {
+    deleting.value = false
   }
 }
 </script>
@@ -126,6 +130,7 @@ async function remove(rule: DeviceRule) {
             variant="ghost"
             size="icon"
             :aria-label="t('Delete')"
+            :disabled="deleting"
             data-test="security-rules-delete"
             @click.stop="remove(row)"
           >
@@ -138,9 +143,9 @@ async function remove(rule: DeviceRule) {
     <Dialog v-model:open="open">
       <DialogContent data-test="security-rules-dialog">
         <DialogHeader>
-          <DialogTitle>{{ t('New rule') }}</DialogTitle>
+          <DialogTitle>{{ t('Add Rule') }}</DialogTitle>
           <DialogDescription class="sr-only">
-            {{ t('New rule') }}
+            {{ t('Add Rule') }}
           </DialogDescription>
         </DialogHeader>
         <form

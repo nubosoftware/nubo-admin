@@ -10,7 +10,12 @@ describe('security rules', () => {
   })
 
   it('storedAuth normalises a sparse reply without throwing', () => {
-    expect(storedAuth({ status: 1 })).toEqual({ passcodeType: '0', minChars: '', expirationDays: '', clientauthtype: 1, secondauthmethod: 0, otptype: 0 })
+    expect(storedAuth({ status: 1 })).toEqual({ passcodeType: '0', minChars: '', expirationDays: '', clientauthtype: 1, secondauthmethod: 3, otptype: 0 })
+  })
+
+  it('null/empty numbers fall back; second factor outside 1–3 → 3', () => {
+    expect(storedAuth({ status: 1, clientauthtype: null as unknown as number, otptype: '', secondauthmethod: 2 })).toMatchObject({ clientauthtype: 1, otptype: 0, secondauthmethod: 2 })
+    expect(storedAuth({ status: 1, secondauthmethod: 7 }).secondauthmethod).toBe(3)
   })
 
   it('authBody with the block hidden clamps the stored minChars and defaults expiration to "0"', () => {

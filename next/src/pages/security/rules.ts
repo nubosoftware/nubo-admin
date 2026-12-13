@@ -20,6 +20,7 @@ export function intInRange(v: unknown, min: number, max: number): boolean {
 }
 
 const num = (v: unknown, fallback: number) => {
+  if (v == null || (typeof v === 'string' && v.trim() === '')) return fallback
   const n = Number(v)
   return Number.isFinite(n) ? n : fallback
 }
@@ -40,7 +41,8 @@ export function storedAuth(d: AuthenticationReply): StoredAuth {
     minChars: d.passcodeMinChars == null ? '' : String(d.passcodeMinChars),
     expirationDays: d.passcodeExpirationDays == null ? '' : String(d.passcodeExpirationDays),
     clientauthtype: num(d.clientauthtype, 1),
-    secondauthmethod: num(d.secondauthmethod, 0),
+    // Outside 1–3 (e.g. 0/null) the server stores 3 (Biometric or OTP): show that.
+    secondauthmethod: [1, 2, 3].includes(num(d.secondauthmethod, 3)) ? num(d.secondauthmethod, 3) : 3,
     otptype: num(d.otptype, 0),
   }
 }
@@ -53,7 +55,7 @@ export function storedAuth(d: AuthenticationReply): StoredAuth {
 export function authBody(form: StoredAuth, stored: StoredAuth): AuthenticationBody {
   const visible = PASSWORD_METHODS.includes(form.clientauthtype)
   const passcodeType = visible ? form.passcodeType : stored.passcodeType
-  const minChars = visible ? Number(form.minChars.trim()) : Math.max(6, num(stored.minChars, 6) || 6)
+  const minChars = visible ? Number(form.minChars.trim()) : Math.max(6, num(stored.minChars, 6))
   const expirationDays = visible
     ? String(Number(form.expirationDays.trim()))
     : intInRange(stored.expirationDays, 0, Number.MAX_SAFE_INTEGER) ? String(Number(stored.expirationDays)) : '0'

@@ -110,10 +110,10 @@ const radios = computed(() => [
       novalidate
       @submit.prevent="save"
     >
-      <div
-        role="radiogroup"
-        class="space-y-2.5"
-      >
+      <fieldset class="space-y-2.5">
+        <legend class="sr-only">
+          {{ t('Device approval options') }}
+        </legend>
         <label
           v-for="r in radios"
           :key="r.value"
@@ -130,16 +130,16 @@ const radios = computed(() => [
           >
           {{ r.label }}
         </label>
-      </div>
+      </fieldset>
 
-      <div
+      <fieldset
         v-if="showNotify"
         class="space-y-2.5 rounded-lg border p-4"
         data-test="security-approval-notify"
       >
-        <p class="text-sm font-medium">
+        <legend class="px-1 text-sm font-medium">
           {{ t('Notify admins by:') }}
-        </p>
+        </legend>
         <label class="flex items-center gap-2 text-sm">
           <input
             type="radio"
@@ -182,7 +182,7 @@ const radios = computed(() => [
             {{ emailError }}
           </p>
         </div>
-      </div>
+      </fieldset>
 
       <div class="flex items-center gap-2">
         <Checkbox

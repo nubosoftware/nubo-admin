@@ -17,17 +17,22 @@ const { t } = useI18n()
 const confirm = useConfirm()
 const TOAST = { duration: 2000 }
 
-const blank: StoredAuth = { passcodeType: '0', minChars: '', expirationDays: '', clientauthtype: 1, secondauthmethod: 0, otptype: 0 }
+const blank: StoredAuth = { passcodeType: '0', minChars: '', expirationDays: '', clientauthtype: 1, secondauthmethod: 3, otptype: 0 }
 const stored = ref<StoredAuth>({ ...blank })
 const form = ref<StoredAuth>({ ...blank })
 const saving = ref(false)
+let first = true
 
 watch(
   () => props.res.data.value,
   (d) => {
     if (!d) return
-    stored.value = storedAuth(d)
-    form.value = { ...stored.value }
+    // Shared GET with Admin authentication: rebuild only when this tab's part changed (or on the first load), so
+    // saving the other tab never wipes unsaved edits here.
+    const next = storedAuth(d)
+    if (first || JSON.stringify(next) !== JSON.stringify(stored.value)) form.value = { ...next }
+    stored.value = next
+    first = false
   },
   { immediate: true },
 )
@@ -140,13 +145,10 @@ const selectClass = 'border-input bg-background h-9 w-full max-w-sm rounded-md b
         class="space-y-4 rounded-lg border p-4"
         data-test="security-auth-password"
       >
-        <p class="text-sm font-medium">
-          {{ t('Password options') }}
-        </p>
-        <div
-          role="radiogroup"
-          class="space-y-2.5"
-        >
+        <fieldset class="space-y-2.5">
+          <legend class="mb-2.5 text-sm font-medium">
+            {{ t('Password options') }}
+          </legend>
           <label class="flex items-center gap-2 text-sm">
             <input
               v-model="form.passcodeType"
@@ -169,7 +171,7 @@ const selectClass = 'border-input bg-background h-9 w-full max-w-sm rounded-md b
             >
             {{ t('Password (contains characters)') }}
           </label>
-        </div>
+        </fieldset>
         <div
           v-if="form.passcodeType === '1'"
           class="rounded-md bg-muted/50 px-3 py-2 text-[12.5px] text-muted-foreground"

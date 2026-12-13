@@ -31,6 +31,14 @@ onMounted(() => {
   if (session.isMobile) void rules.load()
 })
 
+// The session's device types can arrive after mount: load the rules once the server turns out to be mobile.
+watch(
+  () => session.isMobile,
+  (m) => {
+    if (m && !rules.loaded.value) void rules.load()
+  },
+)
+
 const tab = ref('approval')
 const tabs = computed(() => [
   { value: 'approval', label: t('Device approval') },

@@ -18,6 +18,7 @@ const TOAST = { duration: 2000 }
 
 const form = ref<AdminForm>(adminForm({}))
 const saving = ref(false)
+let snapshot = ''
 // Ruling §5.8-9: always the server's values; without them nothing can be saved.
 const hasConfig = computed(() => !!props.res.data.value?.adminSecurityConfig)
 const ready = computed(() => props.res.loaded.value && hasConfig.value)
@@ -25,7 +26,12 @@ const ready = computed(() => props.res.loaded.value && hasConfig.value)
 watch(
   () => props.res.data.value,
   (d) => {
-    if (d?.adminSecurityConfig) form.value = adminForm(d.adminSecurityConfig)
+    if (!d?.adminSecurityConfig) return
+    // Shared GET with Authentication: rebuild only when the admin config changed (or on the first load).
+    const next = adminForm(d.adminSecurityConfig)
+    const key = JSON.stringify(next)
+    if (key !== snapshot) form.value = next
+    snapshot = key
   },
   { immediate: true },
 )
