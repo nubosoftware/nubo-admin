@@ -348,7 +348,7 @@ function exportEvent(r: EventRow) {
         </template>
         <template #cell-extrainfo="{ row }">
           <span
-            class="inline-block max-w-[300px] truncate align-middle"
+            class="inline-block max-w-[220px] truncate align-middle"
             :title="row.extrainfo || t('No additional information')"
             data-test="logs-events-info"
           >{{ row.extrainfo || t('No additional information') }}</span>
