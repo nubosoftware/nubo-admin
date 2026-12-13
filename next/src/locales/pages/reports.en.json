@@ -38,5 +38,7 @@
   "report-col-active-seconds": "Active Seconds",
   "report-col-date": "Date",
   "report-col-sessions": "Sessions",
-  "report-col-users": "Users"
+  "report-col-users": "Users",
+  "Could not load the report": "Could not load the report",
+  "Retry": "Retry"
 }
