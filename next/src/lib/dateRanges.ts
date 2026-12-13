@@ -3,8 +3,10 @@ import {
   addHours,
   addMinutes,
   addMonths,
+  addYears,
   endOfDay,
   endOfMonth,
+  endOfYear,
   format,
   isValid,
   parse,
@@ -118,6 +120,21 @@ export const logsPresets: RangePreset[] = [
   fixed('lastMonth', 'Last month', (n) => startOfMonth(addMonths(n, -1)), (n) => endOfMonth(addMonths(n, -1))),
   // A fresh custom pick starts at today-7d .. today (old Logs.vue).
   { id: CUSTOM_PRESET, labelKey: 'Custom', range: wholeDays, customDefault: (n) => ({ from: addDays(n, -7), to: n }) },
+]
+
+/** "This year" (calendar year to now) and "Last year" (the previous calendar year), like logsPresets' "Last month". */
+export const thisYear: RangePreset = fixed('thisYear', 'This year', startOfYear)
+export const lastYear: RangePreset = fixed('lastYear', 'Last year', (n) => startOfYear(addYears(n, -1)), (n) => endOfYear(addYears(n, -1)))
+
+/**
+ * Old SessionMonitor / AIUsage (inv §1.3, §3A): logsPresets (same ids and semantics) + This year + Last year, Custom
+ * last (default today-7d .. today). The old default is Last 24 hours (`last24hours`).
+ */
+export const monitorPresets: RangePreset[] = [
+  ...logsPresets.filter((p) => p.id !== CUSTOM_PRESET),
+  thisYear,
+  lastYear,
+  logsPresets.find((p) => p.id === CUSTOM_PRESET)!,
 ]
 
 const parseDay = (s?: string): Date | null => {
