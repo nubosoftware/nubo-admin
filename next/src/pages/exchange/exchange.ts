@@ -13,3 +13,14 @@ export function parseExchangeUrl(serverUrl: string, fallbackPort?: string): { ho
   }
   return { host: serverUrl, port: fallbackPort || '443' }
 }
+
+/**
+ * The server builds `https://<serverUrl>[:port]`, so Server must be a bare host: no scheme, path or `:port`.
+ * A colon is only allowed inside a bracketed IPv6 literal (`[2001:db8::1]`).
+ */
+export function isHostOnly(v: string): boolean {
+  const s = v.trim()
+  if (s.includes('/')) return false
+  if (/^\[[^\]/]+\]$/.test(s)) return true
+  return !/[[\]:]/.test(s)
+}

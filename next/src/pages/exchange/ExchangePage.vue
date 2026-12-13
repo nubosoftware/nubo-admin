@@ -19,7 +19,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import { replyError } from '@/pages/ldap/ldap'
-import { parseExchangeUrl } from './exchange'
+import { isHostOnly, parseExchangeUrl } from './exchange'
 
 const { t } = useI18n()
 const session = useSessionStore()
@@ -115,7 +115,7 @@ watch(
 )
 
 const errors = computed(() => ({
-  server: server.value.trim() ? '' : t('Required'),
+  server: !server.value.trim() ? t('Required') : isHostOnly(server.value) ? '' : t('Enter the host name only; put the port in Port'),
   port: !port.value.trim() ? t('Required') : /^[0-9]{1,5}$/.test(port.value.trim()) ? '' : t('Port must be a number'),
   // Ruling §4.8-5: "include" with no group would mean nobody.
   groups: mode.value === 'include' && groups.value.length === 0 ? t('Select at least one group') : '',

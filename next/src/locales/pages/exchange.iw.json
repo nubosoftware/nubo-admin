@@ -17,5 +17,6 @@
   "Retry": "Retry",
   "Checking the Exchange server…": "Checking the Exchange server…",
   "Saving…": "Saving…",
-  "Port must be a number": "Port must be a number"
+  "Port must be a number": "Port must be a number",
+  "Enter the host name only; put the port in Port": "Enter the host name only; put the port in Port"
 }

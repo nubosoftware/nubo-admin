@@ -207,8 +207,30 @@ describe('LdapDomainPage — Setup save', () => {
     await save(w)
     expect(h.success).toHaveBeenCalledWith('Saved', expect.objectContaining({ duration: 2000 }))
     expect(h.get.mock.calls.length).toBe(before + 2)
+    // The form stays on screen while the page reloads (no flicker to the spinner).
+    expect(q(w, 'ldap-domain-setup').exists()).toBe(true)
+    expect(q(w, 'ldap-domain-loading').exists()).toBe(false)
     expect(input(w, 'ldap-domain-password').value).toBe('')
     expect(h.replace).not.toHaveBeenCalled()
+  })
+
+  it('reload after a successful save keeps the form in the DOM while pending', async () => {
+    const w = mountPage('corp.local')
+    await flushPromises()
+    await type_(w, 'ldap-domain-password', 'secret')
+    h.put.mockResolvedValueOnce({ status: 1 })
+    h.get.mockImplementation(() => new Promise(() => {}))
+    await save(w)
+    expect(q(w, 'ldap-domain-setup').exists()).toBe(true)
+    expect(q(w, 'ldap-domain-loading').exists()).toBe(false)
+  })
+
+  it('breadcrumbs follow the product name', async () => {
+    mountPage('corp.local')
+    await flushPromises()
+    useSessionStore().productName = 'Acme'
+    await flushPromises()
+    expect(useUiStore().breadcrumbs[0]!.title).toBe('Acme')
   })
 
   it('server messages: {name,message} and string; network error clears the spinner (§3.8-5)', async () => {

@@ -170,6 +170,24 @@ describe('ExchangePage', () => {
     expect(q(w, 'exchange-port-error').text()).toBe('Port must be a number')
   })
 
+  it.each(['https://mail.corp', 'mail.corp:8443', 'mail.corp/owa', '2001:db8::1'])('Server %s → host-only field error, no POST', async (v) => {
+    const w = mountPage()
+    await flushPromises()
+    await q(w, 'exchange-server').setValue(v)
+    await save(w)
+    expect(h.post).not.toHaveBeenCalled()
+    expect(q(w, 'exchange-server-error').text()).toBe('Enter the host name only; put the port in Port')
+  })
+
+  it('Server accepts a bracketed IPv6 host', async () => {
+    const w = mountPage()
+    await flushPromises()
+    await q(w, 'exchange-server').setValue('[2001:db8::1]')
+    h.post.mockResolvedValueOnce({ status: 1 })
+    await save(w)
+    expect(h.post.mock.calls[0]![1]).toMatchObject({ serverUrl: '[2001:db8::1]' })
+  })
+
   it('server messages shown on failure (§4.8-3); network error → "Error"', async () => {
     const w = mountPage()
     await flushPromises()

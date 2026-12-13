@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch, watchEffect } from 'vue'
 import axios from 'axios'
 import { FolderTree, Loader2, Network, SearchX } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
@@ -68,15 +68,12 @@ const tabs = computed<PageTab[]>(() => [
   { value: 'ous', label: t('Organization Units') },
 ])
 
-watch(
-  [param, createMode],
-  () =>
-    ui.setBreadcrumbs([
-      { title: session.productName, to: '/' },
-      { title: t('LDAP'), to: '/LDAP' },
-      createMode.value ? { title: t('Add LDAP Domain'), to: `/LDAP/${CREATE}` } : { title: param.value, to: `/LDAP/${enc(param.value)}` },
-    ]),
-  { immediate: true },
+watchEffect(() =>
+  ui.setBreadcrumbs([
+    { title: session.productName, to: '/' },
+    { title: t('LDAP'), to: '/LDAP' },
+    createMode.value ? { title: t('Add LDAP Domain'), to: `/LDAP/${CREATE}` } : { title: param.value, to: `/LDAP/${enc(param.value)}` },
+  ]),
 )
 
 // Create mode: Base DN follows the domain only until the admin edits Base DN by hand (the old page always overwrote it).
@@ -97,7 +94,8 @@ let listSeq = 0
 async function loadList() {
   const my = param.value
   const mine = ++listSeq
-  listState.value = 'loading'
+  // A reload of the shown domain (after Save) keeps the form on screen; the param watch resets to 'loading'.
+  if (listState.value !== 'ok') listState.value = 'loading'
   try {
     const d = await listLdapDomains()
     if (mine !== listSeq || my !== param.value) return
