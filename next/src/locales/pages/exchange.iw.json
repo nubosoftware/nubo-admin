@@ -12,5 +12,10 @@
   "All users except those in selected groups": "All users except those in selected groups",
   "Select groups": "Select groups",
   "Select at least one group": "Select at least one group",
-  "Remove Exchange settings from all users? Their devices receive the change.": "Remove Exchange settings from all users? Their devices receive the change."
+  "Remove Exchange settings from all users? Their devices receive the change.": "Remove Exchange settings from all users? Their devices receive the change.",
+  "Could not load the Exchange settings": "Could not load the Exchange settings",
+  "Retry": "Retry",
+  "Checking the Exchange server…": "Checking the Exchange server…",
+  "Saving…": "Saving…",
+  "Port must be a number": "Port must be a number"
 }
