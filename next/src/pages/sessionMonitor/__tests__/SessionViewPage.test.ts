@@ -109,19 +109,22 @@ const httpErr = (status: number, data: unknown) =>
   })
 
 let w: VueWrapper
-async function mountPage(opts: { plugins?: string[]; reply?: () => Promise<unknown> } = {}) {
+let queryClient: QueryClient
+async function mountPage(opts: { plugins?: string[]; reply?: () => Promise<unknown>; perms?: Record<string, string> } = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const s = useSessionStore()
   s.isAuthenticated = true
   s.productName = 'Nubo'
-  s.permissions = { '@/': 'rw' }
+  s.permissions = opts.perms ?? { '@/': 'rw' }
+  s.mainDomain = 'nubo0.com'
   s.activePlugins = opts.plugins ?? ['session-monitor']
   h.getSession.mockImplementation(opts.reply ?? (async () => detail()))
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   w = mount(SessionViewPage, {
     attachTo: document.body,
     global: {
-      plugins: [pinia, i18n, [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }]],
+      plugins: [pinia, i18n, [VueQueryPlugin, { queryClient }]],
       stubs: { RouterLink },
     },
   })
@@ -151,6 +154,22 @@ describe('SessionViewPage: gate, loading, errors', () => {
     await mountPage({ plugins: [] })
     expect(q('sv-gate-inactive').exists()).toBe(true)
     expect(h.getSession).not.toHaveBeenCalled()
+  })
+
+  it('a non-site-admin: no request, no title, generic breadcrumb, no context', async () => {
+    await mountPage({ perms: { '/': 'rw' } })
+    expect(q('sv-gate-forbidden').exists()).toBe(true)
+    expect(h.getSession).not.toHaveBeenCalled()
+    expect(w.find('h1').text()).toBe('Session')
+    expect(q('sv-refresh').exists()).toBe(false)
+    expect(crumbs()).toEqual(['Nubo', 'Session Monitor', 'Session'])
+    expect(snapshot().page.sections.session).toBeUndefined()
+  })
+
+  it('the query key includes the org (mainDomain)', async () => {
+    await mountPage()
+    const keys = queryClient.getQueryCache().getAll().map((x) => x.queryKey)
+    expect(keys).toContainEqual(expect.arrayContaining(['nubo0.com', 's1']))
   })
 
   it('breadcrumb "Session" while loading, then the analysis title', async () => {

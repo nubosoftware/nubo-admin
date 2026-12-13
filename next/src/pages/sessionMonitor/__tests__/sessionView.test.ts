@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  durationParts,
   extractFrames,
   extractProcessing,
   formatFrameTime,
@@ -145,12 +144,6 @@ describe('analysis', () => {
 })
 
 describe('facts', () => {
-  it('duration parts from start/end; null when either is missing or invalid', () => {
-    expect(durationParts('2026-01-01T00:00:00Z', '2026-01-01T01:02:03Z')).toEqual({ h: 1, m: 2, s: 3 })
-    expect(durationParts('2026-01-01T00:00:00Z', null)).toBeNull()
-    expect(durationParts('x', '2026-01-01T00:00:00Z')).toBeNull()
-  })
-
   it('title = analysis.sessionTitle, else "<email> - <start>"', () => {
     const d = { email: 'a@b.c', start_time: '2026-03-04T05:06:07', createdAt: '2026-01-01T00:00:00' }
     expect(sessionTitle(d, { sessionTitle: 'Mail review' })).toBe('Mail review')

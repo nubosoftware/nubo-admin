@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { AxiosError, AxiosHeaders } from 'axios'
 import {
   DEFAULT_RANGE,
-  bool,
   defaultPageData,
-  durationSeconds,
-  formatDuration,
   isGateError,
   maskKey,
   mergeEmails,
@@ -87,13 +84,11 @@ describe('sessionsQuery', () => {
 })
 
 describe('formatting', () => {
-  it('duration from start/end; not ended → In progress', () => {
-    expect(durationSeconds({ start_time: '2026-12-13T10:00:00Z', end_time: '2026-12-13T11:02:03Z' })).toBe(3723)
-    expect(formatDuration(3723, tt)).toBe('sm-duration-hms:{"h":1,"m":2,"s":3}')
-    expect(formatDuration(62, tt)).toBe('sm-duration-ms:{"m":1,"s":2}')
-    expect(formatDuration(5, tt)).toBe('sm-duration-s:{"s":5}')
-    expect(durationSeconds({ start_time: '2026-12-13T10:00:00Z', end_time: null })).toBeNull()
-    expect(formatDuration(null, tt)).toBe('In progress')
+  it('no local copies of the shared helpers (lib/format, lib/tableQuery, lib/clipboard)', async () => {
+    const keys = Object.keys(await import('@/pages/sessionMonitor/state'))
+    for (const k of ['fmtTime', 'durationSeconds', 'formatDuration', 'bool', 'copyText', 'sanitizeOpts', 'toTableState', 'fromTableState']) {
+      expect(keys).not.toContain(k)
+    }
   })
   it('masks keys to the first 8 characters', () => {
     expect(maskKey('0123456789abcdef-uuid')).toBe('01234567…')
@@ -138,11 +133,9 @@ describe('alerts (ruling B5)', () => {
 
 describe('settings (ruling B6)', () => {
   it('MySQL 0/1 and missing switches (default on)', () => {
-    expect(bool(0)).toBe(false)
-    expect(bool(1)).toBe(true)
-    expect(bool(undefined)).toBe(true)
-    expect(bool(false)).toBe(false)
     expect(settingsForm({ securityAnalystCustomInstructions: null, frameAnalyzerCustomInstructions: 'f', filterSecrets: 0, filterPIIs: 1 }))
       .toEqual({ securityAnalystCustomInstructions: '', frameAnalyzerCustomInstructions: 'f', filterSecrets: false, filterPIIs: true })
+    expect(settingsForm({ securityAnalystCustomInstructions: '', frameAnalyzerCustomInstructions: '', filterSecrets: null, filterPIIs: '' } as never))
+      .toMatchObject({ filterSecrets: true, filterPIIs: true })
   })
 })

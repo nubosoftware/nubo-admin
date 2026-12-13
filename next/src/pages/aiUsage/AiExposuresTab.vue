@@ -9,7 +9,7 @@ import Meter from '@/components/app/Meter.vue'
 import PluginGate from '@/components/app/PluginGate.vue'
 import RangeSlider from '@/components/app/RangeSlider.vue'
 import ToneBadge from '@/components/app/ToneBadge.vue'
-import { listAiExposures, type AiSensitiveExposure } from '@/api/aiUsage'
+import { listAiExposures, type AiSensitiveExposure, confidencePct } from '@/api/aiUsage'
 import { dataTypeTones, enumOptions, exposureMethodTones, severityTones } from '@/lib/tones'
 import AiErrorAlert from './AiErrorAlert.vue'
 import AiExposureDialog from './AiExposureDialog.vue'
@@ -17,17 +17,8 @@ import AiFilterSelect from './AiFilterSelect.vue'
 import AiServiceChip from './AiServiceChip.vue'
 import SessionLink from './SessionLink.vue'
 import { useFindings } from './useFindings'
-import {
-  FULL_TIME,
-  PAGE_SIZES,
-  SHORT_TIME,
-  fmtTime,
-  sortableOf,
-  toPercent,
-  userOf,
-  withCurrent,
-  type AiPageData,
-} from './state'
+import { fmtTime } from '@/lib/format'
+import { FULL_TIME, PAGE_SIZES, SHORT_TIME, sortableOf, userOf, withCurrent, type AiPageData } from './state'
 
 const ps = defineModel<AiPageData>({ required: true })
 const props = defineProps<{ serviceOptions: { value: string; label: string }[] }>()
@@ -185,7 +176,7 @@ function view(r: AiSensitiveExposure) {
         </template>
         <template #cell-confidence="{ row }">
           <Meter
-            :value="toPercent(row.confidence)"
+            :value="confidencePct(row.confidence)"
             data-test="ai-exposures-confidence"
           />
         </template>

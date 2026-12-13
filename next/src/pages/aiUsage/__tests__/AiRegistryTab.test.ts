@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { AxiosError, AxiosHeaders } from 'axios'
+import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 
 const h = vi.hoisted(() => ({
   get: vi.fn(),
@@ -109,6 +110,7 @@ async function click(sel: string, i = 0) {
   await flushPromises()
 }
 
+let queryClient: QueryClient
 function setup(perms: Record<string, string> = { '/': 'rw' }) {
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -116,7 +118,10 @@ function setup(perms: Record<string, string> = { '/': 'rw' }) {
   s.isAuthenticated = true
   s.permissions = perms
   s.productName = 'Nubo'
-  return mount(AiRegistryTab, { attachTo: document.body, global: { plugins: [pinia, i18n] } })
+  s.mainDomain = 'nubo0.com'
+  s.activePlugins = ['session-monitor']
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return mount(AiRegistryTab, { attachTo: document.body, global: { plugins: [pinia, i18n, [VueQueryPlugin, { queryClient }]] } })
 }
 
 beforeEach(() => {
@@ -186,6 +191,30 @@ describe('AiRegistryTab: table and filters', () => {
     await click('ai-registry-retry')
     expect(q('ai-registry-error')).toBeNull()
     expect(qa('ai-registry-table-row')).toHaveLength(2)
+  })
+
+  it('a plugin 403 on load → the permission EmptyState; a core 404 (plugin gone) → not enabled', async () => {
+    const err = (status: number, data: unknown) => new AxiosError('x', 'ERR', undefined, undefined, {
+      status, data, statusText: '', headers: {}, config: { headers: new AxiosHeaders() },
+    })
+    routePost({ [REG]: err(403, { error: 'Forbidden' }) })
+    setup()
+    await flushPromises()
+    expect(q('ai-registry-gate-forbidden')).not.toBeNull()
+    expect(q('ai-registry-table')).toBeNull()
+    document.body.innerHTML = ''
+    routePost({ [REG]: err(404, '404 Not Found') })
+    setup()
+    await flushPromises()
+    expect(q('ai-registry-gate-inactive')).not.toBeNull()
+    expect(q('ai-registry-error')).toBeNull()
+  })
+
+  it('cached per org: the query key is [aiUsage, registry, mainDomain, …]', async () => {
+    setup()
+    await flushPromises()
+    const keys = queryClient.getQueryCache().getAll().map((x) => x.queryKey)
+    expect(keys.some((k) => k[0] === 'aiUsage' && k[1] === 'registry' && k[2] === 'nubo0.com')).toBe(true)
   })
 
   it('without / w: no Add, Edit or Delete (3.8-2)', async () => {

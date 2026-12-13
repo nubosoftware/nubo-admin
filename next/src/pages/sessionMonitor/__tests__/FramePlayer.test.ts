@@ -183,6 +183,22 @@ describe('FramePlayer playback and keys', () => {
     expect(q('sv-counter').text()).toBe('Frame 1 of 3')
   })
 
+  it('in RTL (the document dir, set from the locale) ← is next and → is previous', async () => {
+    document.documentElement.dir = 'rtl'
+    try {
+      mountPlayer(frames(3))
+      const box = q('sv-player')
+      await box.trigger('keydown', { key: 'ArrowLeft' })
+      expect(q('sv-counter').text()).toBe('Frame 2 of 3')
+      await box.trigger('keydown', { key: 'ArrowLeft' })
+      expect(q('sv-counter').text()).toBe('Frame 3 of 3')
+      await box.trigger('keydown', { key: 'ArrowRight' })
+      expect(q('sv-counter').text()).toBe('Frame 2 of 3')
+    } finally {
+      document.documentElement.dir = ''
+    }
+  })
+
   it('buttons are disabled at the ends and with a single frame', async () => {
     mountPlayer(frames(1))
     expect(q('sv-prev').attributes('disabled')).toBeDefined()

@@ -12,17 +12,15 @@ import DataTable from '@/components/app/DataTable.vue'
 import { useDebouncedSearch } from '@/composables/useDebouncedSearch'
 import { getLogFilters, querySyslog, type LogRow } from '@/api/logs'
 import { formatDateTime } from '@/lib/format'
-import type { TableState } from '@/lib/tableQuery'
 import FilterSelect from './FilterSelect.vue'
 import { usePageContext } from '@/composables/usePageContext'
+import { fromTableState, toTableState, type TableState } from '@/lib/tableQuery'
 import {
   SYSLOG_ALL,
   SYSLOG_LEVELS,
   SYSLOG_SIZES,
   TONE_CLASS,
-  fromTableState,
   syslogLevel,
-  toTableState,
   type LogsPageData,
   type SyslogLevel,
 } from './state'

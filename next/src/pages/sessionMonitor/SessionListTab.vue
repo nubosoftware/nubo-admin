@@ -17,22 +17,11 @@ import { useDebouncedSearch } from '@/composables/useDebouncedSearch'
 import { usePageContext } from '@/composables/usePageContext'
 import { CUSTOM_PRESET, monitorPresets, type DateRange } from '@/lib/dateRanges'
 import { errText } from '@/lib/httpError'
-import type { TableState } from '@/lib/tableQuery'
 import { sessionStatusTones, severityTones } from '@/lib/tones'
 import { useSessionStore } from '@/stores/session'
-import {
-  SESSION_SIZES,
-  durationSeconds,
-  fmtTime,
-  formatDuration,
-  fromTableState,
-  isGateError,
-  rangeBounds,
-  sessionSort,
-  sessionsQuery,
-  toTableState,
-  type MonitorPageData,
-} from './state'
+import { fromTableState, toTableState, type TableState } from '@/lib/tableQuery'
+import { durationSecondsBetween, fmtTime, formatDuration } from '@/lib/format'
+import { SESSION_SIZES, isGateError, rangeBounds, sessionSort, sessionsQuery, type MonitorPageData } from './state'
 
 const ps = defineModel<MonitorPageData>({ required: true })
 const emit = defineEmits<{ 'gate-error': [e: unknown] }>()
@@ -239,7 +228,7 @@ usePageContext('sessionList', () => {
         <span
           class="whitespace-nowrap"
           data-test="sm-sessions-duration"
-        >{{ formatDuration(durationSeconds(row), t) }}</span>
+        >{{ formatDuration(durationSecondsBetween(row.start_time, row.end_time), t, { missing: t('In progress') }) }}</span>
       </template>
       <template #cell-sessionTitle="{ row }">
         <TruncateCell

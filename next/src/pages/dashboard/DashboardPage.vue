@@ -52,7 +52,7 @@ usePageContext('dashboard', () => {
       devicesTotal: d.totalDevices ?? null,
       devicesOnline: d.onlineDevices ?? null,
       android: d.androidDevices ?? null,
-      // not "iPhone": the central PII filter drops keys containing "phone"
+      // iOS devices; the chat PII filter drops whole-word "phone" keys, not "iPhone…" (lib/chatContext `isPiiKey`)
       ios: d.iPhoneDevices ?? null,
       platformsTotal: d.availablePlatforms ?? null,
       platformsRunning: d.runningPlatforms ?? null,

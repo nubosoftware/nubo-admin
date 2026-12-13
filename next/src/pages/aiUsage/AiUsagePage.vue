@@ -41,6 +41,8 @@ watchEffect(() =>
 )
 
 const active = computed(() => session.activePlugins.includes('session-monitor'))
+// PluginGate's `require-site-admin` predicate: queries outside the gate run only when its slot would render.
+const canView = computed(() => active.value && session.checkPermission('@/', 'rw'))
 
 // Old key and component name (inv §3.6); stored values are sanitised.
 const ps = usePageState<AiPageData>('AIUsageMonitor', defaultPageData(), PAGE_FIELDS, (v) => sanitizePageData(v))
@@ -79,7 +81,7 @@ function onRange(r: DateRange<string>) {
 const names = useQuery({
   queryKey: computed(() => ['aiUsage', 'serviceNames', session.mainDomain]),
   queryFn: listAiServiceNames,
-  enabled: computed(() => active.value && findings.value),
+  enabled: computed(() => canView.value && findings.value),
   staleTime: 60_000,
 })
 const serviceOptions = computed(() => (names.data.value ?? []).map((n) => ({ value: n, label: n })))

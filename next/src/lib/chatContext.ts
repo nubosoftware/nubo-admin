@@ -6,8 +6,9 @@
  * - keys that look secret (`isSecretKey`: `-` read as `_`, camelCase split) → "[redacted]", at any depth, whatever the
  *   value; string values that look like a credential (`isSecretValue`: an `Authorization` header value, a JWT, a
  *   `token=` / `password=` / `api_key=` pair) → "[redacted]";
- * - keys that look like IMEI / IP address / phone number are dropped, and IPv4 / IPv6 addresses inside string values
- *   become "[ip]", unless the section opts in (`allowPii`);
+ * - keys that look like IMEI / IP address / phone number are dropped, and inside string values IPv4 / IPv6 addresses
+ *   become "[ip]", 14–16 digit runs "[imei]" and phone numbers "[phone]" (`maskImeis` / `maskPhones`), unless the
+ *   section opts in to that kind (`allowPii`);
  * - strings ≤ 300 chars, arrays ≤ 20 items (the original length goes into `total` beside a `sample`, else
  *   `<key>Total`), containers nested deeper than 4 levels (the section object is level 1) → "[…]";
  * - Dates → ISO strings, Map/Set → object/array, Error → its message, cycles → "[circular]", functions / symbols /
@@ -151,6 +152,46 @@ export function maskIps(text: string): string {
   return v4.replace(IPV6, IP_MASK)
 }
 
+export const IMEI_MASK = '[imei]'
+export const PHONE_MASK = '[phone]'
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi
+const IMEI = /\b\d{14,16}\b/g
+/** `+` or `(`, a digit, digits / spaces / `().-`, a digit; not glued to a word character (hex ids, longer runs). */
+const PHONE = /(?<![\w+(])[+(]?\d[\d\s().-]{7,}\d(?!\w)/g
+const ISO_DATE = /\d{4}-\d{2}-\d{2}/
+
+/** Applies `fn` to the text outside UUIDs (their digit groups are ids, not IMEIs or phone numbers). */
+const outsideUuids = (text: string, fn: (part: string) => string) => {
+  let out = ''
+  let at = 0
+  for (const m of text.matchAll(UUID)) {
+    out += fn(text.slice(at, m.index)) + m[0]
+    at = m.index + m[0].length
+  }
+  return out + fn(text.slice(at))
+}
+
+/** Free-text IMEIs (a standalone run of 14–16 digits) → "[imei]"; digits inside UUIDs are kept. */
+export function maskImeis(text: string): string {
+  return outsideUuids(text, (part) => part.replace(IMEI, IMEI_MASK))
+}
+
+/**
+ * Free-text phone numbers → "[phone]": `+`/`(`, digits with spaces / `().-` between them, at least 9 digits. Kept: ISO
+ * dates and timestamps, versions and other digit-and-dot runs, digits inside UUIDs or glued to letters (hex ids), and
+ * a bare 14–16 digit run (an IMEI, masked or allowed as `imei`).
+ */
+export function maskPhones(text: string): string {
+  return outsideUuids(text, (part) =>
+    part.replace(PHONE, (m) => {
+      if ((m.match(/\d/g) ?? []).length < 9) return m
+      if (ISO_DATE.test(m) || (m.includes('.') && /^[\d.]+$/.test(m))) return m
+      if (/^\d{14,16}$/.test(m)) return m // an IMEI: its own kind (`maskImeis`)
+      return PHONE_MASK
+    }),
+  )
+}
+
 const totalKeyOf = (k: string) => (k === 'sample' ? 'total' : `${k}Total`)
 const truncateString = (s: string) => (s.length > MAX_STRING ? `${s.slice(0, MAX_STRING - 1)}…` : s)
 
@@ -177,9 +218,13 @@ export function sanitize(value: unknown, opts: SanitizeOptions = {}): unknown {
 
   const walk = (v: unknown, depth: number, inList = false): unknown => {
     switch (typeof v) {
-      case 'string':
+      case 'string': {
         if (isSecretValue(v)) return REDACTED
-        return truncateString(allow.has('ip') ? v : maskIps(v))
+        let text = allow.has('ip') ? v : maskIps(v)
+        if (!allow.has('imei')) text = maskImeis(text)
+        if (!allow.has('phone')) text = maskPhones(text)
+        return truncateString(text)
+      }
       case 'number':
         return Number.isFinite(v) ? v : null
       case 'boolean':

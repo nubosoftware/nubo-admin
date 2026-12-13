@@ -6,10 +6,10 @@ import SectionCard from '@/components/app/SectionCard.vue'
 import ToneBadge from '@/components/app/ToneBadge.vue'
 import type { MonitorSessionDetail } from '@/api/sessionMonitor'
 import { enc } from '@/api/util'
-import { dateTimeSeconds } from '@/lib/format'
+import { dateTimeSeconds, durationSecondsBetween, formatDuration } from '@/lib/format'
 import { sessionStatusTones, severityTones } from '@/lib/tones'
 import FindingList from './FindingList.vue'
-import { durationParts, findings, highestSeverity, str, type Analysis } from './sessionView'
+import { findings, highestSeverity, str, type Analysis } from './sessionView'
 
 /** Side panel (inv §2.3): facts, then the analysis sections (all collapsible; Summary open). */
 const props = defineProps<{ detail: MonitorSessionDetail; analysis: Analysis | null }>()
@@ -17,13 +17,9 @@ const { t } = useI18n()
 
 const ongoing = computed(() => ['active', 'processing'].includes(String(props.detail.status ?? '').toLowerCase()))
 const start = computed(() => props.detail.start_time || props.detail.createdAt)
-const duration = computed(() => {
-  const p = durationParts(start.value, props.detail.end_time)
-  if (!p) return ongoing.value ? t('In progress') : ''
-  if (p.h) return t('sm-duration-hms', p)
-  if (p.m) return t('sm-duration-ms', p)
-  return t('sm-duration-s', p)
-})
+const duration = computed(() =>
+  formatDuration(durationSecondsBetween(start.value, props.detail.end_time), t, { missing: ongoing.value ? t('In progress') : '' }),
+)
 const email = computed(() => str(props.detail.email))
 const device = computed(() => str(props.detail.deviceTitle) || str(props.detail.deviceId))
 

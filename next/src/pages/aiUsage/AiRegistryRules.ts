@@ -1,8 +1,3 @@
-/** A DB boolean as the plugin returns it (`true`/`1`/`'1'`/`'true'`) → boolean. */
-export function isTrue(v: unknown): boolean {
-  return v === true || v === 1 || v === '1' || v === 'true'
-}
-
 /** `'true'`/`'false'`/`''` from a tri-state filter select → boolean | null. */
 export function triState(v: string): boolean | null {
   return v === 'true' ? true : v === 'false' ? false : null

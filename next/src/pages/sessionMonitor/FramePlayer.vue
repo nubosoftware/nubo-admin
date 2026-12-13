@@ -123,7 +123,10 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     if (tag === 'INPUT') return // the slider steps by itself
     e.preventDefault()
-    if (e.key === 'ArrowLeft') playback.prev()
+    // Visual direction (as PageTabs): i18n sets <html dir> from the locale, so in RTL ← moves forward.
+    const rtl = !!(e.currentTarget as HTMLElement | null)?.closest('[dir="rtl"]')
+    const back = rtl ? 'ArrowRight' : 'ArrowLeft'
+    if (e.key === back) playback.prev()
     else playback.next()
   } else if (e.key === ' ' || e.code === 'Space') {
     if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'A') return // native activation

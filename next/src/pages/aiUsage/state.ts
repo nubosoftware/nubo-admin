@@ -1,4 +1,4 @@
-import { addDays, differenceInSeconds, format, isValid, parseISO } from 'date-fns'
+import { addDays, format } from 'date-fns'
 import {
   AI_SORT_KEYS,
   DATA_TYPES,
@@ -24,9 +24,8 @@ import {
   type ViolationType,
 } from '@/api/aiUsage'
 import { CUSTOM_PRESET, monitorPresets, resolveRange } from '@/lib/dateRanges'
-import { sanitizeOpts, type Opts } from '@/pages/logs/state'
-
-export { fromTableState, toTableState, type Opts } from '@/pages/logs/state'
+import { durationSecondsBetween, formatDuration } from '@/lib/format'
+import { sanitizeOpts, type Opts } from '@/lib/tableQuery'
 
 // ---- tabs ------------------------------------------------------------------------------------------------------------
 
@@ -276,44 +275,17 @@ export function activeFilters(f: object): Record<string, unknown> {
 
 // ---- cell helpers ----------------------------------------------------------------------------------------------------
 
-const parse = (v?: string | null) => {
-  if (!v) return null
-  const d = parseISO(v)
-  return isValid(d) ? d : null
-}
-/** `fmt` of an ISO time; missing → ''; invalid → the raw value. */
-export function fmtTime(v: string | null | undefined, fmt: string): string {
-  const d = parse(v)
-  return d ? format(d, fmt) : (v ?? '')
-}
 export const SHORT_TIME = 'MMM dd, HH:mm'
 export const FULL_TIME = 'PPPPp'
 export const MEDIUM_TIME = 'PPp'
 
-/** Seconds from first to last detection; null when either is missing or invalid. */
-export function durationSeconds(first?: string | null, last?: string | null): number | null {
-  const a = parse(first)
-  const b = parse(last)
-  return a && b ? differenceInSeconds(b, a) : null
-}
-/** Old "Xh Ym Zs" / "< 1 sec" / "N/A". */
-export function formatDuration(sec: number | null, t: (k: string, p?: Record<string, unknown>) => string): string {
-  if (sec === null) return t('N/A')
-  if (sec <= 0) return t('ai-duration-less-than-second')
-  return t('ai-duration-hms', { h: Math.floor(sec / 3600), m: Math.floor((sec % 3600) / 60), s: sec % 60 })
-}
-
-/** A 0–1 confidence (number or string) as 0–100; missing / not a number → null. */
-export function toPercent(v: unknown): number | null {
-  if (v === null || v === undefined || v === '') return null
-  const n = Number(v)
-  return Number.isFinite(n) ? Math.min(100, Math.max(0, n * 100)) : null
+/** First → last detection as "1h 2m 3s" (lib `formatDuration`); 0 s → "< 1 sec"; a missing/invalid bound → "N/A". */
+export function aiDuration(first: string | null | undefined, last: string | null | undefined, t: (k: string, p?: Record<string, unknown>) => string): string {
+  return formatDuration(durationSecondsBetween(first, last), t, { missing: t('N/A'), zero: t('ai-duration-less-than-second') })
 }
 
 /** A JSON-string-or-array list field (risk factors, evidence). */
 export const listOf = (v: unknown): string[] => unwrapList(v)
-
-export const truthy = (v: unknown) => v === true || v === 1 || v === '1' || v === 'true'
 
 /** Interactions chip tone (old: 0 grey / 1 info / ≤ 5 success / ≤ 20 warning / > 20 error). */
 export function interactionTone(n: unknown): 'neutral' | 'info' | 'ok' | 'warn' | 'bad' {

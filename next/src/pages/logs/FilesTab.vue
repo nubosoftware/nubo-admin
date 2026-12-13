@@ -12,8 +12,8 @@ import { errText } from '@/lib/httpError'
 import { downloadLogFile, listLogFiles, type LogFile } from '@/api/logs'
 import { downloadBlob } from '@/lib/download'
 import { formatDateTime } from '@/lib/format'
-import type { TableState } from '@/lib/tableQuery'
-import { CLIENT_SIZES, fromTableState, toTableState, type Opts } from './state'
+import { fromTableState, toTableState, type Opts, type TableState } from '@/lib/tableQuery'
+import { CLIENT_SIZES } from './state'
 import { usePageContext } from '@/composables/usePageContext'
 
 const options = defineModel<Opts>('options', { required: true })

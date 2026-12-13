@@ -16,18 +16,8 @@ import AiServiceChip from './AiServiceChip.vue'
 import AiViolationDialog from './AiViolationDialog.vue'
 import SessionLink from './SessionLink.vue'
 import { useFindings } from './useFindings'
-import {
-  FULL_TIME,
-  PAGE_SIZES,
-  SHORT_TIME,
-  fmtTime,
-  listOf,
-  sortableOf,
-  truthy,
-  userOf,
-  withCurrent,
-  type AiPageData,
-} from './state'
+import { fmtTime, dbBool } from '@/lib/format'
+import { FULL_TIME, PAGE_SIZES, SHORT_TIME, listOf, sortableOf, userOf, withCurrent, type AiPageData } from './state'
 
 const ps = defineModel<AiPageData>({ required: true })
 const props = defineProps<{ serviceOptions: { value: string; label: string }[] }>()
@@ -172,9 +162,9 @@ function view(r: AiPolicyViolation) {
         <template #cell-is_authorized="{ row }">
           <ToneBadge
             v-if="row.is_authorized != null"
-            :tone="truthy(row.is_authorized) ? 'ok' : 'bad'"
-            :icon="truthy(row.is_authorized) ? CircleCheck : CircleX"
-            :label="truthy(row.is_authorized) ? t('Authorized') : t('Unauthorized')"
+            :tone="dbBool(row.is_authorized) ? 'ok' : 'bad'"
+            :icon="dbBool(row.is_authorized) ? CircleCheck : CircleX"
+            :label="dbBool(row.is_authorized) ? t('Authorized') : t('Unauthorized')"
             variant="chip"
             data-test="ai-violations-auth"
           />

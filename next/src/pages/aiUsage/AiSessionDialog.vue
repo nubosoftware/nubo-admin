@@ -8,23 +8,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import DescriptionList from '@/components/app/DescriptionList.vue'
 import Meter from '@/components/app/Meter.vue'
 import ToneBadge from '@/components/app/ToneBadge.vue'
-import type { AiUsageSession } from '@/api/aiUsage'
 import { lookupTone, serviceTypeTones, severityTones } from '@/lib/tones'
 import AiServiceChip from './AiServiceChip.vue'
 import DetailSection from './DetailSection.vue'
 import SessionLink from './SessionLink.vue'
-import {
-  FULL_TIME,
-  MEDIUM_TIME,
-  deviceOf,
-  durationSeconds,
-  fmtTime,
-  formatDuration,
-  listOf,
-  safeHttpUrl,
-  toPercent,
-  userOf,
-} from './state'
+import { fmtTime } from '@/lib/format'
+import { confidencePct, type AiUsageSession } from '@/api/aiUsage'
+import { FULL_TIME, MEDIUM_TIME, aiDuration, deviceOf, listOf, safeHttpUrl, userOf } from './state'
 
 /** "AI Usage Session Details" (inv §3A): closable with Esc / outside click (ruling 3.8-23). */
 const props = defineProps<{ row?: AiUsageSession }>()
@@ -38,8 +28,8 @@ const risk = computed(() => {
   const hit = lookupTone(severityTones, r.value?.risk_level)
   return t('{risk} risk', { risk: hit.raw ?? t(hit.labelKey) })
 })
-const confidence = computed(() => toPercent(r.value?.detection_confidence))
-const duration = computed(() => formatDuration(durationSeconds(r.value?.first_detected, r.value?.last_detected), t))
+const confidence = computed(() => confidencePct(r.value?.detection_confidence))
+const duration = computed(() => aiDuration(r.value?.first_detected, r.value?.last_detected, t))
 const factors = computed(() => listOf(r.value?.risk_factors))
 const url = computed(() => safeHttpUrl(r.value?.service_url))
 const detection = computed(() => {

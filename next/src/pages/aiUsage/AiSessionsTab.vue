@@ -18,15 +18,14 @@ import AiServiceChip from './AiServiceChip.vue'
 import AiSessionDialog from './AiSessionDialog.vue'
 import SessionLink from './SessionLink.vue'
 import { useFindings } from './useFindings'
+import { fmtTime } from '@/lib/format'
 import {
   FULL_TIME,
   PAGE_SIZES,
   SHORT_TIME,
-  durationSeconds,
+  aiDuration,
   exportFileName,
   exportPayload,
-  fmtTime,
-  formatDuration,
   interactionTone,
   sortableOf,
   userOf,
@@ -196,7 +195,7 @@ function exportSession(r: AiUsageSession) {
           </span>
         </template>
         <template #cell-duration="{ row }">
-          <span class="whitespace-nowrap">{{ formatDuration(durationSeconds(row.first_detected, row.last_detected), t) }}</span>
+          <span class="whitespace-nowrap">{{ aiDuration(row.first_detected, row.last_detected, t) }}</span>
         </template>
         <template #cell-risk_level="{ row }">
           <ToneBadge

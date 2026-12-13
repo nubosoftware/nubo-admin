@@ -15,7 +15,8 @@ import { useConfirm } from '@/composables/useConfirm'
 import { usePageContext } from '@/composables/usePageContext'
 import { errText } from '@/lib/httpError'
 import { useSessionStore } from '@/stores/session'
-import { DEFAULT_SETTINGS, fmtTime, isGateError, settingsForm } from './state'
+import { fmtTime } from '@/lib/format'
+import { DEFAULT_SETTINGS, isGateError, settingsForm } from './state'
 
 // Settings (inv §1.3, ruling B6): two labelled instruction fields + the plugin's redaction switches; reset confirms.
 const emit = defineEmits<{ 'gate-error': [e: unknown] }>()

@@ -62,6 +62,18 @@ describe('AppShell', () => {
     w.unmount()
   })
 
+  it('hides sidebar items listed in window.customDisabledMenuItems (site customisation)', async () => {
+    window.customDisabledMenuItems = ['Apps']
+    try {
+      const { w } = await mountShell()
+      expect(w.find('[data-test="nav-Apps"]').exists()).toBe(false)
+      expect(w.find('[data-test="nav-Profiles"]').exists()).toBe(true)
+      w.unmount()
+    } finally {
+      delete window.customDisabledMenuItems
+    }
+  })
+
   it('shows the org switcher when authenticated and lists orgs by domainName', async () => {
     const { w } = await mountShell()
     const trigger = w.find('[data-test="org-switcher"]')

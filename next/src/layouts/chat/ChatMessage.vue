@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { copyText } from '@/lib/clipboard'
 import { renderMarkdown } from '@/lib/markdown'
 import { cn } from '@/lib/utils'
 import type { UiChatMessage } from '@/stores/chat'
@@ -8,13 +9,35 @@ import type { UiChatMessage } from '@/stores/chat'
 /**
  * One chat line. User text and client notices are plain text (pre-wrap); bot text goes through `renderMarkdown`
  * (markdown-it, HTML off, + DOMPurify) — the only `v-html` allowed in M4 (ruling B3). Code blocks get a Copy button
- * created here with the DOM API (no markup from the message is ever trusted).
+ * created here with the DOM API (no markup from the message is ever trusted). While streaming, the markdown is rendered
+ * at most every RENDER_MS (the latest text each time); the final text renders at once when the stream ends.
  */
 const props = defineProps<{ message: UiChatMessage; streaming?: boolean }>()
 const { t } = useI18n()
+const RENDER_MS = 100
 
-const html = computed(() => (props.message.sender === 'bot' && !props.message.notice ? renderMarkdown(props.message.content) : ''))
+const isMarkdown = computed(() => props.message.sender === 'bot' && !props.message.notice)
+/** The content last handed to the renderer. */
+const shown = ref(props.message.content)
+let renderTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  () => [props.message.content, props.streaming] as const,
+  ([content, streaming]) => {
+    if (!streaming) {
+      clearTimeout(renderTimer)
+      renderTimer = undefined
+      shown.value = content
+    } else if (renderTimer === undefined) {
+      renderTimer = setTimeout(() => {
+        renderTimer = undefined
+        shown.value = props.message.content
+      }, RENDER_MS)
+    }
+  },
+)
+const html = computed(() => (isMarkdown.value ? renderMarkdown(shown.value) : ''))
 const body = ref<HTMLElement | null>(null)
+const copyTimers = new Set<ReturnType<typeof setTimeout>>()
 
 function addCopyButtons() {
   const root = body.value
@@ -28,15 +51,15 @@ function addCopyButtons() {
       'bg-background/80 hover:bg-accent absolute end-1 top-1 rounded border px-1.5 py-0.5 text-[11px] font-sans opacity-80 hover:opacity-100'
     btn.textContent = t('Copy')
     btn.setAttribute('aria-label', t('Copy code'))
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       const code = pre.querySelector('code')?.textContent ?? ''
-      void navigator.clipboard?.writeText(code).then(
-        () => {
-          btn.textContent = t('Copied')
-          setTimeout(() => (btn.textContent = t('Copy')), 1500)
-        },
-        () => {},
-      )
+      if (!(await copyText(code))) return
+      btn.textContent = t('Copied')
+      const timer = setTimeout(() => {
+        copyTimers.delete(timer)
+        btn.textContent = t('Copy')
+      }, 1500)
+      copyTimers.add(timer)
     })
     pre.appendChild(btn)
   }
@@ -44,6 +67,11 @@ function addCopyButtons() {
 
 onMounted(addCopyButtons)
 watch(html, () => void nextTick(addCopyButtons), { flush: 'post' })
+onBeforeUnmount(() => {
+  clearTimeout(renderTimer)
+  for (const timer of copyTimers) clearTimeout(timer)
+  copyTimers.clear()
+})
 </script>
 
 <template>

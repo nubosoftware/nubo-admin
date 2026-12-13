@@ -232,7 +232,10 @@ export interface AiExposuresQuery extends AiListQuery {
    * divided by 100, so 60 and 0.6 are the same. ≤ 0 is not sent (the server ignores a falsy bound).
    */
   min_confidence?: number | null
-  /** Upper bound, same scale and percentage rule; ≥ 1 (100%) or ≤ 0 is not sent (no upper bound). */
+  /**
+   * Upper bound, same scale and percentage rule; ≥ 1 (100%) is not sent (no upper bound). Any narrower bound is sent,
+   * including 0 (see `confidenceBounds`).
+   */
   max_confidence?: number | null
 }
 
@@ -263,12 +266,16 @@ export const listAiExposures = (q: AiExposuresQuery) =>
     }),
   )
 
+const MAX_ZERO = 0.001
+
 function confidenceBounds(q: AiExposuresQuery): { min_confidence?: number; max_confidence?: number } {
   const min = unitBound(q.min_confidence)
   const max = unitBound(q.max_confidence)
   return {
     min_confidence: min !== undefined && min > 0 ? min : undefined,
-    max_confidence: max !== undefined && max > 0 && max < 1 ? max : undefined,
+    // The server ignores a falsy bound, so "up to 0" is sent as 0.001: on DECIMAL(3,2) that matches exactly the
+    // values ≤ 0.00, as the user asked.
+    max_confidence: max === undefined || max >= 1 ? undefined : max > 0 ? max : MAX_ZERO,
   }
 }
 
