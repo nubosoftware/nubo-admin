@@ -428,7 +428,9 @@ export async function loadPlugins(
 
   const taken: Taken = { names: new Set(), paths: new Set() }
   collectTaken(host.coreRoutes, taken)
-  const shadow = new RouteShadowCheck(host.coreRoutes)
+  // Scratch matcher for the shadowing check; built only when there is a plugin.
+  let shadowCheck: RouteShadowCheck | undefined
+  const shadow = () => (shadowCheck ??= new RouteShadowCheck(host.coreRoutes))
   const result: PluginLoadResult = {
     records: [],
     loaded: [],
@@ -478,7 +480,7 @@ export async function loadPlugins(
           problem = routeProblem(r, taken, true)
           if (!problem) {
             prepared = prepareRoute(folder, messages.locales, r)
-            const verdict = shadow.accept(prepared)
+            const verdict = shadow().accept(prepared)
             if ('problem' in verdict) problem = verdict.problem
             else undo.push(verdict.undo)
           }
