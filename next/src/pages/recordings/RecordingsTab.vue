@@ -13,6 +13,7 @@ import MediaPlayer from '@/components/app/MediaPlayer.vue'
 import { getLongOperation } from '@/api/longOperations'
 import { downloadRecording, listRecordings, prepareRecording, recordingVideoUrl, type RecordingRow } from '@/api/recordings'
 import { usePolling } from '@/composables/usePolling'
+import { saveBlob } from '@/lib/download'
 import type { DateRange } from '@/lib/dateRanges'
 import { formatDateTime } from '@/lib/format'
 import { toServerQuery, type TableState } from '@/lib/tableQuery'
@@ -160,14 +161,7 @@ async function download() {
   if (!r) return
   try {
     const blob = await downloadRecording(r.session_id, r.start_time)
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `recording_${r.session_history?.email ?? ''}_${r.start_time}.mp4`
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    URL.revokeObjectURL(url)
+    saveBlob(blob, `recording_${r.session_history?.email ?? ''}_${r.start_time}.mp4`)
   } catch {
     toast.error(t('Download Error'), TOAST)
   }

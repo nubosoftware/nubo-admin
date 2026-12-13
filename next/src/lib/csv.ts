@@ -1,3 +1,5 @@
+import { saveBlob } from './download'
+
 export type CsvCell = string | number | boolean | null | undefined
 
 function cell(v: CsvCell): string {
@@ -15,12 +17,5 @@ export function toCsv(header: string[], rows: CsvCell[][]): string {
 
 /** Browser download of text as a UTF-8 file (BOM so Excel reads non-ASCII names). */
 export function downloadCsv(filename: string, csv: string) {
-  const url = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  URL.revokeObjectURL(url)
+  saveBlob(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }), filename)
 }
