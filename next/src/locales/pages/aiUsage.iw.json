@@ -208,5 +208,8 @@
   "ai-tab-exposures": "חשיפות מידע רגיש",
   "ai-tab-registry": "מאגר שירותים",
   "ai-export-failed": "הייצוא נכשל: {message}",
-  "Retry": "נסה שוב"
+  "Retry": "נסה שוב",
+  "Built-in service": "שירות מובנה",
+  "ai-registry-builtin-note": "ניתן לערוך אותו אך לא למחוק.",
+  "ai-settings-counter": "{n} / {max} תווים"
 }

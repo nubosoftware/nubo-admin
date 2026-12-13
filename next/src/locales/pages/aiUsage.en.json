@@ -208,5 +208,8 @@
   "ai-tab-exposures": "Sensitive exposures",
   "ai-tab-registry": "Service registry",
   "ai-export-failed": "Export failed: {message}",
-  "Retry": "Retry"
+  "Retry": "Retry",
+  "Built-in service": "Built-in service",
+  "ai-registry-builtin-note": "It can be edited but not deleted.",
+  "ai-settings-counter": "{n} / {max} characters"
 }
