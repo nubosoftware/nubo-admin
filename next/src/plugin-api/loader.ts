@@ -7,16 +7,20 @@
  * to hand to i18n and the `plugins` store. A failure in one plugin (import, validation, registration) marks that plugin
  * `failed` and never stops the others or the app.
  */
-import { defineAsyncComponent, defineComponent, h, markRaw, provide, useAttrs, type Component } from 'vue'
+import { defineAsyncComponent, defineComponent, h, markRaw, onErrorCaptured, provide, ref, useAttrs, type Component } from 'vue'
+import { TriangleAlert } from 'lucide-vue-next'
 import type { RouteComponent, RouteRecordRaw } from 'vue-router'
+import EmptyState from '@/components/app/EmptyState.vue'
 import PluginGate from '@/components/app/PluginGate.vue'
 import { registerExtension as coreRegisterExtension } from '@/extensions/registry'
-import type { ExtensionPoint, ExtensionPoints } from '@/extensions/types'
+import type { ExtensionPoint, ExtensionPoints, ProfileField } from '@/extensions/types'
 import type { PluginMessages } from '@/i18n'
 import { CORE_MENU_KEYS, NAV_GROUP_IDS, type MenuEntry, type NavGroupId, type SessionLike } from '@/nav/menu'
 import { pluginAllowed, type PluginChatRoute } from '@/nav/chatRoutes'
 import { isAdminPlugin } from './define'
 import { PLUGIN_ID_KEY } from './i18n'
+import { describeMessageProblem, sanitizeLocales } from './messages'
+import { RouteShadowCheck, routeNames } from './routeCheck'
 import type { AdminPlugin, PluginLocales, PluginMenuContext, PluginMenuItem, PluginRoute } from './types'
 
 /** `import.meta.glob` result: path → lazy import. */
@@ -69,8 +73,13 @@ export interface PluginHost {
   /** Core routes (names and paths a plugin may not take). */
   coreRoutes: readonly RouteRecordRaw[]
   addRoute: (route: RouteRecordRaw) => void
+  /** Removes a route added by `addRoute` (by name); used to undo a plugin that fails after its routes were added. */
+  removeRoute?: (name: string) => void
   registerExtension?: <P extends ExtensionPoint>(point: P, items: ExtensionPoints[P], source: string) => void
 }
+
+/** How long one plugin's `main` import may take before the plugin is marked failed (review #6). */
+export const IMPORT_TIMEOUT_MS = 10_000
 
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 const ENTRY_RE = /\/plugins\/([^/]+)\/main\.(ts|js)$/
@@ -127,17 +136,31 @@ export function gatePluginComponent(
       setup() {
         provide(PLUGIN_ID_KEY, pluginId)
         const attrs = useAttrs()
+        // Error boundary: a page that throws in setup or render shows an error state instead of a blank page.
+        const failed = ref<string | null>(null)
+        onErrorCaptured((e) => {
+          failed.value = errMessage(e)
+          console.error(`admin plugin ${pluginId}: page failed: ${failed.value}`)
+          return false
+        })
         return () =>
-          h(
-            PluginGate,
-            {
-              plugin: pluginId,
-              permission: gate.permission,
-              requireSiteAdmin: !!gate.siteAdmin,
-              dataTest: `plugin-${pluginId}-gate`,
-            },
-            { default: () => h(inner, attrs) },
-          )
+          failed.value !== null
+            ? h(EmptyState, {
+                icon: TriangleAlert,
+                title: 'This plugin page failed',
+                description: failed.value,
+                'data-test': `plugin-${pluginId}-error`,
+              })
+            : h(
+                PluginGate,
+                {
+                  plugin: pluginId,
+                  permission: gate.permission,
+                  requireSiteAdmin: !!gate.siteAdmin,
+                  dataTest: `plugin-${pluginId}-gate`,
+                },
+                { default: () => h(inner, attrs) },
+              )
       },
     }),
   )
@@ -165,7 +188,20 @@ interface Taken {
 }
 
 const normPath = (p: string) => (p.replace(/\/+$/, '') || '/').toLowerCase()
-const joinPath = (parent: string, child: string) => (child.startsWith('/') ? child : `${parent.replace(/\/+$/, '')}/${child}`)
+const joinPath = (parent: string, child: string) =>
+  child.startsWith('/') ? child : child === '' ? parent : `${parent.replace(/\/+$/, '')}/${child}`
+
+/** `[path, 'r' | 'w' | 'rw']` with a non-empty path (an empty mode would pass every check: review #13). */
+export function validPermission(p: unknown): p is [string, 'r' | 'w' | 'rw'] {
+  return Array.isArray(p) && p.length === 2 && typeof p[0] === 'string' && p[0] !== '' && ['r', 'w', 'rw'].includes(p[1] as string)
+}
+
+/** Problem of a `permission` / `siteAdmin` pair (route meta or menu item), or null. */
+function gateProblem(permission: unknown, siteAdmin: unknown): string | null {
+  if (permission !== undefined && !validPermission(permission)) return 'permission must be [path, "r" | "w" | "rw"]'
+  if (siteAdmin !== undefined && typeof siteAdmin !== 'boolean') return 'siteAdmin must be a boolean'
+  return null
+}
 
 function collectTaken(routes: readonly RouteRecordRaw[], taken: Taken, parent = ''): void {
   for (const r of routes) {
@@ -185,12 +221,23 @@ function routeProblem(r: unknown, taken: Taken, top: boolean, parent = '', seen:
   if (typeof name !== 'string' || !name) return 'name is required'
   if (!('component' in r) && !('children' in r) && !('redirect' in r) && !('components' in r)) return 'component is required'
   if ('components' in r) return 'named views (components) are not supported; use component'
+  if (r.meta !== undefined) {
+    if (!isObject(r.meta)) return 'meta must be an object'
+    const g = gateProblem(r.meta.permission, r.meta.siteAdmin)
+    if (g) return `meta.${g}`
+  }
+  const alias = r.alias
+  if (alias !== undefined && typeof alias !== 'string' && !(Array.isArray(alias) && alias.every((a) => typeof a === 'string'))) {
+    return 'alias must be a string or an array of strings'
+  }
+  const aliasList = alias === undefined ? [] : Array.isArray(alias) ? (alias as string[]) : [alias as string]
+  if (top && aliasList.some((a) => !a.startsWith('/'))) return 'alias must start with "/"'
   const full = parent ? joinPath(parent, path) : path
   if (taken.names.has(name) || seen.names.has(name)) return `route name "${name}" is already used`
   // An empty child path renders at the parent's own path.
-  if (top || path !== '') {
-    if (taken.paths.has(normPath(full)) || seen.paths.has(normPath(full))) return `route path "${full}" is already used`
-    seen.paths.add(normPath(full))
+  for (const p of [...(top || path !== '' ? [full] : []), ...aliasList.map((a) => (parent ? joinPath(parent, a) : a))]) {
+    if (taken.paths.has(normPath(p)) || seen.paths.has(normPath(p))) return `route path "${p}" is already used`
+    seen.paths.add(normPath(p))
   }
   seen.names.add(name)
   if (r.children !== undefined) {
@@ -289,14 +336,79 @@ export function menuItemProblem(item: unknown): string | null {
     return `menu item "${String(item.key)}" needs an icon component`
   }
   if (item.group !== undefined && !validGroup(item.group)) return `menu item "${String(item.key)}" has an unknown group "${String(item.group)}"`
+  const g = gateProblem(item.permission, item.siteAdmin)
+  if (g) return `menu item "${String(item.key)}": ${g}`
   return null
+}
+
+/**
+ * A plain copy of a menu item (its known fields read once), or its problem. Reading happens here, inside the caller's
+ * try, so a throwing getter or Proxy only drops that item (review #14).
+ */
+export function snapshotMenuItem(item: unknown): { item: PluginMenuItem } | { problem: string } {
+  let copy: Record<string, unknown>
+  try {
+    if (!isObject(item)) return { problem: 'menu item is not an object' }
+    copy = {}
+    for (const k of ['key', 'titleKey', 'icon', 'to', 'group', 'permission', 'siteAdmin'] as const) {
+      const v = item[k]
+      if (v !== undefined) copy[k] = k === 'permission' && Array.isArray(v) ? [...v] : v
+    }
+  } catch (e) {
+    return { problem: `menu item could not be read: ${errMessage(e)}` }
+  }
+  const problem = menuItemProblem(copy)
+  return problem ? { problem } : { item: markRaw(copy) as unknown as PluginMenuItem }
+}
+
+const PROFILE_FIELD_TYPES = ['text', 'email']
+
+/** A plain copy of a `profile.fields` entry, or its problem (review #12). */
+export function snapshotProfileField(f: unknown): { field: ProfileField } | { problem: string } {
+  try {
+    if (!isObject(f)) return { problem: 'is not an object' }
+    const { key, labelKey, type, readonly, permission, section } = f
+    if (typeof key !== 'string' || !key) return { problem: 'needs a string "key"' }
+    if (typeof labelKey !== 'string' || !labelKey) return { problem: `"${key}" needs a string "labelKey"` }
+    if (typeof type !== 'string' || !PROFILE_FIELD_TYPES.includes(type)) return { problem: `"${key}" type must be "text" or "email"` }
+    if (readonly !== undefined && typeof readonly !== 'boolean') return { problem: `"${key}" readonly must be a boolean` }
+    if (permission !== undefined && (typeof permission !== 'string' || !permission)) {
+      return { problem: `"${key}" permission must be a non-empty string` }
+    }
+    if (section !== undefined && section !== 'details') return { problem: `"${key}" section must be "details"` }
+    const field: ProfileField = { key, labelKey, type: type as ProfileField['type'] }
+    if (readonly !== undefined) field.readonly = readonly
+    if (permission !== undefined) field.permission = permission as string
+    if (section !== undefined) field.section = 'details'
+    return { field }
+  } catch (e) {
+    return { problem: `could not be read: ${errMessage(e)}` }
+  }
+}
+
+type Settled = { ok: true; value: unknown } | { ok: false; error: unknown }
+
+/** `load()` settled, or failed with "import timed out" after `ms` (review #6). Never rejects. */
+function importWithTimeout(load: () => Promise<unknown>, ms: number): Promise<Settled> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`import timed out after ${ms / 1000} s`)), ms)
+  })
+  return Promise.race([Promise.resolve().then(load), timeout]).then(
+    (value): Settled => ({ ok: true, value }),
+    (error): Settled => ({ ok: false, error }),
+  ).finally(() => clearTimeout(timer))
 }
 
 /**
  * Imports, validates and registers every plugin in `modules` (path → lazy import, as `import.meta.glob`). Folders
  * are processed in name order; when a folder has both `main.ts` and `main.js`, `main.ts` is used.
  */
-export async function loadPlugins(modules: PluginModuleMap, host: PluginHost): Promise<PluginLoadResult> {
+export async function loadPlugins(
+  modules: PluginModuleMap,
+  host: PluginHost,
+  opts: { importTimeoutMs?: number } = {},
+): Promise<PluginLoadResult> {
   const register = host.registerExtension ?? coreRegisterExtension
   const entries = new Map<string, { path: string; load: () => Promise<unknown> }>()
   for (const path of Object.keys(modules).sort()) {
@@ -306,9 +418,19 @@ export async function loadPlugins(modules: PluginModuleMap, host: PluginHost): P
     const prev = entries.get(folder)
     if (!prev || (m[2] === 'ts' && prev.path.endsWith('.js'))) entries.set(folder, { path, load: modules[path]! })
   }
+  const folders = [...entries.keys()].sort((a, b) => a.localeCompare(b))
+
+  // Every import starts now, in parallel, each with its own timeout; registration below stays in name order.
+  const timeoutMs = opts.importTimeoutMs ?? IMPORT_TIMEOUT_MS
+  const imports = new Map(
+    folders.filter((f) => ID_RE.test(f)).map((f) => [f, importWithTimeout(entries.get(f)!.load, timeoutMs)] as const),
+  )
 
   const taken: Taken = { names: new Set(), paths: new Set() }
   collectTaken(host.coreRoutes, taken)
+  // Scratch matcher for the shadowing check; built only when there is a plugin.
+  let shadowCheck: RouteShadowCheck | undefined
+  const shadow = () => (shadowCheck ??= new RouteShadowCheck(host.coreRoutes))
   const result: PluginLoadResult = {
     records: [],
     loaded: [],
@@ -317,68 +439,145 @@ export async function loadPlugins(modules: PluginModuleMap, host: PluginHost): P
     chatRoutes: [],
   }
 
-  for (const [folder, entry] of [...entries.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const folder of folders) {
     const rec: PluginRecord = { id: folder, status: 'failed', routes: [], refusedRoutes: [], menuItems: [], dynamicMenu: false, warnings: [] }
     result.records.push(rec)
+    /** Undo of what this plugin registered so far (a plugin that fails leaves nothing behind). */
+    const undo: (() => void)[] = []
     try {
       if (!ID_RE.test(folder)) throw new Error(`invalid plugin folder name "${folder}"`)
-      const d = validateDescriptor(await entry.load(), folder)
+      const settled = await imports.get(folder)!
+      if (!settled.ok) throw settled.error
+      const d = validateDescriptor(settled.value, folder)
 
-      // Routes: each one on its own; a refused route does not fail the plugin.
+      // Messages: every string is compiled now; one that does not compile is dropped with a warning (review #1).
+      const messages: { locales?: PluginLocales; coreLocales?: PluginLocales } = {}
+      for (const k of ['locales', 'coreLocales'] as const) {
+        const v = d[k]
+        if (!v) continue
+        const { locales, problems } = sanitizeLocales(v, k)
+        messages[k] = locales
+        for (const p of problems) {
+          const w = `${describeMessageProblem(p)}; message dropped`
+          rec.warnings.push(w)
+          console.warn(`admin plugin ${folder}: ${w}`)
+        }
+      }
+
+      // Routes: each one on its own; a refused route does not fail the plugin. Checked against core and the accepted
+      // routes (names and paths literally, then vue-router's matcher: param, regex and alias shadowing; review #4).
       const routes: RouteRecordRaw[] = []
       const chat: PluginChatRoute[] = []
+      const refuse = (r: unknown, problem: string) => {
+        const rr = (isObject(r) ? r : {}) as Partial<PluginRoute>
+        rec.refusedRoutes.push({ name: String(rr.name ?? ''), path: String(rr.path ?? ''), reason: problem })
+        console.error(`admin plugin ${folder}: route "${String(rr.name ?? rr.path)}" refused: ${problem}`)
+      }
       for (const r of d.routes ?? []) {
-        const problem = routeProblem(r, taken, true)
-        if (problem) {
-          const rr = r as Partial<PluginRoute>
-          rec.refusedRoutes.push({ name: String(rr?.name ?? ''), path: String(rr?.path ?? ''), reason: problem })
-          console.error(`admin plugin ${folder}: route "${String(rr?.name ?? rr?.path)}" refused: ${problem}`)
+        let problem: string | null
+        let prepared: RouteRecordRaw | undefined
+        try {
+          problem = routeProblem(r, taken, true)
+          if (!problem) {
+            prepared = prepareRoute(folder, messages.locales, r)
+            const verdict = shadow().accept(prepared)
+            if ('problem' in verdict) problem = verdict.problem
+            else undo.push(verdict.undo)
+          }
+        } catch (e) {
+          problem = `invalid route: ${errMessage(e)}`
+        }
+        if (problem || !prepared) {
+          refuse(r, problem ?? 'invalid route')
           continue
         }
-        const prepared = prepareRoute(folder, d.locales, r)
+        // Taken now, so a second route of the same plugin with this name or path is refused too.
+        const before = { names: new Set(taken.names), paths: new Set(taken.paths) }
+        collectTaken([prepared], taken)
+        undo.push(() => {
+          taken.names = before.names
+          taken.paths = before.paths
+        })
         routes.push(prepared)
         collectChat(folder, prepared, chat)
       }
 
-      // Static menu items are checked now; a function menu is checked on every rebuild.
+      // Static menu items are read and checked now (plain copies); a function menu is checked on every rebuild.
+      let menu: AdminPlugin['menu'] = d.menu
       if (Array.isArray(d.menu)) {
-        for (const item of d.menu) {
-          const p = menuItemProblem(item)
-          if (p) rec.warnings.push(p)
-          else rec.menuItems.push(item.key)
+        const items: PluginMenuItem[] = []
+        for (const raw of d.menu) {
+          const snap = snapshotMenuItem(raw)
+          if ('problem' in snap) rec.warnings.push(snap.problem)
+          else {
+            items.push(snap.item)
+            rec.menuItems.push(snap.item.key)
+          }
         }
+        menu = items
       } else if (typeof d.menu === 'function') {
         rec.dynamicMenu = true
       }
 
-      // Registration: routes, then extensions. Everything above is validated, so a throw here is unexpected.
-      for (const r of routes) {
-        host.addRoute(r)
-        collectTaken([r], taken)
-        rec.routes.push(String(r.name))
-      }
-      const fields = d.extensions?.['profile.fields']
-      if (fields !== undefined) {
-        if (!Array.isArray(fields)) rec.warnings.push('extensions["profile.fields"] must be an array; ignored')
-        else register('profile.fields', fields, folder)
+      // profile.fields: plain copies of the valid entries; bad ones are warnings (review #12).
+      const rawFields = d.extensions?.['profile.fields']
+      const fields: ProfileField[] = []
+      if (rawFields !== undefined) {
+        if (!Array.isArray(rawFields)) rec.warnings.push('extensions["profile.fields"] must be an array; ignored')
+        else {
+          rawFields.forEach((f, i) => {
+            const snap = snapshotProfileField(f)
+            if ('problem' in snap) rec.warnings.push(`profile.fields[${i}] ${snap.problem}; ignored`)
+            else fields.push(snap.field)
+          })
+        }
       }
       for (const k of Object.keys(d.extensions ?? {})) {
         if (k !== 'profile.fields') rec.warnings.push(`unknown extension point "${k}"; ignored`)
       }
 
-      if (d.locales) result.messages.namespaces[folder] = d.locales
-      if (d.coreLocales) result.messages.coreLocales.push(d.coreLocales)
+      // Registration, one route at a time: a route the router refuses is removed again and refused alone.
+      for (const r of routes) {
+        try {
+          host.addRoute(r)
+        } catch (e) {
+          for (const n of routeNames(r)) safeRemove(host, n)
+          refuse(r, `the router refused it: ${errMessage(e)}`)
+          continue
+        }
+        undo.push(() => safeRemove(host, String(r.name)))
+        rec.routes.push(String(r.name))
+      }
+      if (fields.length) register('profile.fields', fields, folder)
+
+      if (messages.locales) result.messages.namespaces[folder] = messages.locales
+      if (messages.coreLocales) result.messages.coreLocales.push(messages.coreLocales)
       for (const k of d.disabledMenu ?? []) if (!result.disabledMenu.includes(k)) result.disabledMenu.push(k)
-      result.chatRoutes.push(...chat)
-      result.loaded.push(markRaw({ id: folder, menu: d.menu, locales: d.locales ?? {} }))
+      result.chatRoutes.push(...chat.filter((c) => isChildOf(routes, rec.routes, c.name)))
+      result.loaded.push(markRaw({ id: folder, menu, locales: messages.locales ?? {} }))
       rec.status = 'loaded'
     } catch (e) {
+      for (const u of undo.reverse()) u()
       rec.status = 'failed'
+      rec.routes = []
       rec.error = errMessage(e)
       console.error(`Error loading admin plugin ${folder}: ${rec.error}`)
     }
   }
   return result
+}
+
+function safeRemove(host: PluginHost, name: string): void {
+  try {
+    host.removeRoute?.(name)
+  } catch {
+    // already gone
+  }
+}
+
+/** True when route `name` is a registered top route or one of its descendants. */
+function isChildOf(routes: RouteRecordRaw[], registered: string[], name: string): boolean {
+  return routes.some((r) => registered.includes(String(r.name)) && routeNames(r).includes(name))
 }
 
 /** The `menu(ctx)` snapshot of the admin. */
@@ -414,11 +613,13 @@ export function pluginMenuItems(p: LoadedPlugin, ctx: PluginMenuContext): Plugin
     console.error(`admin plugin ${p.id}: menu() did not return an array`)
     return []
   }
-  return items.filter((i): i is PluginMenuItem => {
-    const problem = menuItemProblem(i)
-    if (problem) console.warn(`admin plugin ${p.id}: ${problem}; ignored`)
-    return !problem
-  })
+  const out: PluginMenuItem[] = []
+  for (const raw of items) {
+    const snap = snapshotMenuItem(raw)
+    if ('problem' in snap) console.warn(`admin plugin ${p.id}: ${snap.problem}; ignored`)
+    else out.push(snap.item)
+  }
+  return out
 }
 
 /**
@@ -438,17 +639,22 @@ export function pluginMenuEntries(
   const out: MenuEntry[] = []
   for (const p of plugins) {
     if (!s.activePlugins.includes(p.id)) continue
-    for (const item of pluginMenuItems(p, ctx)) {
-      if (disabled.includes(item.key) || !pluginAllowed(s, p.id, item)) continue
-      if (used.has(item.key)) {
-        console.warn(`admin plugin ${p.id}: menu key "${item.key}" is already used; ignored`)
-        continue
+    // One plugin's failure (a throwing predicate, a bad item) never breaks the shell's menu.
+    try {
+      for (const item of pluginMenuItems(p, ctx)) {
+        if (disabled.includes(item.key) || !pluginAllowed(s, p.id, item)) continue
+        if (used.has(item.key)) {
+          console.warn(`admin plugin ${p.id}: menu key "${item.key}" is already used; ignored`)
+          continue
+        }
+        used.add(item.key)
+        out.push({
+          group: item.group ?? 'plugins',
+          item: { key: item.key, titleKey: resolveTitleKey(p.id, p.locales, item.titleKey), icon: item.icon, to: item.to },
+        })
       }
-      used.add(item.key)
-      out.push({
-        group: item.group ?? 'plugins',
-        item: { key: item.key, titleKey: resolveTitleKey(p.id, p.locales, item.titleKey), icon: item.icon, to: item.to },
-      })
+    } catch (e) {
+      console.error(`admin plugin ${p.id}: menu failed: ${errMessage(e)}`)
     }
   }
   return out

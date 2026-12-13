@@ -130,3 +130,38 @@ describe('plugin loader', () => {
     expect(router.hasRoute('MyProfiles')).toBe(false)
   })
 })
+
+describe('plugin loader: message syntax (review #1)', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    resetExtensions()
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('messages that do not compile are dropped with a warning; the plugin loads; titleKey falls back', async () => {
+    const r = await loadPlugins(
+      {
+        '../plugins/msgs/main.ts': async () => ({
+          default: defineAdminPlugin({
+            id: 'msgs',
+            routes: [{ path: '/msgs', name: 'Msgs', component: { render: () => null }, meta: { titleKey: 'title' } }],
+            locales: { en: { title: 'Support (help@corp.com)', ok: 'Fine {n}' } },
+            coreLocales: { en: { Profiles: 'Users {n', Apps: 'Applications' } },
+          }),
+        }),
+      },
+      { coreRoutes, addRoute: () => {}, registerExtension: () => {} },
+    )
+    const rec = r.records[0]!
+    expect(rec.status).toBe('loaded')
+    expect(rec.warnings).toEqual([
+      expect.stringMatching(/^locales\.en "title": Invalid linked format .*; message dropped$/),
+      expect.stringMatching(/^coreLocales\.en "Profiles": Unterminated closing brace .*; message dropped$/),
+    ])
+    expect(r.messages.namespaces.msgs).toEqual({ en: { ok: 'Fine {n}' } })
+    expect(r.messages.coreLocales).toEqual([{ en: { Apps: 'Applications' } }])
+    // The dropped title is no longer the plugin's: the route title is the key itself.
+    expect(r.loaded[0]!.locales).toEqual({ en: { ok: 'Fine {n}' } })
+  })
+})

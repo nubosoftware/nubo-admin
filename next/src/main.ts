@@ -22,9 +22,14 @@ async function boot() {
   session.load()
 
   // Admin plugins (API v2): their routes, messages and extensions are in place before the router's first navigation
-  // (`app.use(router)`) and the first render. A failing plugin is recorded in the plugins store and skipped.
+  // (`app.use(router)`) and the first render. A failing plugin is recorded in the plugins store and skipped. Imports
+  // run in parallel with a per-plugin timeout (IMPORT_TIMEOUT_MS), so a hanging plugin cannot keep the console blank.
   try {
-    const result = await loadPlugins(pluginModules, { coreRoutes: routes, addRoute: (r) => router.addRoute(r) })
+    const result = await loadPlugins(pluginModules, {
+      coreRoutes: routes,
+      addRoute: (r) => router.addRoute(r),
+      removeRoute: (name) => router.removeRoute(name),
+    })
     applyPluginMessages(i18n, result.messages)
     usePluginsStore().install(result)
   } catch (e) {

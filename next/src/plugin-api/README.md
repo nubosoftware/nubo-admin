@@ -49,28 +49,59 @@ export default defineAdminPlugin({
 What the loader does (`plugin-api/loader.ts`, run by `main.ts` before the router's first navigation and the first
 render):
 
-- Each plugin is imported, validated and registered inside its own try/catch: a plugin that throws at import, has no
+- All plugins are imported in parallel, each with a 10 s timeout (`IMPORT_TIMEOUT_MS`): a `main` that hangs (top-level
+  `await` that never settles, a stalled chunk) is `failed` with "import timed out after 10 s" and the console mounts
+  anyway. Registration then runs in folder-name order.
+- Each plugin is validated and registered inside its own try/catch: a plugin that throws at import, has no
   default export, is an API v1 module (`initPlugin`, `customMenuItems`), was not made by `defineAdminPlugin`, has an
   invalid field or an `id` different from its folder is **refused** (status `failed` + error in the `plugins` store,
   shown on the Plugin page). The other plugins and the console are not affected.
-- A route whose `name` or `path` (case-insensitive) is already used by a core route or an earlier plugin (folders load in
-  name order) is refused; the plugin's other routes still load (`refusedRoutes`).
+- A route is refused (that route only; the plugin's other routes still load, `refusedRoutes` says why) when:
+  - its `name` or `path` / `alias` (case-insensitive) is already used by a core route, an earlier plugin (folders load in
+    name order) or an earlier route of the same plugin;
+  - its path, an alias or a child path does not parse (`/x/:id(`), checked in a scratch router before `addRoute`;
+  - any path it serves is already served by a core or earlier route, or adding it would take such a path away. This is
+    checked with vue-router's matcher on sample paths of every pattern (params filled with sample values, aliases and
+    nested `children` included), so `/Profile/:uid(\d+)`, `/App/com.x`, `/profile/:other` and
+    `alias: '/Profile/new'` are all refused (core `/Profile/:id`, `/App/:packageName`);
+  - `meta.permission` is not `[non-empty path, 'r' | 'w' | 'rw']` or `meta.siteAdmin` is not a boolean (children too).
+  Routes are registered one at a time; one the router still refuses is removed again. A plugin that fails after its
+  routes were added (e.g. while registering extensions) has them removed: nothing of a `failed` plugin stays.
 - Every route component is wrapped in `PluginGate`: the page renders only while the plugin is in
   `session.activePlugins` and `meta.permission` / `meta.siteAdmin` hold. Pages need no gate code.
+- Static menu items are read once at load into plain copies (a throwing getter or Proxy is a warning and drops that
+  item); `permission` / `siteAdmin` are validated as for routes. Function menus are read the same way on every menu
+  rebuild, inside a per-plugin try.
 - Menu items join the sidebar and command palette (group default `plugins`, any core group id allowed) for active
   plugins whose `permission` / `siteAdmin` hold. Their keys are subject to `disabledMenu` and
   `window.customDisabledMenuItems`, like core items; a key equal to a core key is dropped. A throwing `menu(ctx)` drops
   only that plugin's items.
+- Every string in `locales` and `coreLocales` is compiled with vue-i18n's message compiler at load. A message that does
+  not compile (an `@` that is not a linked message, as in `help@corp.com`; an unclosed `{`; an empty plural case
+  `a |`) is dropped with a warning on the plugin's record; the rest of the plugin loads. Write a literal `@`, `{`,
+  `}` or `|` as `{'@'}`, `{'{'}`, `{'}'}`, `{'|'}`. The sidebar, command palette and top bar also fall back to the key
+  if a title still fails to render.
 - `titleKey` (routes and menu items) is resolved as `plugins.<id>.<titleKey>` when the plugin's `locales` define it,
   else used as is (a core message or plain text).
 - Message order: core → plugins' `coreLocales` (deep, per key, in load order) → site `window.customLocales` → plugin
   namespaces `plugins.<id>`.
-- `profile.fields` go through the core extension registry (source = plugin id; core keys are rejected).
+- `profile.fields` go through the core extension registry (source = plugin id; core keys are rejected). Each entry is
+  validated at load: `key` and `labelKey` non-empty strings, `type` `'text'` or `'email'`, `readonly` a boolean,
+  `permission` a non-empty string, `section` `'details'`; a bad entry is dropped with a warning.
+- `profile.fields` labels: `labelKey` resolves as `plugins.<id>.<labelKey>` when the plugin's locales define it, else as
+  a core message / plain text; `type: 'email'` is validated (empty or valid); fields show only while the plugin is
+  active (in `session.activePlugins`), and only then are they saved.
+- A plugin page that throws in setup or render shows a "This plugin page failed" error state (an error boundary in the
+  gate wrapper), not a blank page.
+- Plugin code is trusted: route `beforeEnter`, `redirect` and `props` functions run outside the gate, and `pinia`'s
+  `getActivePinia()` reaches every store. The import rules below keep plugins on the public API; they are not a sandbox.
 
 ## What a plugin may import
 
 Only `@/plugin-api` from the console (ESLint `no-restricted-imports`), nothing outside its own folder
-(`nubo-plugin/no-escape`), plus npm packages the console already ships (`vue`, `vue-router`, `lucide-vue-next`,
+(`nubo-plugin/no-escape`, `eslint-rules/no-escape.js`: relative paths that leave the folder, root-absolute `/src/...` or
+`src/...` paths, `import()` of anything but a plain string or of `@/…` other than `@/plugin-api`, and `import.meta`
+other than `import.meta.env` / `import.meta.url`, so no `import.meta.glob`), plus npm packages the console already ships (`vue`, `vue-router`, `lucide-vue-next`,
 `@tanstack/vue-query`, `@tanstack/vue-table`, `date-fns`, `zod`, `vee-validate`, ...). Everything else under `@/` is
 private. The exports, each with a one-line description, are in [`index.ts`](./index.ts):
 
@@ -95,8 +126,13 @@ Icons: import them from `lucide-vue-next` (menu `icon` is a component, not an `m
 
 ```sh
 cd next
-npm run check:plugin -- <pluginId>   # vue-tsc --noEmit (src/plugins/<id> + plugin-api) + eslint src/plugins/<id>; exit 0/1
+npm run check:plugin -- <pluginId>   # vue-tsc --noEmit (src/plugins/<id> + plugin-api) + eslint src/plugins/<id>
+                                     # + message syntax of locales/coreLocales; exit 0/1
 ```
+
+The message step loads `main` in Node through Vite, with `@/plugin-api` reduced to `defineAdminPlugin` (other imports
+from it are `undefined` while `main` loads, so `main` should only build the descriptor at top level). A `main` that
+cannot load there skips this step with a warning; the browser loader still drops bad messages.
 
 Management runs it before the full build (a failing plugin is removed and marked `buildFailed`). A plugin repo checks
 its v2 folder by copying it to `src/plugins/<id>/` of a scratch `next/` checkout and running the same command.
