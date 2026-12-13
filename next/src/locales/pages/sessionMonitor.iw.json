@@ -135,5 +135,7 @@
   "No processing results up to this frame": "אין תוצאות עיבוד עד הפריים הזה",
   "No analysis yet": "אין עדיין ניתוח",
   "This session is still being processed": "הסשן עדיין בעיבוד",
-  "Unknown": "לא ידוע"
+  "Unknown": "לא ידוע",
+  "Select Profiles": "בחירת פרופילים",
+  "Add Selected": "הוספת הנבחרים"
 }

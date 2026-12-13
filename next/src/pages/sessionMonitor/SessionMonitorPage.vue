@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { watchEffect } from 'vue'
+import { computed, ref, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Activity } from 'lucide-vue-next'
-import EmptyState from '@/components/app/EmptyState.vue'
 import PageHeader from '@/components/app/PageHeader.vue'
+import PageTabs from '@/components/app/PageTabs.vue'
 import PluginGate from '@/components/app/PluginGate.vue'
+import { usePageState } from '@/composables/usePageState'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
+import AlertsTab from './AlertsTab.vue'
+import AuthKeysTab from './AuthKeysTab.vue'
+import MonitorSettingsTab from './MonitorSettingsTab.vue'
+import SessionListTab from './SessionListTab.vue'
+import { PAGE_FIELDS, TABS, defaultPageData, sanitizePageData, tabIndex, tabOf, type MonitorTab } from './state'
 
-// Stub (M4 Task 2); lane A fills it (inv §1).
+// Session Monitor (inv §1): the session-monitor plugin's recorded sessions, ingestion keys, alerts and settings.
 const { t } = useI18n()
 const session = useSessionStore()
 const ui = useUiStore()
@@ -16,6 +21,25 @@ const ui = useUiStore()
 watchEffect(() =>
   ui.setBreadcrumbs([{ title: session.productName, to: '/' }, { title: t('Session Monitor'), to: '/SessionMonitor' }]),
 )
+
+const ps = usePageState('SessionMonitorList', defaultPageData(), PAGE_FIELDS, (v) => sanitizePageData(v))
+
+const tab = computed<MonitorTab>({
+  get: () => tabOf(ps.value.tab),
+  set: (v) => {
+    ps.value.tab = tabIndex(v)
+  },
+})
+const LABELS: Record<MonitorTab, string> = { list: 'Session List', keys: 'Auth Keys', alerts: 'Alerts', settings: 'Settings' }
+const tabs = computed(() => TABS.map((x) => ({ value: x, label: t(LABELS[x]) })))
+
+/** A plugin 404 (inactive/unloaded) or 403 from any tab's load replaces the page with the gate's EmptyState. */
+const gateError = ref<unknown>()
+const onGateError = (e: unknown) => {
+  gateError.value = e
+}
+
+// Chat context: each tab registers its own section (only the open tab is mounted).
 </script>
 
 <template>
@@ -24,13 +48,37 @@ watchEffect(() =>
     <PluginGate
       plugin="session-monitor"
       :display-name="t('Session monitoring')"
+      :error="gateError"
       data-test="session-monitor-gate"
     >
-      <EmptyState
-        :icon="Activity"
-        :title="t('Coming soon')"
-        data-test="session-monitor-coming"
-      />
+      <div class="rounded-xl border bg-card">
+        <PageTabs
+          v-model="tab"
+          :tabs="tabs"
+          data-test="sm-tab"
+          class="border-b"
+        />
+        <div class="p-5">
+          <SessionListTab
+            v-if="tab === 'list'"
+            v-model="ps"
+            @gate-error="onGateError"
+          />
+          <AuthKeysTab
+            v-else-if="tab === 'keys'"
+            @gate-error="onGateError"
+          />
+          <AlertsTab
+            v-else-if="tab === 'alerts'"
+            v-model:options="ps.alertOptions"
+            @gate-error="onGateError"
+          />
+          <MonitorSettingsTab
+            v-else
+            @gate-error="onGateError"
+          />
+        </div>
+      </div>
     </PluginGate>
   </div>
 </template>
