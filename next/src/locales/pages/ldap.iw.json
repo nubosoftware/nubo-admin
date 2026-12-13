@@ -13,5 +13,15 @@
   "Re-enter the password to save": "Re-enter the password to save",
   "Save OUs": "Save OUs",
   "This LDAP domain already exists": "This LDAP domain already exists",
-  "Saved. Synchronization started in the background.": "Saved. Synchronization started in the background."
+  "Saved. Synchronization started in the background.": "Saved. Synchronization started in the background.",
+  "Could not load the LDAP domains": "Could not load the LDAP domains",
+  "Retry": "Retry",
+  "Edit": "Edit",
+  "Could not load the LDAP domain": "Could not load the LDAP domain",
+  "LDAP domain not found": "LDAP domain not found",
+  "Connecting to the LDAP server…": "Connecting to the LDAP server…",
+  "Selected units are synchronized in the background after saving.": "Selected units are synchronized in the background after saving.",
+  "Loading organization units…": "Loading organization units…",
+  "Could not load the organization units": "Could not load the organization units",
+  "No organization units": "No organization units"
 }
