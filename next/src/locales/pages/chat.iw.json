@@ -33,5 +33,7 @@
   "Error: {message}": "שגיאה: {message}",
   "Your session has expired. Please log in again.": "תוקף ההתחברות פג. יש להתחבר מחדש.",
   "Retry": "נסה שוב",
-  "Close": "סגירה"
+  "Close": "סגירה",
+  "No answer from the assistant for 60 seconds": "לא התקבלה תשובה מהעוזר במשך 60 שניות",
+  "Couldn't reach the server": "לא ניתן להתחבר לשרת"
 }

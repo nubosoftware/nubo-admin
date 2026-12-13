@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Moon, Search, Sun } from 'lucide-vue-next'
+import { MessageSquare, Moon, Search, Sun } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import {
@@ -9,8 +9,10 @@ import {
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTheme } from '@/composables/useTheme'
 import { GROUP_TITLES } from '@/nav/menu'
+import { useChatStore } from '@/stores/chat'
 import { useUiStore, type Breadcrumb as Crumb } from '@/stores/ui'
 
 defineEmits<{ openPalette: [] }>()
@@ -19,6 +21,7 @@ const { t } = useI18n()
 const route = useRoute()
 const ui = useUiStore()
 const { isDark, toggle } = useTheme()
+const chat = useChatStore()
 
 // Pages may set ui.breadcrumbs (M1+); otherwise it is group title / route title from `meta`.
 const crumbs = computed<Crumb[]>(() => {
@@ -86,6 +89,25 @@ const crumbs = computed<Crumb[]>(() => {
       >
         <Search class="size-4" />
       </Button>
+      <Tooltip v-if="chat.enabled">
+        <TooltipTrigger as-child>
+          <Button
+            variant="ghost"
+            size="icon"
+            data-test="chat-toggle"
+            :aria-label="t('AI Assistant')"
+            :aria-pressed="chat.open"
+            :class="chat.open && 'text-primary'"
+            @click="chat.toggle()"
+          >
+            <MessageSquare
+              class="size-4"
+              :class="chat.open && 'fill-current'"
+            />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{{ t('AI Assistant') }}</TooltipContent>
+      </Tooltip>
       <Button
         variant="ghost"
         size="icon"
