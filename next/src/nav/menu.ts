@@ -46,49 +46,72 @@ export const GROUP_TITLES: Record<NavGroupId, string> = {
 
 const GROUP_ORDER: NavGroupId[] = ['overview', 'users', 'workspace', 'infrastructure', 'identity', 'security', 'plugins']
 
-/** Pure port of the old App.vue updatePermissions (plugin menu items arrive in M5). */
-export function buildMenu(s: SessionLike, o: MenuOptions): NavGroup[] {
-  if (!s.isAuthenticated) return []
+/**
+ * Who may open what: the old App.vue updatePermissions predicates, keyed by menu item (plus the route-only keys `Orgs`
+ * = the site admin's organization list and `OrgDomain` = one organization's page, for the org admin's own). Shared by
+ * `buildMenu` and the chat route catalogue (`nav/chatRoutes.ts`).
+ */
+export function menuVisibility(s: SessionLike, o: MenuOptions): Record<string, boolean> {
+  if (!s.isAuthenticated) return {}
   const on = (key: string) => !o.disabled.includes(key)
   const siteAdmin = s.checkPermission('@/', 'rw')
   const orgAdmin = s.checkPermission('/', 'rw')
+  const monitor = siteAdmin && s.activePlugins.includes('session-monitor')
+  return {
+    Dashboard: true,
+    SessionMonitor: monitor && on('SessionMonitor'),
+    AIUsage: monitor && on('AIUsage'),
+    Orgs: siteAdmin && on('Organizations'),
+    OrgDomain: (siteAdmin || orgAdmin) && on('Organizations'),
+    Profiles: s.checkPermission('/profiles', 'r') && on('Profiles'),
+    Groups: s.checkPermission('/groups', 'r') && on('Groups'),
+    Apps: s.checkPermission('/apps', 'r') && on('Apps'),
+    Telephony: s.isEnterprise && s.checkPermission('/profiles', 'r') && on('Telephony'),
+    Platforms: siteAdmin && on('Platforms'),
+    Plugins: s.pluginsEnabled && siteAdmin && on('Plugins'),
+    Logs: orgAdmin && on('Logs'),
+    Recordings: orgAdmin && on('Recordings'),
+    Firewalls: orgAdmin && s.isEnterprise && on('Firewalls'),
+    EmailSetup: orgAdmin && s.isEnterprise && on('EmailSetup'),
+    Entra: orgAdmin && s.isEnterprise && on('Entra'),
+    LDAP: orgAdmin && s.isEnterprise && on('LDAP') && o.showActiveDirectory !== false,
+    Admins: orgAdmin && on('Admins'),
+    Security: orgAdmin && on('Security'),
+    Reports: s.isEnterprise && s.checkPermission('/reports', 'r') && on('Reports'),
+  }
+}
+
+/** Pure port of the old App.vue updatePermissions (plugin menu items arrive in M5). */
+export function buildMenu(s: SessionLike, o: MenuOptions): NavGroup[] {
+  if (!s.isAuthenticated) return []
+  const v = menuVisibility(s, o)
   const found: { group: NavGroupId; item: NavItem }[] = []
   const add = (group: NavGroupId, key: string, titleKey: string, icon: Component, to: string) =>
     found.push({ group, item: { key, titleKey, icon, to } })
 
   add('overview', 'Dashboard', 'Dashboard', LayoutDashboard, '/')
-  if (siteAdmin && s.activePlugins.includes('session-monitor')) {
-    if (on('SessionMonitor')) add('overview', 'SessionMonitor', 'Session Monitor', Activity, '/SessionMonitor')
-    if (on('AIUsage')) add('overview', 'AIUsage', 'AI Usage', Sparkles, '/AIUsage')
-  }
-  if (siteAdmin && on('Organizations')) {
+  if (v.SessionMonitor) add('overview', 'SessionMonitor', 'Session Monitor', Activity, '/SessionMonitor')
+  if (v.AIUsage) add('overview', 'AIUsage', 'AI Usage', Sparkles, '/AIUsage')
+  if (v.Orgs) {
     add('infrastructure', 'Organizations', 'Organizations', Building2, '/Orgs')
-  } else if (orgAdmin && on('Organizations')) {
+  } else if (v.OrgDomain) {
     add('infrastructure', 'Organizations', 'Organization', Building2, '/Org/' + s.mainDomain)
   }
-  if (s.checkPermission('/profiles', 'r') && on('Profiles')) add('users', 'Profiles', 'Profiles', Users, '/Profiles')
-  if (s.checkPermission('/groups', 'r') && on('Groups')) add('users', 'Groups', 'Groups', UsersRound, '/Groups')
-  if (s.checkPermission('/apps', 'r') && on('Apps')) add('workspace', 'Apps', 'Apps', LayoutGrid, '/Apps')
-  if (s.isEnterprise && s.checkPermission('/profiles', 'r') && on('Telephony')) {
-    add('workspace', 'Telephony', 'Telephony', Phone, '/Telephony')
-  }
-  if (siteAdmin && on('Platforms')) add('infrastructure', 'Platforms', 'Platforms', Server, '/Platforms')
-  if (s.pluginsEnabled && siteAdmin && on('Plugins')) add('infrastructure', 'Plugins', 'Plugins', Puzzle, '/Plugins')
-  if (orgAdmin) {
-    if (on('Logs')) add('security', 'Logs', 'Logs', ScrollText, '/Logs')
-    if (on('Recordings')) add('workspace', 'Recordings', 'Recordings', CircleDot, '/Recordings')
-    if (s.isEnterprise && on('Firewalls')) add('infrastructure', 'Firewalls', 'Firewalls', Flame, '/Firewalls')
-    if (s.isEnterprise) {
-      if (on('EmailSetup')) add('identity', 'EmailSetup', 'Exchange', Mail, '/EmailSetup')
-      if (on('Entra')) add('identity', 'Entra', 'Microsoft Entra ID', Cloud, '/Entra')
-      if (on('LDAP') && o.showActiveDirectory !== false) add('identity', 'LDAP', 'Active Directory', Network, '/LDAP')
-    }
-    if (on('Admins')) add('users', 'Admins', 'Administrators', UserCog, '/Admins')
-    if (on('Security')) add('security', 'Security', 'Security', ShieldCheck, '/Security')
-  }
-  if (s.isEnterprise && s.checkPermission('/reports', 'r') && on('Reports')) {
-    add('security', 'Reports', 'Reports', FileChartColumn, '/Reports')
-  }
+  if (v.Profiles) add('users', 'Profiles', 'Profiles', Users, '/Profiles')
+  if (v.Groups) add('users', 'Groups', 'Groups', UsersRound, '/Groups')
+  if (v.Apps) add('workspace', 'Apps', 'Apps', LayoutGrid, '/Apps')
+  if (v.Telephony) add('workspace', 'Telephony', 'Telephony', Phone, '/Telephony')
+  if (v.Platforms) add('infrastructure', 'Platforms', 'Platforms', Server, '/Platforms')
+  if (v.Plugins) add('infrastructure', 'Plugins', 'Plugins', Puzzle, '/Plugins')
+  if (v.Logs) add('security', 'Logs', 'Logs', ScrollText, '/Logs')
+  if (v.Recordings) add('workspace', 'Recordings', 'Recordings', CircleDot, '/Recordings')
+  if (v.Firewalls) add('infrastructure', 'Firewalls', 'Firewalls', Flame, '/Firewalls')
+  if (v.EmailSetup) add('identity', 'EmailSetup', 'Exchange', Mail, '/EmailSetup')
+  if (v.Entra) add('identity', 'Entra', 'Microsoft Entra ID', Cloud, '/Entra')
+  if (v.LDAP) add('identity', 'LDAP', 'Active Directory', Network, '/LDAP')
+  if (v.Admins) add('users', 'Admins', 'Administrators', UserCog, '/Admins')
+  if (v.Security) add('security', 'Security', 'Security', ShieldCheck, '/Security')
+  if (v.Reports) add('security', 'Reports', 'Reports', FileChartColumn, '/Reports')
 
   // Order inside a group follows the spec (§6.2), not the old flat order.
   const order: Record<string, string[]> = {
