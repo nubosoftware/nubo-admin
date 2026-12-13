@@ -15,7 +15,7 @@
   "This LDAP domain already exists": "This LDAP domain already exists",
   "Saved. Synchronization started in the background.": "Saved. Synchronization started in the background.",
   "Could not load the LDAP domains": "Could not load the LDAP domains",
-  "Retry": "Retry",
+  "Retry": "נסה שוב",
   "Edit": "Edit",
   "Could not load the LDAP domain": "Could not load the LDAP domain",
   "LDAP domain not found": "LDAP domain not found",

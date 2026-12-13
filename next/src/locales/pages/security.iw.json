@@ -34,5 +34,5 @@
   "Delete rule": "Delete rule",
   "Delete the device rule \"{name}\"?": "Delete the device rule \"{name}\"?",
   "Blocks devices whose name or IMEI contains this text (case-insensitive)": "Blocks devices whose name or IMEI contains this text (case-insensitive)",
-  "Retry": "Retry"
+  "Retry": "נסה שוב"
 }
