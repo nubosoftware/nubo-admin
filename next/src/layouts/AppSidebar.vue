@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { safeT } from '@/plugin-api/messages'
 import { RouterLink, useRoute } from 'vue-router'
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
@@ -12,7 +13,9 @@ import OrgSwitcher from './OrgSwitcher.vue'
 
 defineProps<{ groups: NavGroup[] }>()
 
-const { t } = useI18n()
+// Plugin titles go through here: a message that fails to compile falls back to its key, never blanks the shell.
+const i18n = useI18n()
+const t = (key: string): string => safeT(i18n.t, key)
 const route = useRoute()
 const session = useSessionStore()
 

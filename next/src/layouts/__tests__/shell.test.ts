@@ -118,6 +118,26 @@ describe('AppShell', () => {
     w.unmount()
   })
 
+  it('a message that fails to compile renders as its key; sidebar, breadcrumb and palette stay (review #1)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const en = i18n.global.getLocaleMessage('en') as Record<string, unknown>
+    const saved = { Profiles: en.Profiles, Groups: en.Groups }
+    i18n.global.mergeLocaleMessage('en', { Profiles: 'Users (help@corp.com)', Groups: 'Groups {x' })
+    try {
+      const { w } = await mountShell('/Profiles')
+      expect(w.find('[data-test="nav-Profiles"]').text()).toBe('Profiles')
+      expect(w.find('[data-test="nav-Dashboard"]').exists()).toBe(true)
+      expect(w.find('header').text()).toContain('Profiles')
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
+      await flushPromises()
+      expect(q('[data-test="cmdk-Groups"]')?.textContent).toContain('Groups')
+      w.unmount()
+    } finally {
+      i18n.global.mergeLocaleMessage('en', saved)
+      vi.restoreAllMocks()
+    }
+  })
+
   it('Ctrl+K opens the palette and selecting navigates', async () => {
     const { w, router } = await mountShell()
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))

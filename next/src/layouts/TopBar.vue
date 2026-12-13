@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { MessageSquare, Moon, Search, Sun } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
+import { safeT } from '@/plugin-api/messages'
 import { RouterLink, useRoute } from 'vue-router'
 import {
   Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator,
@@ -17,7 +18,9 @@ import { useUiStore, type Breadcrumb as Crumb } from '@/stores/ui'
 
 defineEmits<{ openPalette: [] }>()
 
-const { t } = useI18n()
+// Plugin titles go through here: a message that fails to compile falls back to its key, never blanks the shell.
+const i18n = useI18n()
+const t = (key: string): string => safeT(i18n.t, key)
 const route = useRoute()
 const ui = useUiStore()
 const { isDark, toggle } = useTheme()

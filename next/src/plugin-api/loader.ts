@@ -17,6 +17,7 @@ import { CORE_MENU_KEYS, NAV_GROUP_IDS, type MenuEntry, type NavGroupId, type Se
 import { pluginAllowed, type PluginChatRoute } from '@/nav/chatRoutes'
 import { isAdminPlugin } from './define'
 import { PLUGIN_ID_KEY } from './i18n'
+import { describeMessageProblem, sanitizeLocales } from './messages'
 import type { AdminPlugin, PluginLocales, PluginMenuContext, PluginMenuItem, PluginRoute } from './types'
 
 /** `import.meta.glob` result: path → lazy import. */
@@ -324,6 +325,20 @@ export async function loadPlugins(modules: PluginModuleMap, host: PluginHost): P
       if (!ID_RE.test(folder)) throw new Error(`invalid plugin folder name "${folder}"`)
       const d = validateDescriptor(await entry.load(), folder)
 
+      // Messages: every string is compiled now; one that does not compile is dropped with a warning (review #1).
+      const messages: { locales?: PluginLocales; coreLocales?: PluginLocales } = {}
+      for (const k of ['locales', 'coreLocales'] as const) {
+        const v = d[k]
+        if (!v) continue
+        const { locales, problems } = sanitizeLocales(v, k)
+        messages[k] = locales
+        for (const p of problems) {
+          const w = `${describeMessageProblem(p)}; message dropped`
+          rec.warnings.push(w)
+          console.warn(`admin plugin ${folder}: ${w}`)
+        }
+      }
+
       // Routes: each one on its own; a refused route does not fail the plugin.
       const routes: RouteRecordRaw[] = []
       const chat: PluginChatRoute[] = []
@@ -335,7 +350,7 @@ export async function loadPlugins(modules: PluginModuleMap, host: PluginHost): P
           console.error(`admin plugin ${folder}: route "${String(rr?.name ?? rr?.path)}" refused: ${problem}`)
           continue
         }
-        const prepared = prepareRoute(folder, d.locales, r)
+        const prepared = prepareRoute(folder, messages.locales, r)
         routes.push(prepared)
         collectChat(folder, prepared, chat)
       }
@@ -366,11 +381,11 @@ export async function loadPlugins(modules: PluginModuleMap, host: PluginHost): P
         if (k !== 'profile.fields') rec.warnings.push(`unknown extension point "${k}"; ignored`)
       }
 
-      if (d.locales) result.messages.namespaces[folder] = d.locales
-      if (d.coreLocales) result.messages.coreLocales.push(d.coreLocales)
+      if (messages.locales) result.messages.namespaces[folder] = messages.locales
+      if (messages.coreLocales) result.messages.coreLocales.push(messages.coreLocales)
       for (const k of d.disabledMenu ?? []) if (!result.disabledMenu.includes(k)) result.disabledMenu.push(k)
       result.chatRoutes.push(...chat)
-      result.loaded.push(markRaw({ id: folder, menu: d.menu, locales: d.locales ?? {} }))
+      result.loaded.push(markRaw({ id: folder, menu: d.menu, locales: messages.locales ?? {} }))
       rec.status = 'loaded'
     } catch (e) {
       rec.status = 'failed'
