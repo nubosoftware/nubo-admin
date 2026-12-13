@@ -1,4 +1,17 @@
-import { addMonths, addDays, format, startOfMonth, startOfYear } from 'date-fns'
+import {
+  addDays,
+  addHours,
+  addMinutes,
+  addMonths,
+  endOfDay,
+  endOfMonth,
+  format,
+  isValid,
+  parse,
+  startOfDay,
+  startOfMonth,
+  startOfYear,
+} from 'date-fns'
 
 export type DatePreset = 'today' | 'last7' | 'thisMonth' | 'lastMonth' | 'thisYear' | 'last12' | 'custom'
 
@@ -12,8 +25,8 @@ export const DATE_PRESETS: { id: DatePreset; label: string }[] = [
   { id: 'custom', label: 'Custom' },
 ]
 
-export interface DateRange {
-  preset: DatePreset
+export interface DateRange<P extends string = DatePreset> {
+  preset: P
   from?: string
   to?: string
 }
@@ -35,4 +48,91 @@ export function computeRange(preset: DatePreset, now: Date = new Date(), keep?: 
     case 'last12': return { preset, from: iso(addMonths(now, -12)), to: today }
     default: return { preset: 'custom', from: keep?.from ?? today, to: keep?.to ?? today }
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Preset lists for DateRangeSelect (M3): each page passes its own list; the default is the Recordings list above.
+
+export interface RangeBounds {
+  from: Date
+  to: Date
+}
+
+/**
+ * A choice in DateRangeSelect. `range` gets a fresh `now` on every call (pages call `resolveRange` per fetch, so a
+ * preset never goes stale after midnight). The preset with id `custom` gets the typed dates (local midnight) as
+ * `bounds` and returns null when they are missing.
+ */
+export interface RangePreset {
+  id: string
+  labelKey: string
+  range: (now: Date, bounds?: RangeBounds) => RangeBounds | null
+}
+
+export const CUSTOM_PRESET = 'custom'
+
+const fixed = (id: string, labelKey: string, from: (now: Date) => Date, to: (now: Date) => Date = (n) => n): RangePreset => ({
+  id,
+  labelKey,
+  range: (now) => ({ from: from(now), to: to(now) }),
+})
+const sameDay: RangePreset['range'] = (_now, b) => (b ? { from: b.from, to: b.to } : null)
+
+/** Old Recordings / Reports ranges (day precision; "Last 7 days" = today-7..today, "Last month" rolling). */
+export const recordingsPresets: RangePreset[] = [
+  fixed('today', 'Today', (n) => n),
+  fixed('last7', 'Last 7 days', (n) => addDays(n, -7)),
+  fixed('thisMonth', 'This month', startOfMonth),
+  fixed('lastMonth', 'Last month', (n) => addMonths(n, -1)),
+  fixed('thisYear', 'This year', startOfYear),
+  fixed('last12', 'Last 12 months', (n) => addMonths(n, -12)),
+  { id: CUSTOM_PRESET, labelKey: 'Custom', range: sameDay },
+]
+
+/** Old Reports.vue 499-507: the same list and semantics as Recordings (inv §6.8-4, kept). */
+export const reportsPresets: RangePreset[] = recordingsPresets
+
+/**
+ * Old Logs.vue 883-893 / 1218-1293 (ids kept, so saved page state stays valid): rolling windows to now, "Last month" =
+ * the previous calendar month, custom = start of the first day .. end of the last day.
+ */
+export const logsPresets: RangePreset[] = [
+  fixed('last15min', 'Last 15 minutes', (n) => addMinutes(n, -15)),
+  fixed('last1hour', 'Last hour', (n) => addHours(n, -1)),
+  fixed('last4hours', 'Last 4 hours', (n) => addHours(n, -4)),
+  fixed('last24hours', 'Last 24 hours', (n) => addHours(n, -24)),
+  fixed('last7days', 'Last 7 days', (n) => addDays(n, -7)),
+  fixed('last30days', 'Last 30 days', (n) => addDays(n, -30)),
+  fixed('thisMonth', 'This month', startOfMonth),
+  fixed('lastMonth', 'Last month', (n) => startOfMonth(addMonths(n, -1)), (n) => endOfMonth(addMonths(n, -1))),
+  { id: CUSTOM_PRESET, labelKey: 'Custom', range: (_now, b) => (b ? { from: startOfDay(b.from), to: endOfDay(b.to) } : null) },
+]
+
+const parseDay = (s?: string): Date | null => {
+  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null
+  const d = parse(s, 'yyyy-MM-dd', new Date())
+  return isValid(d) ? d : null
+}
+
+/**
+ * The bounds of a DateRangeSelect value, computed now: presets from `now` (stored from/to ignored), custom from the
+ * typed dates. Null for an unknown preset, or a custom range that is incomplete, invalid or has from after to.
+ */
+export function resolveRange(value: { preset: string; from?: string; to?: string }, presets: RangePreset[], now: Date = new Date()): RangeBounds | null {
+  const p = presets.find((x) => x.id === value.preset)
+  if (!p) return null
+  if (p.id !== CUSTOM_PRESET) return p.range(now)
+  const from = parseDay(value.from)
+  const to = parseDay(value.to)
+  if (!from || !to || from > to) return null
+  return p.range(now, { from, to })
+}
+
+/** The value DateRangeSelect emits for a picked preset: its days as yyyy-MM-dd; custom keeps `keep` (else today). */
+export function presetRange(id: string, presets: RangePreset[], now: Date = new Date(), keep?: { from?: string; to?: string }): DateRange<string> {
+  const today = iso(now)
+  const p = presets.find((x) => x.id === id)
+  const r = p && p.id !== CUSTOM_PRESET ? p.range(now) : null
+  if (!r) return { preset: CUSTOM_PRESET, from: keep?.from ?? today, to: keep?.to ?? today }
+  return { preset: id, from: iso(r.from), to: iso(r.to) }
 }

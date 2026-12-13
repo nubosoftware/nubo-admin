@@ -1,4 +1,4 @@
-import axios, { type AxiosRequestConfig } from 'axios'
+import axios, { type AxiosRequestConfig, type AxiosResponseHeaders, type RawAxiosResponseHeaders } from 'axios'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 
@@ -31,4 +31,9 @@ export const api = {
   put: async <T>(url: string, data?: unknown, cfg?: AxiosRequestConfig): Promise<T> =>
     (await http.put<T>(url, data, cfg)).data,
   del: async <T>(url: string, cfg?: AxiosRequestConfig): Promise<T> => (await http.delete<T>(url, cfg)).data,
+  /** GET as a blob with the response headers (for `downloadBlob`: Content-Disposition, JSON error replies). */
+  getBlob: async (url: string, cfg?: AxiosRequestConfig): Promise<{ blob: Blob; headers: RawAxiosResponseHeaders | AxiosResponseHeaders }> => {
+    const res = await http.get<Blob>(url, { ...cfg, responseType: 'blob' })
+    return { blob: res.data, headers: res.headers }
+  },
 }

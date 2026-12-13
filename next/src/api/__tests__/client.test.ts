@@ -58,4 +58,11 @@ describe('api client', () => {
     await expect(api.get('api/boom')).rejects.toBeTruthy()
     expect(useUiStore().networkError).toBe(false)
   })
+
+  it('getBlob asks for a blob and returns it with the response headers', async () => {
+    mock.onGet('api/file').reply((cfg) => [200, new Blob([cfg.responseType ?? '']), { 'content-disposition': 'attachment; filename="a.cer"' }])
+    const r = await api.getBlob('api/file', { params: { x: 1 } })
+    expect(await r.blob.text()).toBe('blob')
+    expect(r.headers['content-disposition']).toBe('attachment; filename="a.cer"')
+  })
 })
