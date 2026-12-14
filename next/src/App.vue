@@ -11,9 +11,12 @@ const session = useSessionStore()
 const loginWatch = useLoginWatch()
 
 // (Re)start the 10 s login watch whenever a login token appears (e.g. after the Login page), stop it when it is gone.
+// A session restored from storage at boot is checked at once: its stored `activePlugins` may be stale (a plugin
+// activated since, then "Reload" on the Plugins page), and plugin menus/pages follow that list (SysAid 13821 M5).
 watch(
   () => (session.isAuthenticated ? session.adminLoginToken : ''),
-  (token) => (token ? loginWatch.start(token) : loginWatch.stop()),
+  (token, previous) => (token ? loginWatch.start(token, previous === undefined) : loginWatch.stop()),
+  { immediate: true },
 )
 </script>
 

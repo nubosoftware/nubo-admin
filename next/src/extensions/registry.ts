@@ -14,6 +14,8 @@ export const CORE_PROFILE_KEYS = [
 ]
 
 const store: { [P in ExtensionPoint]: ExtensionPoints[P] } = { 'profile.fields': [] }
+/** Profile field key → the source (plugin id) that registered it; the Profile page resolves labels in its namespace. */
+const fieldSources = new Map<string, string>()
 
 function acceptProfileFields(fields: ProfileField[], source: string): ProfileField[] {
   const out: ProfileField[] = []
@@ -25,6 +27,7 @@ function acceptProfileFields(fields: ProfileField[], source: string): ProfileFie
       console.warn(`extension ${source}: duplicate profile field "${f.key}"; ignored`)
     } else {
       seen.add(f.key)
+      fieldSources.set(f.key, source)
       out.push(f)
     }
   }
@@ -41,7 +44,13 @@ export function getExtensions<P extends ExtensionPoint>(point: P): ExtensionPoin
   return [...store[point]]
 }
 
+/** The source (plugin id) that registered profile field `key`. */
+export function profileFieldSource(key: string): string | undefined {
+  return fieldSources.get(key)
+}
+
 /** Test helper. */
 export function resetExtensions(): void {
   store['profile.fields'] = []
+  fieldSources.clear()
 }

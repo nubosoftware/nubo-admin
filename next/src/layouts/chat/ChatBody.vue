@@ -9,8 +9,10 @@ import { useConfirm } from '@/composables/useConfirm'
 import { adminContext } from '@/lib/chatContext'
 import { buildChatRoutes, resolveChatNavigation } from '@/nav/chatRoutes'
 import type { MenuOptions } from '@/nav/menu'
+import { routes as appRoutes } from '@/router/routes'
 import { useChatStore } from '@/stores/chat'
 import { usePageContextStore } from '@/stores/pageContext'
+import { usePluginsStore } from '@/stores/plugins'
 import { useSessionStore } from '@/stores/session'
 import ChatComposer from './ChatComposer.vue'
 import ChatHistoryList from './ChatHistoryList.vue'
@@ -22,6 +24,7 @@ const { t } = useI18n()
 const router = useRouter()
 const chat = useChatStore()
 const session = useSessionStore()
+const plugins = usePluginsStore()
 const pageContext = usePageContextStore()
 const confirm = useConfirm()
 const TOAST = { duration: 2000 }
@@ -95,13 +98,13 @@ function buildContext() {
   return pageContext.snapshot(router.currentRoute.value, {
     org: { mainDomain: session.mainDomain, orgName: session.orgname },
     admin: adminContext(session),
-    routes: buildChatRoutes(session, props.menuOptions).map((r) => ({ ...r })),
+    routes: buildChatRoutes(session, props.menuOptions, appRoutes, plugins.chatRoutes).map((r) => ({ ...r })),
   })
 }
 
 /** The bot's `navigate` event (ruling 4.7-8): only permitted routes, by name, params from the resolver. */
 function navigate(pageName: string): string | null {
-  const target = resolveChatNavigation(pageName, buildChatRoutes(session, props.menuOptions), { session })
+  const target = resolveChatNavigation(pageName, buildChatRoutes(session, props.menuOptions, appRoutes, plugins.chatRoutes), { session })
   if ('error' in target) return t("I can't open {name}", { name: target.name || pageName })
   const resolved = router.resolve({ name: target.name, params: target.params })
   const key = resolved.meta.titleKey

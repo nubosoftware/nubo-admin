@@ -60,13 +60,19 @@ function details(extra: Record<string, unknown> = {}) {
 }
 
 let w: VueWrapper
-async function mountPage(id: string, perms: Record<string, string> = { '/profiles': 'rw' }, extra = {}) {
+async function mountPage(
+  id: string,
+  perms: Record<string, string> = { '/profiles': 'rw' },
+  extra = {},
+  activePlugins = ['test', 'nis-plugin', 'other-plugin'],
+) {
   h.route.params.id = id
   const pinia = createPinia()
   setActivePinia(pinia)
   const s = useSessionStore()
   s.isAuthenticated = true
   s.permissions = perms
+  s.activePlugins = activePlugins
   s.productName = 'Nubo'
   h.get.mockImplementation(async (url: string) => {
     if (url.startsWith('api/storage/')) return storage
@@ -360,6 +366,64 @@ describe('profile.fields extension', () => {
     const body = h.post.mock.calls[0]![1] as Record<string, unknown>
     expect('orgemail' in body).toBe(false)
     expect('secret' in body).toBe(false)
+  })
+  it("type 'email' field: a bad address blocks Save with the message, empty and valid ones save (C10)", async () => {
+    registerExtension('profile.fields', [{ key: 'orgemail', labelKey: 'Organization Email', type: 'email' }], 'test')
+    await mountPage('a@x.com', { '/profiles': 'rw' }, { orgemail: '' })
+    h.post.mockResolvedValue(ok)
+    await q('profile-field-orgemail').setValue('not-an-email')
+    await submit()
+    expect(q('profile-field-orgemail-error').text()).toBe('Email must be valid')
+    expect(h.post).not.toHaveBeenCalled()
+    await q('profile-field-orgemail').setValue('')
+    await submit()
+    expect(h.post.mock.calls[0]![1]).toMatchObject({ orgemail: '' })
+    await q('profile-field-orgemail').setValue('o.u@kogas.co.kr')
+    await submit()
+    expect(h.post.mock.calls[1]![1]).toMatchObject({ orgemail: 'o.u@kogas.co.kr' })
+  })
+  it("type 'email' validation also on create; a readonly email field with a bad stored value does not block Save", async () => {
+    registerExtension('profile.fields', [{ key: 'orgemail', labelKey: 'Organization Email', type: 'email' }], 'test')
+    await mountPage('')
+    await q('profile-field-firstname').setValue('A')
+    await q('profile-field-lastname').setValue('B')
+    await q('profile-field-email').setValue('n@x.com')
+    await q('profile-field-orgemail').setValue('bad@')
+    await submit()
+    expect(q('profile-field-orgemail-error').text()).toBe('Email must be valid')
+    expect(h.put).not.toHaveBeenCalled()
+    w.unmount()
+    resetExtensions()
+    registerExtension('profile.fields', [{ key: 'orgemail', labelKey: 'Organization Email', type: 'email', readonly: true }], 'test')
+    await mountPage('a@x.com', { '/profiles': 'rw' }, { orgemail: 'legacy value' })
+    h.post.mockResolvedValue(ok)
+    await submit()
+    expect(h.post).toHaveBeenCalled()
+  })
+  it('fields of a plugin that is not active are neither shown nor saved (review #12)', async () => {
+    registerExtension('profile.fields', [{ key: 'orguser', labelKey: 'Organization User Name', type: 'text' }], 'nis-plugin')
+    registerExtension('profile.fields', [{ key: 'orgemail', labelKey: 'Organization Email', type: 'email' }], 'kogas-plugin')
+    await mountPage('a@x.com', { '/profiles': 'rw' }, { orguser: 'ou1', orgemail: 'bad value' }, ['nis-plugin'])
+    expect(q('profile-field-orguser').exists()).toBe(true)
+    expect(q('profile-field-orgemail').exists()).toBe(false)
+    expect(w.text()).not.toContain('Organization Email')
+    h.post.mockResolvedValue(ok)
+    await submit()
+    const body = h.post.mock.calls[0]![1] as Record<string, unknown>
+    expect(body).toMatchObject({ orguser: 'ou1' })
+    expect('orgemail' in body).toBe(false)
+    w.unmount()
+    await mountPage('a@x.com', { '/profiles': 'rw' }, { orguser: 'ou1' }, [])
+    expect(q('profile-field-orguser').exists()).toBe(false)
+  })
+  it("label: the plugin's own namespace (plugins.<source>.<labelKey>) first, else the core message / plain text", async () => {
+    i18n.global.mergeLocaleMessage('en', { plugins: { 'nis-plugin': { 'Organization User Name': 'Org user (nis)' } } })
+    registerExtension('profile.fields', [{ key: 'orguser', labelKey: 'Organization User Name', type: 'text' }], 'nis-plugin')
+    registerExtension('profile.fields', [{ key: 'other', labelKey: 'Plain label', type: 'text' }], 'other-plugin')
+    await mountPage('a@x.com')
+    const text = q('profile-card-account').text()
+    expect(text).toContain('Org user (nis)')
+    expect(text).toContain('Plain label')
   })
 })
 

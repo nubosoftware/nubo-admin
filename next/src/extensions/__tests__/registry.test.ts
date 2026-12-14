@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getExtensions, registerExtension, resetExtensions } from '@/extensions/registry'
+import { getExtensions, profileFieldSource, registerExtension, resetExtensions } from '@/extensions/registry'
 
 afterEach(() => {
   resetExtensions()
@@ -26,5 +26,14 @@ describe('profile.fields registry', () => {
     registerExtension('profile.fields', core.map((key) => ({ key, labelKey: key, type: 'text' as const })), 'p')
     expect(getExtensions('profile.fields')).toEqual([])
     expect(warn).toHaveBeenCalledTimes(core.length)
+  })
+  it('remembers which source registered each field (for the label namespace)', () => {
+    registerExtension('profile.fields', [{ key: 'a', labelKey: 'A', type: 'text' }], 'p1')
+    registerExtension('profile.fields', [{ key: 'a', labelKey: 'A2', type: 'text' }, { key: 'b', labelKey: 'B', type: 'text' }], 'p2')
+    expect(profileFieldSource('a')).toBe('p1')
+    expect(profileFieldSource('b')).toBe('p2')
+    expect(profileFieldSource('zz')).toBeUndefined()
+    resetExtensions()
+    expect(profileFieldSource('a')).toBeUndefined()
   })
 })
