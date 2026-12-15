@@ -1,6 +1,0 @@
-node_modules
-dist
-!package-lock.json
-# Admin plugins (API v2) are copied here by management; never committed.
-src/plugins/*
-!src/plugins/.gitkeep

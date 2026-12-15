@@ -1,0 +1,7 @@
+{
+  "message-success": "Done",
+  "message-error": "Something went wrong",
+  "message-empty": "Nothing to show",
+  "message-to-login": "Go to sign in",
+  "message-to-dashboard": "Go to the dashboard"
+}
