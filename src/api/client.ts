@@ -2,7 +2,7 @@ import axios, { type AxiosRequestConfig, type AxiosResponseHeaders, type RawAxio
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 
-// Requests go to the origin root ("api/x" -> "/api/x"), not the page path (/html/admin-next/).
+// Requests go to the origin root ("api/x" -> "/api/x"), not the page path (/html/admin/).
 // VITE_API_BASE is a dev-only override (prefixed when set).
 export const http = axios.create()
 

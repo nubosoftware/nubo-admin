@@ -1,6 +1,6 @@
 # Admin console plugin API v2 (`@/plugin-api`)
 
-How a Nubo plugin adds pages to the new admin console (`next/`). Rulings C1–C12 of the M5 plan
+How a Nubo plugin adds pages to the admin console. Rulings C1–C12 of the M5 plan
 (server-dev `docs/superpowers/plans/2026-12-13-admin-ui-m5-plugins.md`).
 
 ## Folder layout
@@ -15,7 +15,7 @@ admin-next/                    # any name; declared in the plugin's staticFolder
   pages/MyPage.vue             # pages, composables, locales: anything, inside this folder
 ```
 
-Management copies the folder's contents to `next/src/plugins/<pluginId>/` (`pluginId` = the management plugin id) and
+Management copies the folder's contents to `src/plugins/<pluginId>/` of nubo-admin (`pluginId` = the management plugin id) and
 rebuilds the console. A folder without the manifest (or `apiVersion < 2`) is an API v1 folder: it goes to the old
 admin only and the Plugins page shows "Needs migration". `src/plugins/*` is git-ignored.
 

@@ -9,6 +9,8 @@ export default tseslint.config(
     ignores: [
       'dist',
       'node_modules',
+      // leftover of the pre-M6 layout on an upgraded tree (not tracked)
+      'next/**',
       'src/components/ui/**',
       'public/customization/**',
       // Installed plugins are linted by `npm run check:plugin -- <id>` (which sets NUBO_LINT_PLUGINS=1), not by

@@ -4,3 +4,12 @@ dist
 # Admin plugins (API v2) are copied here by management; never committed.
 src/plugins/*
 !src/plugins/.gitkeep
+# A tree upgraded from the old layout may still have next/ (management excludes it until the next release)
+/next/
+.DS_Store
+.env.local
+.env.*.local
+*.log
+tmp/
+.idea
+.vscode
