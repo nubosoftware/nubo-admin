@@ -159,8 +159,8 @@ describe('Profiles tab', () => {
     expect(qa('app-profiles-row')).toHaveLength(1)
     await pickAnn()
     await click('addprofiles-assign')
-    // The picker closes first; the install confirmation is then the only dialog (no stacked overlays).
-    expect(q('addprofiles-dialog')).toBeNull()
+    // The install confirmation opens over the picker (stacked kit dialog); the picker stays until a choice is made.
+    expect(q('addprofiles-dialog')).not.toBeNull()
     expect(q('action-dialog')!.textContent).toContain('selected profiles')
     expect(h.installAppToProfiles).not.toHaveBeenCalled()
     await click('action-dialog-install')
@@ -169,21 +169,32 @@ describe('Profiles tab', () => {
     expect(q('addprofiles-dialog')).toBeNull() // picker closed after the call
   })
 
-  it('Cancel assigns nothing and the picker can be reopened; Add to Appstore sends appStoreOnly', async () => {
+  it('Cancel returns to the picker with its cross-page selection; Add to Appstore sends appStoreOnly', async () => {
     h.installAppToProfiles.mockResolvedValue({ status: 1 })
+    h.listProfiles.mockImplementation(async (p: { offset?: number }) => {
+      const second = Number(p?.offset ?? 0) > 0
+      return second
+        ? { status: 1, profiles: [{ email: 'cid@nubo0.com', firstName: 'Cid', lastName: 'Zed' }], totalItems: 6 }
+        : { status: 1, profiles: Array.from({ length: 5 }, (_, i) => ({ email: `p${i}@nubo0.com`, firstName: 'P', lastName: String(i) })), totalItems: 6 }
+    })
     await toProfiles()
-    await pickAnn()
+    await click('app-assign-profiles')
+    ;(qa('addprofiles-table-select')[0] as HTMLElement).click() // p0 on page 1
+    await flushPromises()
+    await click('addprofiles-table-next')
+    expect(qa('addprofiles-table-row')[0]!.textContent).toContain('cid@nubo0.com')
+    ;(qa('addprofiles-table-select')[0] as HTMLElement).click() // cid on page 2
+    await flushPromises()
     await click('addprofiles-assign')
     await click('action-dialog-cancel')
     expect(h.installAppToProfiles).not.toHaveBeenCalled()
-    expect(q('addprofiles-dialog')).toBeNull()
     expect(q('action-dialog')).toBeNull()
-    await pickAnn()
-    expect(q('addprofiles-dialog')).not.toBeNull()
+    expect(q('addprofiles-dialog')).not.toBeNull() // back in the picker
     expect((q('addprofiles-assign') as HTMLButtonElement).disabled).toBe(false)
     await click('addprofiles-assign')
     await click('action-dialog-store')
-    expect(h.installAppToProfiles).toHaveBeenCalledWith('com.a', ['ann@nubo0.com'], true)
+    expect(h.installAppToProfiles).toHaveBeenCalledWith('com.a', ['p0@nubo0.com', 'cid@nubo0.com'], true)
+    expect(q('addprofiles-dialog')).toBeNull()
   })
 
   it('install failure shows Error', async () => {
@@ -231,10 +242,26 @@ describe('Groups tab', () => {
     await click('app-add-groups')
     qa('app-addgroups-table-row')[1]!.click()
     await flushPromises()
-    expect(q('app-addgroups-dialog')).toBeNull() // the list closes before the confirmation opens
+    expect(q('app-addgroups-dialog')).not.toBeNull() // the confirmation opens over the list
     expect(q('action-dialog')!.textContent).toContain('selected group AD1')
     await click('action-dialog-install')
     expect(h.installAppToGroup).toHaveBeenCalledWith('com.a', 'AD1', 'corp', false)
+    expect(q('app-addgroups-dialog')).toBeNull()
+  })
+
+  it('Cancel on the group install confirmation returns to the Add Groups list', async () => {
+    await toGroups()
+    await click('app-add-groups')
+    qa('app-addgroups-table-row')[0]!.click()
+    await flushPromises()
+    await click('action-dialog-cancel')
+    expect(h.installAppToGroup).not.toHaveBeenCalled()
+    expect(q('action-dialog')).toBeNull()
+    expect(q('app-addgroups-dialog')).not.toBeNull()
+    qa('app-addgroups-table-row')[1]!.click()
+    await flushPromises()
+    await click('action-dialog-store')
+    expect(h.installAppToGroup).toHaveBeenCalledWith('com.a', 'AD1', 'corp', true)
     expect(q('app-addgroups-dialog')).toBeNull()
   })
 
