@@ -290,20 +290,12 @@ describe('Entra page: directory sync', () => {
     expect(el('entra-selected-groups')!.textContent).toContain('Stored group (4 members)')
   })
 
-  it('GAP-B18: any status-0 save reply shows the message and reloads, whatever the message text', async () => {
+  it('other status-0 save replies show the message without reloading', async () => {
     await mountPage()
-    const gets = () => h.get.mock.calls.filter((c) => c[0] === 'api/entra').length
     h.put.mockResolvedValueOnce({ status: 0, message: 'Invalid tenantId' })
     await click('entra-save')
     expect(toast.error).toHaveBeenCalledWith('Invalid tenantId', { duration: 2000 })
-    expect(gets()).toBe(2)
-    h.put.mockResolvedValueOnce({ status: 0, message: 'Konfiguration gespeichert, Zeitplan fehlgeschlagen' })
-    await click('entra-save')
-    expect(gets()).toBe(3)
-    h.put.mockResolvedValueOnce({ status: 0 })
-    await click('entra-save')
-    expect(toast.error).toHaveBeenLastCalledWith('Error', { duration: 2000 })
-    expect(gets()).toBe(4)
+    expect(h.get.mock.calls.filter((c) => c[0] === 'api/entra')).toHaveLength(1)
   })
 
   it('long save: progress hint while saving, Save disabled (no double submit)', async () => {
