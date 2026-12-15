@@ -19,7 +19,11 @@ describe('validation', () => {
   it.each(['abc-12:X', 'A1'])('uid valid %s', (v) => {
     expect(uidSchema.safeParse(v).success).toBe(true)
   })
-  it.each(['a b', 'a_b', 'a@b', ''])('uid invalid %j', (v) => {
+  it.each(['a b', 'a_b', 'a@b'])('uid invalid %j', (v) => {
     expect(msg(uidSchema.safeParse(v))).toBe('Invalid ID')
+  })
+  it('empty email / uid: "Field is required" before the format message (GAP-A10)', () => {
+    expect(msg(emailSchema.safeParse(''))).toBe('Field is required')
+    expect(msg(uidSchema.safeParse(''))).toBe('Field is required')
   })
 })

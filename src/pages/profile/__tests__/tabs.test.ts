@@ -268,6 +268,22 @@ describe('Devices tab', () => {
     expect(toast.success).toHaveBeenCalledWith('Added', expect.anything())
     expect(document.body.querySelector('[data-test="devices-add-uid"]')).toBeNull()
   })
+  it('add device: empty unique id says "Field is required"; Cancel (devices-add-cancel) closes', async () => {
+    await mountPage()
+    await openTab('devices')
+    await q('devices-add').trigger('click')
+    await flushPromises()
+    ;(document.body.querySelector('[data-test="devices-add-save"]') as HTMLElement).click()
+    await new Promise((r) => setTimeout(r, 30))
+    await flushPromises()
+    expect(h.put).not.toHaveBeenCalled()
+    expect(document.body.textContent).toContain('Field is required')
+    expect(document.body.textContent).not.toContain('Invalid ID')
+    ;(document.body.querySelector('[data-test="devices-add-cancel"]') as HTMLElement).click()
+    await new Promise((r) => setTimeout(r, 30))
+    await flushPromises()
+    expect(document.body.querySelector('[data-test="devices-add-uid"]')).toBeNull()
+  })
 })
 
 describe('Groups tab', () => {

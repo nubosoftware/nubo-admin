@@ -78,6 +78,7 @@ function onOpen(o: boolean) {
           <Button
             type="button"
             variant="outline"
+            data-test="devices-add-cancel"
             @click="onOpen(false)"
           >
             {{ t('Cancel') }}

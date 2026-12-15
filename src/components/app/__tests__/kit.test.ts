@@ -72,6 +72,18 @@ describe('useConfirm', () => {
     w.unmount()
   })
 
+  it('has the confirm-dialog / confirm-ok / confirm-cancel hooks (GAP-A18/B5)', async () => {
+    const w = mountDialog()
+    const p = useConfirm()({ title: 'Delete?', confirmText: 'Yes' })
+    await nextTick()
+    expect(q('[data-test="confirm-dialog"]')?.textContent).toContain('Delete?')
+    expect(q('[data-test="confirm-cancel"]')?.textContent?.trim()).toBe('Cancel')
+    expect(q('[data-test="confirm-ok"]')?.textContent?.trim()).toBe('Yes')
+    q('[data-test="confirm-ok"]')!.click()
+    await expect(p).resolves.toBe(true)
+    w.unmount()
+  })
+
   it('resolves false on Escape', async () => {
     const w = mountDialog()
     const p = useConfirm()({ title: 'Delete?' })
