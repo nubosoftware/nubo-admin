@@ -41,7 +41,9 @@ function onOpenChange(open: boolean) {
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogCancel data-test="confirm-cancel">{{ t('Cancel') }}</AlertDialogCancel>
+        <AlertDialogCancel data-test="confirm-cancel">
+          {{ t('Cancel') }}
+        </AlertDialogCancel>
         <AlertDialogAction
           data-test="confirm-ok"
           :class="cn(confirmState.options.destructive && buttonVariants({ variant: 'destructive' }))"
