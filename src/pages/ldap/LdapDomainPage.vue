@@ -177,6 +177,8 @@ watch(
   { immediate: true },
 )
 
+// Under Automatic the Port field shows empty with an "Automatic" placeholder, not the last number (GAP-B20); the
+// stored form.port is still what is sent.
 const portLocked = computed(() => form.type === 'auto')
 function onType(e: Event) {
   const v = (e.target as HTMLSelectElement).value as LdapConnectionType
@@ -363,11 +365,13 @@ const title = computed(() => (createMode.value ? t('Add LDAP Domain') : `${t('LD
               <Label for="ldap-domain-port">{{ t('Port') }}</Label>
               <Input
                 id="ldap-domain-port"
-                v-model="form.port"
+                :model-value="portLocked ? '' : form.port"
                 inputmode="numeric"
+                :placeholder="portLocked ? t('Automatic') : undefined"
                 :disabled="portLocked"
                 :aria-invalid="shown('port') ? true : undefined"
                 data-test="ldap-domain-port"
+                @update:model-value="(v) => { if (!portLocked) form.port = String(v) }"
               />
               <p
                 v-if="shown('port')"

@@ -77,6 +77,24 @@ describe('permissions helpers', () => {
   it('empty form gives empty permissions', () => {
     expect(fromForm(toForm({}))).toEqual({})
   })
+  it('GAP-A26: @/ and / with a value other than rw are kept exactly as loaded', () => {
+    const p = { '@/': 'r', '/profiles': 'rw' }
+    const f = toForm(p)
+    expect(f.siteAdmin).toBe(false)
+    expect(f.other).toEqual({ '@/': 'r' })
+    expect(fromForm(f)).toEqual(p)
+    const d = toForm({ '/': 'r', '@/': 'ri' })
+    expect(d.domainAdmin).toBe(false)
+    expect(fromForm(d)).toEqual({ '/': 'r', '@/': 'ri' })
+    // rw stays a flag, never duplicated into other
+    expect(toForm({ '@/': 'rw' }).other).toEqual({})
+    expect(toForm({ '/': 'rw' }).other).toEqual({})
+  })
+  it('GAP-A30: a loaded /reports value other than r is kept', () => {
+    const f = toForm({ '/reports': 'rw' })
+    expect(f.modules.reports).toBe('rw')
+    expect(fromForm(f)).toEqual({ '/reports': 'rw' })
+  })
 })
 
 describe('AdminsPage', () => {
@@ -185,6 +203,19 @@ describe('AdminPage', () => {
       permissions: JSON.stringify({ '/profiles': 'r', '/groups': 'rw', '/appbuilder/review': 'rw' }),
     })
     expect(h.success).toHaveBeenCalledWith('Saved', expect.anything())
+    w.unmount()
+  })
+
+  it('GAP-A26: saving an admin with "@/":"r" re-sends it unchanged', async () => {
+    load({ '@/': 'r', '/reports': 'rw', '/profiles': 'r' })
+    h.put.mockResolvedValue(ok())
+    h.route.params = { email: 'a@nubo0.com' }
+    const w = mountPage(AdminPage, setup())
+    await flushPromises()
+    expect(w.find('[data-test="admin-module-profiles"]').attributes('data-state')).toBe('checked')
+    await w.find('[data-test="admin-save"]').trigger('click')
+    await flushPromises()
+    expect(JSON.parse(h.put.mock.calls[0]![1].permissions)).toEqual({ '@/': 'r', '/reports': 'rw', '/profiles': 'r' })
     w.unmount()
   })
 

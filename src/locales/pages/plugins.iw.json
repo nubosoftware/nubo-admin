@@ -23,7 +23,7 @@
   "Upload New Plugin": "העלאת תוסף חדש",
   "Upload Plugin Update": "העלאת עדכון לתוסף",
   "Plugin Package": "חבילת תוסף (‎.tgz)",
-  "plugin-upload-new-help": "העלו חבילת תוסף. תוסף חדש מותקן במצב לא פעיל: הפעילו אותו כדי להתחיל.",
+  "plugin-upload-new-help": "העלו חבילת תוסף. תוסף חדש מותקן במצב פעיל: הוא מתחיל לפעול מיד בסיום ההעלאה.",
   "plugin-upload-update-help": "העלו גרסה חדשה של {id}. לחבילה חייב להיות אותו מזהה תוסף.",
   "Installing the plugin...": "מתקין את התוסף...",
   "The plugin was installed successfully": "התוסף הותקן בהצלחה",

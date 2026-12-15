@@ -245,6 +245,9 @@ describe('PluginsPage', () => {
     await mountPage()
     await q('plugins-upload').trigger('click')
     await flushPromises()
+    // GAP-C2: the help text says a new plugin is installed active
+    expect(body('plugin-upload-help')!.textContent).toContain('A new plugin is installed active')
+    expect(body('plugin-upload-help')!.textContent).not.toContain('inactive')
     const input = body('plugin-upload-file-input') as HTMLInputElement
     const file = new File(['x'], 'p.tgz')
     Object.defineProperty(input, 'files', { value: [file] })

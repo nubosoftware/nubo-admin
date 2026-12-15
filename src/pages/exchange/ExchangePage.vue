@@ -133,7 +133,8 @@ async function save() {
         port: port.value.trim(),
         sslType: ssl.value ? '1' : '0',
         groupFilterMode: mode.value,
-        groupFilterGroups: mode.value === 'all' ? [] : [...groups.value],
+        // "All users" keeps the hidden group list on the server, as the old page did (P9, GAP-B22).
+        groupFilterGroups: [...groups.value],
       })
       if (d.status == 1) {
         configured.value = true

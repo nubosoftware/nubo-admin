@@ -34,8 +34,6 @@ const session = useSessionStore()
 const TOAST = { duration: 2000 }
 const formId = `entra-form-${useId()}`
 const domainFormId = `entra-domain-form-${useId()}`
-// Status 0 from PUT when the config was stored but the cron could not be registered (ruling §1.8-1).
-const CRON_FAILED = 'Config saved, but scheduling the sync job failed'
 
 const loading = ref(true)
 const loadError = ref('')
@@ -224,8 +222,9 @@ async function save() {
       toast.success(t('Saved'), TOAST)
     } else {
       toast.error(messageOr(r.message, t('Error')), TOAST)
-      // The config was stored even though the reply is status 0: show what the server now has.
-      if (messageOr(r.message, '').startsWith(CRON_FAILED)) await load()
+      // A status-0 reply may still mean the config was stored (cron registration failed, ruling §1.8-1). Reload on
+      // every status 0 so the form shows what the server now has, without keying on the English message (GAP-B18).
+      await load()
     }
   } catch (e) {
     toast.error(errText(e, t('Error')), TOAST)

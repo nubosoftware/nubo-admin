@@ -11,6 +11,7 @@ import DataTableToolbar from '@/components/app/DataTableToolbar.vue'
 import PageHeader from '@/components/app/PageHeader.vue'
 import { deleteGroup, groupParam, listGroups, type GroupRef } from '@/api/groups'
 import { useConfirm } from '@/composables/useConfirm'
+import { isHttpError } from '@/lib/httpError'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import { usePageContext } from '@/composables/usePageContext'
@@ -86,8 +87,9 @@ async function remove(g: GroupRef) {
       toast.success(t('Group removed'), { duration: 2000 })
       await load()
     } else toast.error(t('Error'), { duration: 2000 })
-  } catch {
-    /* network errors are surfaced by the shared client */
+  } catch (e) {
+    // No-response failures raise the shared network dialog; HTTP 403/500 get "Error" like GroupPage (GAP-A21).
+    if (isHttpError(e)) toast.error(t('Error'), { duration: 2000 })
   }
 }
 </script>

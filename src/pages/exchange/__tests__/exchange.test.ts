@@ -148,14 +148,14 @@ describe('ExchangePage', () => {
     expect(h.post.mock.calls[0]![1]).toMatchObject({ groupFilterMode: 'exclude', groupFilterGroups: [] })
   })
 
-  it('mode "all" hides the group picker and sends no groups', async () => {
+  it('mode "all" hides the group picker and keeps the hidden group list (P9, GAP-B22)', async () => {
     const w = mountPage()
     await flushPromises()
     await q(w, 'exchange-mode-all').setValue(true)
     expect(q(w, 'exchange-groups-root').exists()).toBe(false)
     h.post.mockResolvedValueOnce({ status: 1 })
     await save(w)
-    expect(h.post.mock.calls[0]![1]).toMatchObject({ groupFilterMode: 'all', groupFilterGroups: [] })
+    expect(h.post.mock.calls[0]![1]).toMatchObject({ groupFilterMode: 'all', groupFilterGroups: ['Sales#corp.local', 'Gone#old.local'] })
   })
 
   it('server required, port numeric', async () => {

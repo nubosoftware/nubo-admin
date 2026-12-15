@@ -106,9 +106,9 @@ usePageContext('syslog', () => {
 function setFilter(p: Partial<Pick<LogsPageData, 'logLevel' | 'comp' | 'serverName'>>) {
   patch({ ...p, ...firstPage() })
 }
-// Any length is searched (old page), debounced.
+// Server search fires for an empty box or 2+ characters, never for one (old page; GAP-B23), debounced.
 const text = ref(ps.value.search)
-useDebouncedSearch(text, (q) => { if (q !== ps.value.search) patch({ search: q, ...firstPage() }) }, { minLength: 1 })
+useDebouncedSearch(text, (q) => { if (q !== ps.value.search) patch({ search: q, ...firstPage() }) }, { minLength: 2 })
 
 // A restored page past the end goes to the last page once the total is known.
 watch(
