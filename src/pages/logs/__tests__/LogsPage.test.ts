@@ -242,6 +242,23 @@ describe('Events', () => {
     expect(lastBody(queryEvents)).toMatchObject({ email: ['u@nubo0.com'], eventtype: [46], category: ['SECURITY_INCIDENTS'] })
   })
 
+  it('the events pager has first/last page buttons (GAP-B24)', async () => {
+    await mountPage()
+    expect($('[data-test="logs-events-first"]')).not.toBeNull()
+    await click('[data-test="logs-events-last"]')
+    expect(lastBody(queryEvents).offset).toBeGreaterThan(0)
+    await click('[data-test="logs-events-first"]')
+    expect(lastBody(queryEvents).offset).toBe(0)
+  })
+
+  it('an invalid custom range shows no "No events found" text (GAP-B25)', async () => {
+    const page = await mountPage()
+    rangeSel(page).vm.$emit('update:modelValue', { preset: 'custom', from: '2026-12-05', to: '2026-12-01' })
+    await settle()
+    expect($('[data-test="logs-events-row"]')).toBeNull()
+    expect(document.body.textContent).not.toContain('No events found for the selected criteria')
+  })
+
   it('range change → page 1, new bounds; a custom range sends start … end of day', async () => {
     const page = await mountPage()
     await click('[data-test="logs-events-next"]')

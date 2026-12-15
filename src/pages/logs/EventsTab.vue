@@ -91,6 +91,10 @@ const query = useQuery({
   },
 })
 
+// An invalid custom range (start after end) sends nothing; the range picker shows its error, so the table says nothing
+// (GAP-B25: not "No events found…" under the error).
+const rangeInvalid = computed(() => !eventsQuery(ps.value))
+
 // Errors of the current key only (a replaced key never reports): an in-tab line with Retry, and one toast per failure.
 const errorText = computed(() => {
   const e = query.error.value
@@ -247,7 +251,8 @@ function exportEvent(r: EventRow) {
         :page-size-options="EVENTS_SIZES"
         :row-key="rowKey"
         :state="state"
-        :empty-text="errorText ? '' : t('No events found for the selected criteria')"
+        :empty-text="errorText || rangeInvalid ? '' : t('No events found for the selected criteria')"
+        first-last
         data-test="logs-events"
         @update:state="onState"
       >
