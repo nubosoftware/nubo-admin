@@ -65,6 +65,9 @@ const table = useVueTable<T>({
   get data() { return props.data },
   get columns() { return props.columns },
   getRowId: (row) => props.rowKey(row),
+  // the first click sorts ascending on every column, as the old admin's tables (TanStack's default sorts number
+  // columns descending first); a column may still set its own sortDescFirst
+  sortDescFirst: false,
   get manualPagination() { return server.value },
   get manualSorting() { return server.value },
   get manualFiltering() { return server.value },

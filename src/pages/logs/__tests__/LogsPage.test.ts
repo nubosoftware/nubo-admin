@@ -532,10 +532,12 @@ describe('Files', () => {
       expect.stringContaining('a/first.log'),
     ])
     expect($('[data-test="logs-files-row"]')!.textContent).toContain('2 KB')
-    await click('[data-test="logs-files-sort-size"]')
+    // first click: ascending (old admin parity), smallest first
     await click('[data-test="logs-files-sort-size"]')
     const order = $$('[data-test="logs-files-row"]').map((r) => r.textContent)
     expect(order[0]).toContain('a/first.log')
+    await click('[data-test="logs-files-sort-size"]')
+    expect($('[data-test="logs-files-row"]')!.textContent).toContain('b/second.log')
     expect(saved().fileOptions.sortBy).toEqual(['size'])
   })
 

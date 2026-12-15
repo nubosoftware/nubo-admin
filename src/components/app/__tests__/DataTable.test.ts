@@ -37,6 +37,20 @@ describe('DataTable', () => {
     expect(names(w)).toEqual(['Cohen', 'Barak', 'Adler'])
   })
 
+  it('a number column sorts ascending on the first click, like a text column (old admin parity)', async () => {
+    interface F { path: string; size: number }
+    const files: F[] = [{ path: 'nubo1.log', size: 104857735 }, { path: 'error.log', size: 0 }, { path: 'nubo.log', size: 56801712 }]
+    const w = mount(DataTable, {
+      props: { columns: [{ accessorKey: 'path', header: 'File' }, { accessorKey: 'size', header: 'Size' }], data: files, rowKey: (r: F) => r.path, dataTest: 'f', mode: 'client' } as never,
+      global: { plugins: [i18n] },
+    })
+    const first = () => w.findAll('[data-test="f-row"]').map((r) => r.findAll('td')[0]!.text())
+    await w.find('[data-test="f-sort-size"]').trigger('click')
+    expect(first()).toEqual(['error.log', 'nubo.log', 'nubo1.log'])
+    await w.find('[data-test="f-sort-size"]').trigger('click')
+    expect(first()).toEqual(['nubo1.log', 'nubo.log', 'error.log'])
+  })
+
   it('client mode filters and pages', async () => {
     const w = mnt({ mode: 'client', state: { pageIndex: 0, pageSize: 10, sorting: [], globalFilter: 'bar' } })
     expect(names(w)).toEqual(['Barak'])

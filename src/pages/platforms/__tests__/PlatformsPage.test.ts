@@ -91,11 +91,11 @@ describe('PlatformsPage', () => {
 
   it('sorts memory on the raw number, not the formatted string', async () => {
     await mountPage()
-    await q('platforms-table-sort-memAvailable').trigger('click') // numeric columns sort descending first
-    // 10 gb, 9 gb, 1 kb; as strings "9.0 gb" would sort before "10.0 gb" in descending order
-    expect(ids()).toEqual(['2', '1', '3'])
-    await q('platforms-table-sort-memAvailable').trigger('click')
+    await q('platforms-table-sort-memAvailable').trigger('click') // every column sorts ascending first (old admin parity)
+    // 1 kb, 9 gb, 10 gb; as strings "10.0 gb" would sort before "9.0 gb"
     expect(ids()).toEqual(['3', '1', '2'])
+    await q('platforms-table-sort-memAvailable').trigger('click')
+    expect(ids()).toEqual(['2', '1', '3'])
   })
 
   it('polls every 5 s and one loop survives leaving and returning (single loop)', async () => {
@@ -352,10 +352,10 @@ describe('PlatformsPage', () => {
   it('sorts Up Time by duration with unknown start times last', async () => {
     list = [row(1, 'running', 1, { startTime: Date.now() - 1000 }), row(2, 'running', 1, { startTime: undefined }), row(3, 'running', 1, { startTime: Date.now() - 500000 })]
     await mountPage()
-    await q('platforms-table-sort-uptime').trigger('click') // numeric: descending first = longest running first
-    expect(ids()).toEqual(['3', '1', '2'])
-    await q('platforms-table-sort-uptime').trigger('click')
+    await q('platforms-table-sort-uptime').trigger('click') // ascending first = shortest running first (old admin parity)
     expect(ids()).toEqual(['1', '3', '2'])
+    await q('platforms-table-sort-uptime').trigger('click')
+    expect(ids()).toEqual(['3', '1', '2'])
   })
 
   it('in-progress polls do not count toward the failure cap; the overall 30 min limit ends them', async () => {
