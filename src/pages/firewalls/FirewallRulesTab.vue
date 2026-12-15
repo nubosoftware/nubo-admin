@@ -50,7 +50,7 @@ const columns = computed<ColumnDef<FirewallRule>[]>(() => [
         <Button
           variant="ghost"
           size="icon"
-          data-test="firewall-rule-edit"
+          :data-test="`firewall-rule-edit-${row.rule_id}`"
           :aria-label="t('Edit rule')"
           @click="emit('edit', row)"
         >
@@ -59,7 +59,7 @@ const columns = computed<ColumnDef<FirewallRule>[]>(() => [
         <Button
           variant="ghost"
           size="icon"
-          data-test="firewall-rule-delete"
+          :data-test="`firewall-rule-delete-${row.rule_id}`"
           :aria-label="t('Remove rule')"
           @click="emit('remove', row)"
         >

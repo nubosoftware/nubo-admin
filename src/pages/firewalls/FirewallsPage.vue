@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watchEffect } from 'vue'
+import { computed, ref, watch, watchEffect } from 'vue'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { Plus, ShieldCheck, Trash2 } from 'lucide-vue-next'
 import { toast } from 'vue-sonner'
@@ -55,9 +55,14 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(() => {
-  if (session.isEnterprise) load()
-})
+// The enterprise flag may arrive after the page mounted (session refresh): load as soon as it turns true.
+watch(
+  () => session.isEnterprise,
+  (enterprise) => {
+    if (enterprise) void load()
+  },
+  { immediate: true },
+)
 
 function openAdd() {
   newName.value = ''
@@ -170,7 +175,7 @@ async function remove(f: FirewallListItem) {
         <Button
           variant="ghost"
           size="icon"
-          data-test="firewalls-delete"
+          :data-test="`firewalls-delete-${row.firewall_id}`"
           :aria-label="t('Remove Firewall')"
           @click.stop="remove(row)"
         >
@@ -210,6 +215,7 @@ async function remove(f: FirewallListItem) {
             <Button
               type="button"
               variant="outline"
+              data-test="firewalls-add-cancel"
               @click="addOpen = false"
             >
               {{ t('Cancel') }}

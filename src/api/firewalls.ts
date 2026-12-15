@@ -38,9 +38,12 @@ export const getFirewall = (id: string | number) => api.get<FirewallDetails>(`ap
 export const renameFirewall = (id: string | number, firewall_name: string) =>
   api.post<StatusReply>(`api/firewall/${enc(String(id))}`, { firewall_name })
 
+/** A rule without a `rule_id` (undefined, null or '') is new: PUT creates it, and the page says "Added". */
+export const isNewRule = (rule: FirewallRule) => rule.rule_id === undefined || rule.rule_id === null || rule.rule_id === ''
+
 /** PUT creates, POST (with `rule_id`) updates. `dport` is the already-normalised port string ("0" = all). */
 export const saveRule = (id: string | number, rule: FirewallRule) =>
-  rule.rule_id === undefined || rule.rule_id === null || rule.rule_id === ''
+  isNewRule(rule)
     ? api.put<StatusReply>(`api/firewall/${enc(String(id))}/rule`, rule)
     : api.post<StatusReply>(`api/firewall/${enc(String(id))}/rule`, rule)
 

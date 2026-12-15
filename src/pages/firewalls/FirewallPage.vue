@@ -15,6 +15,7 @@ import {
   addFirewallUser,
   deleteRule,
   getFirewall,
+  isNewRule,
   removeFirewallGroup,
   removeFirewallUser,
   renameFirewall,
@@ -126,14 +127,19 @@ function retry() {
   polling.start()
 }
 
+// The enterprise flag may arrive after the page mounted (session refresh): load as soon as it turns true.
 watch(
-  id,
-  () => {
-    fw.value = { status: 1 }
-    loaded.value = false
-    failure.value = null
-    nameInput.value = ''
-    if (session.isEnterprise && id.value) polling.start()
+  [id, () => session.isEnterprise],
+  ([nid, enterprise], old) => {
+    const idChanged = !old || old[0] !== nid
+    if (idChanged) {
+      fw.value = { status: 1 }
+      loaded.value = false
+      failure.value = null
+      nameInput.value = ''
+    }
+    if (!enterprise || !nid) polling.stop()
+    else if (idChanged || !polling.running.value) polling.start()
   },
   { immediate: true },
 )
@@ -172,7 +178,7 @@ function openRule(rule: FirewallRule | null) {
   editing.value = rule
   ruleOpen.value = true
 }
-const onSaveRule = (rule: FirewallRule) => mutate(() => saveRule(id.value, rule), rule.rule_id === undefined ? 'Added' : 'Updated')
+const onSaveRule = (rule: FirewallRule) => mutate(() => saveRule(id.value, rule), isNewRule(rule) ? 'Added' : 'Updated')
 const onRemoveRule = (r: FirewallRule) => mutate(() => deleteRule(id.value, r.rule_id as number | string), 'Removed')
 const onRemoveUser = (email: string) => mutate(() => removeFirewallUser(id.value, email), 'Removed')
 const onRemoveGroup = (g: { groupname: string; addomain?: string }) =>

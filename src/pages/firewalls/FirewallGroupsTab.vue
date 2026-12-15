@@ -79,7 +79,7 @@ async function pick(g: GroupRef) {
         <Button
           variant="ghost"
           size="icon"
-          data-test="firewall-group-delete"
+          :data-test="`firewall-group-delete-${row.groupname}|${row.addomain ?? ''}`"
           :aria-label="t('Remove')"
           @click="emit('remove', row)"
         >
