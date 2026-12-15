@@ -449,18 +449,31 @@ describe('Syslog', () => {
     expect(lastBody(querySyslog)).toMatchObject({ comp: 'old-comp', serverName: 'old-srv' })
   })
 
-  it('search sends any length (one character too), resetting the page', async () => {
+  it('GAP-B23: search fires at 2+ characters or empty (not at one), resetting the page', async () => {
     vi.useFakeTimers()
     querySyslog.mockResolvedValue({ status: 1, logs: [], count: 40 })
     await openSyslog()
     await click('[data-test="logs-syslog-next"]')
+    const n = querySyslog.mock.calls.length
     const input = $('[data-test="logs-syslog-search"]') as HTMLInputElement
     input.value = 'x'
     input.dispatchEvent(new Event('input'))
     await flushPromises()
+    vi.advanceTimersByTime(600)
+    await settle()
+    expect(querySyslog.mock.calls.length).toBe(n)
+    input.value = 'xy'
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
     vi.advanceTimersByTime(300)
     await settle()
-    expect(lastBody(querySyslog)).toMatchObject({ search: 'x', offset: 0 })
+    expect(lastBody(querySyslog)).toMatchObject({ search: 'xy', offset: 0 })
+    input.value = ''
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+    vi.advanceTimersByTime(300)
+    await settle()
+    expect(lastBody(querySyslog)).toMatchObject({ search: '', offset: 0 })
   })
 
   it('a restored page past the last page is clamped', async () => {
