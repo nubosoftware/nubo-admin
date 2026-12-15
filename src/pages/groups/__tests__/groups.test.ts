@@ -129,6 +129,25 @@ describe('GroupsPage', () => {
     w.unmount()
   })
 
+  it('GAP-A21: delete failing with HTTP 403 or 500 toasts Error, no network error toast', async () => {
+    const w = mountPage(GroupsPage, setup())
+    await flushPromises()
+    h.confirm.mockResolvedValue(true)
+    for (const status of [403, 500]) {
+      h.error.mockReset()
+      h.del.mockRejectedValue(new AxiosError('x', String(status), undefined, undefined, { status } as never))
+      await w.findAll('[data-test="groups-delete"]')[0]!.trigger('click')
+      await flushPromises()
+      expect(h.error).toHaveBeenCalledWith('Error', expect.anything())
+    }
+    h.error.mockReset()
+    h.del.mockRejectedValue(new AxiosError('Network Error'))
+    await w.findAll('[data-test="groups-delete"]')[0]!.trigger('click')
+    await flushPromises()
+    expect(h.error).not.toHaveBeenCalled()
+    w.unmount()
+  })
+
   it('search matches raw name/domain', async () => {
     const w = mountPage(GroupsPage, setup())
     await flushPromises()
@@ -229,6 +248,16 @@ describe('GroupPage', () => {
     body('addprofiles-assign')!.click()
     await flushPromises()
     expect(h.error).toHaveBeenCalledWith('Error - boom', expect.anything())
+    // GAP-A24: empty or object messages give plain "Error", never "Error - " / "[object Object]"
+    for (const message of [undefined, '', { name: 'x' }]) {
+      h.error.mockReset()
+      h.post.mockImplementation(async (url: string) =>
+        url === 'api/profiles' ? ok({ profiles: people, totalItems: 2 }) : { status: '0', message })
+      // the dialog stays open with the selection after a failed assign
+      body('addprofiles-assign')!.click()
+      await flushPromises()
+      expect(h.error).toHaveBeenCalledWith('Error', expect.anything())
+    }
     w.unmount()
   })
 

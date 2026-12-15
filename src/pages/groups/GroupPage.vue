@@ -22,7 +22,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import { usePageContext } from '@/composables/usePageContext'
-import { isHttpError } from '@/lib/httpError'
+import { isHttpError, withMessage } from '@/lib/httpError'
 import type { TableState } from '@/lib/tableQuery'
 import PickProfilesDialog from '@/components/app/PickProfilesDialog.vue'
 
@@ -144,7 +144,8 @@ watch(
   { immediate: true },
 )
 
-const fail = (message?: string) => toast.error(`${t('Error')} - ${message ?? ''}`, { duration: 2000 })
+// "Error - <message>" only for a non-empty string message, else just "Error" (GAP-A24).
+const fail = (message?: unknown) => toast.error(withMessage(t('Error'), message), { duration: 2000 })
 
 async function assign(emails: string[]) {
   saving.value = true
