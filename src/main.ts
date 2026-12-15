@@ -5,7 +5,7 @@ import { routes } from './router/routes'
 import '@fontsource-variable/inter'
 import './styles/globals.css'
 import App from './App.vue'
-import i18n, { applyPluginMessages, setLocale } from './i18n'
+import i18n, { applyPluginMessages, browserLocale, setLocale } from './i18n'
 import { useSessionStore } from './stores/session'
 import { usePluginsStore } from './stores/plugins'
 import { VueQueryPlugin } from '@tanstack/vue-query'
@@ -36,7 +36,9 @@ async function boot() {
     console.error('admin plugin loader failed', e)
   }
 
-  setLocale(i18n.global.locale.value)
+  // The browser's language when we have messages for it (site customLocales and plugin locales included), else English;
+  // `dir` follows (rtl for iw).
+  setLocale(browserLocale(i18n.global.availableLocales))
   if (session.isAuthenticated && session.adminLoginToken) useLoginWatch().start(session.adminLoginToken)
 
   app.use(router).use(i18n).use(VueQueryPlugin, { queryClient }).mount('#app')

@@ -96,6 +96,37 @@ export function applyPluginMessages(
   for (const locale in messages) target.global.setLocaleMessage(locale, messages[locale]!)
 }
 
+/** Browser language tags that name a locale of ours under another code (`he` = Hebrew = our `iw`). */
+const LOCALE_ALIASES: Record<string, string> = { he: 'iw' }
+
+/**
+ * The locale to start in (old App.vue followed `navigator.languages`, SysAid 13821 GAP-A4): the first browser language
+ * that has a message set, matched exactly, then by its base language (`ko-KR` → `ko`, `he-IL` → `iw`), case-insensitive,
+ * returning our own code; `available` includes site `window.customLocales` and plugin locales. None → `fallback`.
+ */
+export function pickLocale(languages: readonly string[], available: readonly string[], fallback = 'en'): string {
+  const byLower = new Map(available.map((l) => [l.toLowerCase(), l]))
+  const find = (tag: string) => byLower.get(tag) ?? byLower.get(LOCALE_ALIASES[tag] ?? '')
+  for (const raw of languages) {
+    const tag = String(raw ?? '').trim().toLowerCase().replace(/_/g, '-')
+    if (!tag) continue
+    const hit = find(tag) ?? find(tag.split('-')[0]!)
+    if (hit) return hit
+  }
+  return fallback
+}
+
+/** `pickLocale` for this browser; `VITE_I18N_LOCALE` (build-time) still forces a locale when set. */
+export function browserLocale(
+  available: readonly string[] = i18n.global.availableLocales,
+  nav: Pick<Navigator, 'languages' | 'language'> | undefined = typeof navigator === 'undefined' ? undefined : navigator,
+): string {
+  const forced = import.meta.env.VITE_I18N_LOCALE
+  if (forced) return forced
+  const langs = nav?.languages?.length ? nav.languages : nav?.language ? [nav.language] : []
+  return pickLocale(langs, available)
+}
+
 export function setLocale(locale: string) {
   i18n.global.locale.value = locale
   document.documentElement.dir = RTL_LOCALES.includes(locale) ? 'rtl' : 'ltr'
