@@ -369,9 +369,9 @@ const title = computed(() => (createMode.value ? t('Add LDAP Domain') : `${t('LD
                 inputmode="numeric"
                 :placeholder="portLocked ? t('Automatic') : undefined"
                 :disabled="portLocked"
-                @update:model-value="(v) => { if (!portLocked) form.port = String(v) }"
                 :aria-invalid="shown('port') ? true : undefined"
                 data-test="ldap-domain-port"
+                @update:model-value="(v) => { if (!portLocked) form.port = String(v) }"
               />
               <p
                 v-if="shown('port')"
