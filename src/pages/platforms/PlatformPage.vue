@@ -81,7 +81,11 @@ async function load(refill = false) {
   }
   if (my !== gen) return // stale: the platform changed meanwhile
   if (!ok(d)) {
-    if (!loaded.value) notFound.value = true
+    if (!loaded.value) {
+      // Not found on the first load: polling every 10 s cannot bring it back; a new platform id restarts the loop.
+      notFound.value = true
+      poll.stop()
+    }
     return
   }
   details.value = d
@@ -261,6 +265,7 @@ const columns = computed<ColumnDef<PlatformSession>[]>(() => [
       v-else-if="notFound"
       :icon="Server"
       :title="t('Platform not found')"
+      data-test="platform-notfound"
     />
     <template v-else>
       <div
