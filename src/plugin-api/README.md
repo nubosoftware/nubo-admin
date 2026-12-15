@@ -9,15 +9,17 @@ In the plugin package, a folder listed in `staticFoldersPlugins` with `staticFol
 `nubo-admin-plugin.json`:
 
 ```
-admin-next/                    # any name; declared in the plugin's staticFoldersPlugins
+admin/                         # any name; declared in the plugin's staticFoldersPlugins
   nubo-admin-plugin.json       # { "apiVersion": 2 }
   main.ts                      # (or main.js) export default defineAdminPlugin({...})
   pages/MyPage.vue             # pages, composables, locales: anything, inside this folder
 ```
 
 Management copies the folder's contents to `src/plugins/<pluginId>/` of nubo-admin (`pluginId` = the management plugin id) and
-rebuilds the console. A folder without the manifest (or `apiVersion < 2`) is an API v1 folder: it goes to the old
-admin only and the Plugins page shows "Needs migration". `src/plugins/*` is git-ignored.
+rebuilds the console. A folder without the manifest (or `apiVersion < 2`) is an API v1 (Vue 2) folder: it is refused
+(never copied; a previous copy is removed), the Plugins page shows "Needs migration" and management logs
+`plugin <id>: admin pages use the old (Vue 2) admin API; migrate them (apiVersion 2)`. A plugin lists one admin folder;
+an old v1 entry next to a v2 one is ignored. `src/plugins/*` is git-ignored.
 
 ## Descriptor
 
@@ -127,7 +129,7 @@ Icons: import them from `lucide-vue-next` (menu `icon` is a component, not an `m
 ## Checks
 
 ```sh
-cd next
+# in the nubo-admin root
 npm run check:plugin -- <pluginId>   # vue-tsc --noEmit (src/plugins/<id> + plugin-api) + eslint src/plugins/<id>
                                      # + message syntax of locales/coreLocales; exit 0/1
 ```
@@ -137,8 +139,9 @@ from it are `undefined` while `main` loads, so `main` should only build the desc
 cannot load there skips this step with a warning; the browser loader still drops bad messages.
 
 Management runs it before the full build (a failing plugin is removed and marked `buildFailed`). A plugin repo checks
-its v2 folder by copying it to `src/plugins/<id>/` of a scratch `next/` checkout and running the same command: every
-plugin repo has `npm run check-admin-next -- <next/ dir>` (or `NUBO_ADMIN_NEXT_DIR`), run by `prepack`, which also runs
+its admin folder by copying it to `src/plugins/<id>/` of a scratch nubo-admin checkout (`npm ci` at its root) and running
+the same command: every plugin repo has `npm run check-admin -- <nubo-admin dir>` (or `NUBO_ADMIN_DIR`; the old
+`check-admin-next` / `NUBO_ADMIN_NEXT_DIR` still work for one release), run by `prepack`, which also runs
 the folder's own tests with `NUBO_PLUGIN_TESTS=<id> vitest run` (see `nubo-plugin-template`).
 
 A plugin's own tests (`__tests__/`, `*.test.ts`, `*.spec.ts`) never affect the console: they are left out of
