@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import MockAdapter from 'axios-mock-adapter'
 import { http } from '@/api/client'
+import { useSessionStore } from '@/stores/session'
 import * as apps from '@/api/apps'
 import * as appDetails from '@/api/appDetails'
 import * as telephony from '@/api/telephony'
@@ -106,8 +107,37 @@ describe('M2 API modules', () => {
     await telephony.telephonyAction('a/b+c@x', 'i m/ei', 'removeNumber')
     expect(seen.url).toBe('api/telephony/a%2Fb%2Bc%40x/i%20m%2Fei')
   })
-  it('recordingVideoUrl carries the admin token in the query', () => {
-    expect(recordings.recordingVideoUrl('s1', '2026-01-01T10:00:00.000Z', 't k')).toBe('/api/recordings/s1/2026-01-01T10%3A00%3A00.000Z?adminLoginToken=t%20k')
+  it('getRecordingVideoUrl asks with the header (videoUrl=Y), never puts the admin token in a URL', async () => {
+    useSessionStore().adminLoginToken = 'SECRET'
+    mock.reset()
+    let cfg: { url?: string; params?: unknown; headers?: Record<string, unknown> } = {}
+    mock.onGet().reply((c) => {
+      cfg = { url: c.url, params: c.params, headers: c.headers as Record<string, unknown> }
+      return [200, { status: 1, url: '/api/recordingVideo/abc', expiresAt: 1234 }]
+    })
+    const r = await recordings.getRecordingVideoUrl('s1', '2026-01-01T10:00:00.000Z')
+    expect(cfg.url).toBe('api/recordings/s1/2026-01-01T10%3A00%3A00.000Z')
+    expect(cfg.params).toEqual({ videoUrl: 'Y' })
+    expect(cfg.headers?.Authorization).toBe('OAuth SECRET')
+    expect(r).toEqual({ url: '/api/recordingVideo/abc', expiresAt: 1234 })
+    expect(JSON.stringify(r)).not.toContain('SECRET')
+    expect('recordingVideoUrl' in recordings).toBe(false)
+  })
+  it('getRecordingVideoUrl: status 0 or a missing url resolves null', async () => {
+    mock.reset()
+    mock.onGet().replyOnce(200, { status: 0, message: 'no' }).onGet().replyOnce(200, { status: 1 })
+    expect(await recordings.getRecordingVideoUrl('s', 't')).toBeNull()
+    expect(await recordings.getRecordingVideoUrl('s', 't')).toBeNull()
+  })
+  it('getRecordingVideoUrl applies the client base (VITE_API_BASE) to the returned path', async () => {
+    vi.stubEnv('VITE_API_BASE', 'http://dev:8443/')
+    try {
+      mock.reset()
+      mock.onGet().reply(200, { status: 1, url: '/api/recordingVideo/abc', expiresAt: 1 })
+      expect((await recordings.getRecordingVideoUrl('s', 't'))?.url).toBe('http://dev:8443/api/recordingVideo/abc')
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
   it('listApps normalises a missing apps array', async () => {
     mock.reset()

@@ -11,13 +11,12 @@ import DataTableToolbar from '@/components/app/DataTableToolbar.vue'
 import DateRangeSelect from '@/components/app/DateRangeSelect.vue'
 import MediaPlayer from '@/components/app/MediaPlayer.vue'
 import { getLongOperation } from '@/api/longOperations'
-import { downloadRecording, listRecordings, prepareRecording, recordingVideoUrl, type RecordingRow } from '@/api/recordings'
+import { downloadRecording, getRecordingVideoUrl, listRecordings, prepareRecording, type RecordingRow } from '@/api/recordings'
 import { usePolling } from '@/composables/usePolling'
 import { saveBlob } from '@/lib/download'
 import type { DateRange } from '@/lib/dateRanges'
 import { formatDateTime } from '@/lib/format'
 import { toServerQuery, type TableState } from '@/lib/tableQuery'
-import { useSessionStore } from '@/stores/session'
 import { SIZES, fromTableState, legacyId, restoreRange, toTableState, type Opts } from './state'
 
 const options = defineModel<Opts>('options', { required: true })
@@ -26,7 +25,6 @@ const rangeId = defineModel<string>('rangeId', { required: true })
 const from = defineModel<string>('from', { required: true })
 const to = defineModel<string>('to', { required: true })
 const { t } = useI18n()
-const session = useSessionStore()
 const TOAST = { duration: 2000 }
 
 // ---- list -------------------------------------------------------------------------------------------------
@@ -108,7 +106,7 @@ const poll = usePolling(
     }
     if (mine !== attempt) return
     if (status === 50 || status === 2) return
-    if (status === 1) return ready(mine)
+    if (status === 1) return void ready(mine)
     failPrepare(mine)
   },
   { intervalMs: 1000, immediate: false },
@@ -120,9 +118,25 @@ function failPrepare(mine: number) {
   preparing.value = false
   toast.error(t('Error'), TOAST)
 }
-function ready(mine: number) {
+/** Signed, short-lived link for the player (never the admin token in a URL); null when it cannot be had. */
+async function fetchVideoUrl(r: RecordingRow): Promise<string | null> {
+  try {
+    return (await getRecordingVideoUrl(r.session_id, r.start_time))?.url ?? null
+  } catch {
+    return null
+  }
+}
+/** Prepared (status 1): ask for the video link, then open the player. */
+async function ready(mine: number) {
   if (mine !== attempt) return
   poll.stop()
+  const r = current.value
+  const url = r ? await fetchVideoUrl(r) : null
+  if (mine !== attempt) return
+  if (!url) return failPrepare(mine)
+  videoSrc.value = url
+  retried = false
+  resumeAt = 0
   preparing.value = false
   playing.value = true
 }
@@ -142,7 +156,7 @@ async function play(row: RecordingRow) {
     const d = await prepareRecording(row.session_id, row.start_time)
     if (mine !== attempt) return
     const status = Number(d.status)
-    if (status === 1) return ready(mine)
+    if (status === 1) return await ready(mine)
     if (status === 2 && d.notifToken) {
       opToken = d.notifToken
       poll.start()
@@ -154,7 +168,38 @@ async function play(row: RecordingRow) {
   }
 }
 
-const videoUrl = computed(() => (current.value ? recordingVideoUrl(current.value.session_id, current.value.start_time, session.adminLoginToken) : ''))
+// ---- video link expiry ------------------------------------------------------------------------------------
+// The link expires (~1 h). On a media error the player asks for a fresh link once and resumes where it was; if the
+// fresh link fails too, the player's own error state stays ("Video Load Failed"). `playerKey` rebuilds the player.
+const videoSrc = ref('')
+const playerKey = ref(0)
+let retried = false
+let refreshing = false
+let resumeAt = 0
+
+async function onMediaError(e: Event) {
+  const video = e.target
+  if (!(video instanceof HTMLVideoElement) || !video.getAttribute('src')) return // not ours / the player tearing down
+  if (!playing.value || refreshing || retried) return
+  const r = current.value
+  if (!r) return
+  retried = true
+  refreshing = true
+  const mine = attempt
+  const at = video.currentTime || 0
+  const url = await fetchVideoUrl(r)
+  refreshing = false
+  if (mine !== attempt || !playing.value || !url) return
+  resumeAt = at
+  videoSrc.value = url
+  playerKey.value++
+}
+function onMediaLoaded(e: Event) {
+  const video = e.target
+  if (!(video instanceof HTMLVideoElement) || resumeAt <= 0) return
+  video.currentTime = resumeAt
+  resumeAt = 0
+}
 
 async function download() {
   const r = current.value
@@ -170,6 +215,9 @@ async function download() {
 onBeforeUnmount(() => {
   attempt++
   playing.value = false // unmounts <MediaPlayer>, which destroys the player
+})
+watch(playing, (v) => {
+  if (!v) videoSrc.value = ''
 })
 </script>
 
@@ -263,13 +311,20 @@ onBeforeUnmount(() => {
           </DialogDescription>
         </DialogHeader>
         <!-- v-if: closing the dialog unmounts the player, which destroys it. -->
-        <MediaPlayer
-          v-if="playing && current"
-          :src="videoUrl"
-          :start-time="current.start_time"
-          :download-label="t('Download')"
-          @download="download"
-        />
+        <!-- Media events do not bubble: the capture phase sees the player's <video> errors and metadata. -->
+        <div
+          @error.capture="onMediaError"
+          @loadedmetadata.capture="onMediaLoaded"
+        >
+          <MediaPlayer
+            v-if="playing && current && videoSrc"
+            :key="playerKey"
+            :src="videoSrc"
+            :start-time="current.start_time"
+            :download-label="t('Download')"
+            @download="download"
+          />
+        </div>
         <DialogFooter>
           <Button
             variant="outline"
