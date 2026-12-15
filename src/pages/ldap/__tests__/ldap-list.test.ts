@@ -139,4 +139,20 @@ describe('LdapPage', () => {
     await flushPromises()
     expect(h.error).toHaveBeenLastCalledWith('Error', expect.anything())
   })
+
+  it('GAP-B19: delete failing with an HTTP error keeps the server message; no message → "Error"', async () => {
+    const w = mountPage()
+    await flushPromises()
+    h.confirm.mockResolvedValue(true)
+    const withData = (data: unknown) =>
+      new AxiosError('x', 'ERR', undefined, undefined, { status: 500, statusText: '', data, headers: {}, config: { headers: new AxiosHeaders() } })
+    h.del.mockRejectedValueOnce(withData({ status: 0, message: 'LDAP domain is in use' }))
+    await w.findAll('[data-test="ldap-delete"]')[0]!.trigger('click')
+    await flushPromises()
+    expect(h.error).toHaveBeenLastCalledWith('LDAP domain is in use', expect.objectContaining({ duration: 2000 }))
+    h.del.mockRejectedValueOnce(httpError(403))
+    await w.findAll('[data-test="ldap-delete"]')[0]!.trigger('click')
+    await flushPromises()
+    expect(h.error).toHaveBeenLastCalledWith('Error', expect.anything())
+  })
 })

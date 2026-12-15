@@ -18,7 +18,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import type { TableState } from '@/lib/tableQuery'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
-import { replyError } from '@/lib/httpError'
+import { errText, replyError } from '@/lib/httpError'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -84,8 +84,9 @@ async function remove(r: LdapDomainRow) {
       toast.success(t('Deleted'), TOAST)
       await load()
     } else toast.error(replyError(d, t), TOAST)
-  } catch {
-    toast.error(t('Error'), TOAST)
+  } catch (e) {
+    // An HTTP error reply keeps the server's message (GAP-B19).
+    toast.error(errText(e, t('Error')), TOAST)
   } finally {
     deleting.value = false
   }
