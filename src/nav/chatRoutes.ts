@@ -1,5 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router'
-import { NotMigrated, routes as appRoutes, type ChatRouteParam } from '@/router/routes'
+import { routes as appRoutes, type ChatRouteParam } from '@/router/routes'
 import { menuVisibility, type MenuOptions, type SessionLike } from './menu'
 
 /** One catalogue entry, as sent to the assistant in the page context (`context.routes`). */
@@ -74,9 +74,8 @@ export function pluginAllowed(
 }
 
 /**
- * Routes with `meta.chat` the admin may open (unknown permission key → hidden). Routes that still render NotMigrated
- * are left out until they get a page. `pluginRoutes` (the plugins store's `chatRoutes`) are
- * added after the core ones when `pluginAllowed`.
+ * Routes with `meta.chat` the admin may open (unknown permission key → hidden). `pluginRoutes` (the plugins store's
+ * `chatRoutes`) are added after the core ones when `pluginAllowed`.
  */
 export function buildChatRoutes(
   session: SessionLike,
@@ -89,7 +88,7 @@ export function buildChatRoutes(
   for (const r of routes) {
     const chat = r.meta?.chat
     const name = typeof r.name === 'string' ? r.name : undefined
-    if (!chat || !name || ('component' in r && r.component === NotMigrated)) continue
+    if (!chat || !name) continue
     const key = CHAT_ROUTE_PERMISSION[name]
     if (!key || !v[key]) continue
     out.push({ name, description: chat.description, params: (chat.params ?? []).map((p) => ({ ...p })) })

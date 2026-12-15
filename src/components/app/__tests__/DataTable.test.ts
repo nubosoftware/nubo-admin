@@ -76,6 +76,19 @@ describe('DataTable', () => {
     expect(last.sorting).toEqual([{ id: 'email', desc: false }])
   })
 
+  it('first/last page buttons only with firstLast; they jump to page 1 / the last page (GAP-B24)', async () => {
+    expect(mnt({ mode: 'server', total: 57 }).find('[data-test="t-first"]').exists()).toBe(false)
+    const w = mnt({ mode: 'server', total: 57, firstLast: true, state: { pageIndex: 0, pageSize: 10, sorting: [], globalFilter: '' } })
+    expect(w.find('[data-test="t-first"]').attributes('disabled')).toBeDefined()
+    expect(w.find('[data-test="t-first"]').attributes('aria-label')).toBe('First page')
+    await w.find('[data-test="t-last"]').trigger('click')
+    expect(w.emitted('update:state')!.at(-1)![0]).toMatchObject({ pageIndex: 5 })
+    expect(w.find('[data-test="t-pager"]').text()).toContain('51-57 of 57')
+    expect(w.find('[data-test="t-last"]').attributes('disabled')).toBeDefined()
+    await w.find('[data-test="t-first"]').trigger('click')
+    expect(w.emitted('update:state')!.at(-1)![0]).toMatchObject({ pageIndex: 0 })
+  })
+
   it('selectable predicate disables rows, selectAll=false hides header checkbox', async () => {
     const w = mnt({ mode: 'client', selectable: (r: Row) => r.email !== 'a@x.com' })
     const boxes = w.findAll('[data-test="t-select"]')

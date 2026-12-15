@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NotMigrated, routes } from '@/router/routes'
+import { routes } from '@/router/routes'
 import { buildMenu, type SessionLike } from '@/nav/menu'
 import { buildChatRoutes, CHAT_ROUTE_PERMISSION, resolveChatNavigation, type ChatRoute } from '@/nav/chatRoutes'
 
@@ -64,7 +64,7 @@ describe('route meta.chat', () => {
     // Added in M4 (ruling 4.7-8): Entra, Org (new org), Group (new group), AIUsage.
     for (const n of ['Entra', 'Org', 'Group', 'AIUsage']) expect(d[n as string]).toBeTruthy()
     expect(Object.keys(d)).toHaveLength(34)
-    for (const n of ['Login', 'Message', 'About']) expect(d[n]).toBeUndefined()
+    for (const n of ['Login', 'Message']) expect(d[n]).toBeUndefined()
   })
 
   it.each(routes.filter((r) => r.meta?.chat).map((r) => [r.name as string, r] as const))(
@@ -136,15 +136,6 @@ describe('buildChatRoutes', () => {
     const off = names(buildChatRoutes({ ...full, activePlugins: [] }, opts))
     expect(off).not.toContain('SessionView')
     expect(off).not.toContain('AIUsage')
-  })
-
-  it('NotMigrated routes are left out (and come back once they get a component)', () => {
-    const unmigrated = routes.map((r) => (r.name === 'Plugins' || r.name === 'Plugin' ? { ...r, component: NotMigrated } : r))
-    const left = buildChatRoutes(full, opts, unmigrated as never)
-    expect(names(left)).not.toContain('Plugins')
-    expect(names(left)).not.toContain('Plugin')
-    expect(resolveChatNavigation('Plugins', left)).toEqual({ error: 'unknown', name: 'Plugins' })
-    expect(names(buildChatRoutes(full, opts))).toEqual(expect.arrayContaining(['Plugins', 'Plugin']))
   })
 
   it('ignores routes without meta.chat or without a permission key', () => {

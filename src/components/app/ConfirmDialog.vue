@@ -30,6 +30,7 @@ function onOpenChange(open: boolean) {
   >
     <AlertDialogContent
       data-kit-dialog
+      data-test="confirm-dialog"
       :class="KIT_DIALOG_Z"
       :overlay-class="kitOverlayClass(confirmState.stacked)"
     >
@@ -40,8 +41,11 @@ function onOpenChange(open: boolean) {
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogCancel>{{ t('Cancel') }}</AlertDialogCancel>
+        <AlertDialogCancel data-test="confirm-cancel">
+          {{ t('Cancel') }}
+        </AlertDialogCancel>
         <AlertDialogAction
+          data-test="confirm-ok"
           :class="cn(confirmState.options.destructive && buttonVariants({ variant: 'destructive' }))"
           @click.capture="settleConfirm(true)"
         >

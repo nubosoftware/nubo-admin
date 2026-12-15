@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick } from 'vue'
 import PageHeader from '@/components/app/PageHeader.vue'
@@ -6,6 +6,8 @@ import StatusBadge from '@/components/app/StatusBadge.vue'
 import EmptyState from '@/components/app/EmptyState.vue'
 import ConfirmDialog from '@/components/app/ConfirmDialog.vue'
 import { useConfirm } from '@/composables/useConfirm'
+import DataTableToolbar from '@/components/app/DataTableToolbar.vue'
+import i18n from '@/i18n'
 
 describe('PageHeader', () => {
   it('renders title, subtitle and actions slot', () => {
@@ -72,6 +74,18 @@ describe('useConfirm', () => {
     w.unmount()
   })
 
+  it('has the confirm-dialog / confirm-ok / confirm-cancel hooks (GAP-A18/B5)', async () => {
+    const w = mountDialog()
+    const p = useConfirm()({ title: 'Delete?', confirmText: 'Yes' })
+    await nextTick()
+    expect(q('[data-test="confirm-dialog"]')?.textContent).toContain('Delete?')
+    expect(q('[data-test="confirm-cancel"]')?.textContent?.trim()).toBe('Cancel')
+    expect(q('[data-test="confirm-ok"]')?.textContent?.trim()).toBe('Yes')
+    q('[data-test="confirm-ok"]')!.click()
+    await expect(p).resolves.toBe(true)
+    w.unmount()
+  })
+
   it('resolves false on Escape', async () => {
     const w = mountDialog()
     const p = useConfirm()({ title: 'Delete?' })
@@ -80,5 +94,28 @@ describe('useConfirm', () => {
     el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await expect(p).resolves.toBe(false)
     w.unmount()
+  })
+})
+
+describe('DataTableToolbar search (GAP-A20)', () => {
+  const type = async (w: ReturnType<typeof mount>, v: string) => {
+    await w.find('input[data-test="t-search"]').setValue(v)
+    vi.advanceTimersByTime(300)
+  }
+  const emitted = (w: ReturnType<typeof mount>) => (w.emitted('update:modelValue') ?? []).map((e) => e[0])
+
+  it('client tables (default): filters from 1 character and re-filters when the query shrinks or clears', async () => {
+    vi.useFakeTimers()
+    const w = mount(DataTableToolbar, { props: { modelValue: '', dataTest: 't' }, global: { plugins: [i18n] } })
+    for (const v of ['a', 'ab', 'a', '']) await type(w, v)
+    expect(emitted(w)).toEqual(['a', 'ab', 'a', ''])
+    vi.useRealTimers()
+  })
+  it('minLength 2 (server search): 1 character is not sent, "ab" -> "a" clears', async () => {
+    vi.useFakeTimers()
+    const w = mount(DataTableToolbar, { props: { modelValue: '', dataTest: 't', minLength: 2 }, global: { plugins: [i18n] } })
+    for (const v of ['a', 'ab', 'a']) await type(w, v)
+    expect(emitted(w)).toEqual(['ab', ''])
+    vi.useRealTimers()
   })
 })

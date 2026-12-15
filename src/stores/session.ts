@@ -163,6 +163,16 @@ export const useSessionStore = defineStore('session', {
         domainName: o.orgname ? `${o.orgname} - ${o.maindomain}` : o.maindomain,
       }))
     },
+    /**
+     * Makes `domain` the active org after the server accepted the switch: `mainDomain` and `orgname` (the org's name
+     * from `orgs`, else the domain, as at login), so the switcher label and the chat's org name follow (GAP-A3).
+     */
+    setActiveOrg(domain: string) {
+      const org = this.orgs.find((o) => o.maindomain === domain)
+      this.mainDomain = domain
+      this.orgname = org?.orgname || domain
+      this.commit()
+    },
     applyLogin(data: LoginResponse, email: string, defaultProductName: string) {
       this.isAuthenticated = true
       this.adminLoginToken = data.loginToken

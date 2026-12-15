@@ -245,6 +245,7 @@ watch(playing, (v) => {
           <DataTableToolbar
             :model-value="search"
             data-test="recordings"
+            :min-length="2"
             @update:model-value="onSearch"
           />
         </div>

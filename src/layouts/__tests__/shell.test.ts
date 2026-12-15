@@ -98,6 +98,26 @@ describe('AppShell', () => {
     w.unmount()
   })
 
+  it('after an org switch the switcher label (and the chat org name) follow the selected org (GAP-A3)', async () => {
+    put.mockResolvedValue({ status: 1 })
+    const { w, s } = await mountShell('/Profiles')
+    s.setOrgs([{ maindomain: 'a.com', orgname: 'Acme' }, { maindomain: 'b.com', orgname: 'Beta' }, { maindomain: 'c.com' }])
+    expect(w.find('[data-test="org-switcher"]').text()).toContain('Acme')
+    await w.find('[data-test="org-switcher"]').trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    q('[data-test="org-b.com"]')!.click()
+    await flushPromises()
+    expect(s.orgname).toBe('Beta')
+    expect(localStorage.getItem('orgname')).toBe('Beta')
+    expect(w.find('[data-test="org-switcher"]').text()).toContain('Beta')
+    expect(w.find('[data-test="org-switcher"]').text()).not.toContain('Acme')
+    // an org without a name shows its domain, as at login
+    s.setActiveOrg('c.com')
+    await nextTick()
+    expect(w.find('[data-test="org-switcher"]').text()).toContain('c.com')
+    w.unmount()
+  })
+
   it('theme-toggle flips html.dark', async () => {
     const { w } = await mountShell()
     const btn = w.find('[data-test="theme-toggle"]')

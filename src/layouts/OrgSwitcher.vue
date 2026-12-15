@@ -17,8 +17,7 @@ async function orgChanged(domain: string) {
   try {
     const res = await api.put<{ status: number }>('api/orgs/' + encodeURIComponent(domain))
     if (res.status == 1) {
-      session.mainDomain = domain
-      session.commit()
+      session.setActiveOrg(domain)
       if (router.currentRoute.value.path !== '/') void router.push('/')
       else location.reload()
     }

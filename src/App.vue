@@ -21,7 +21,7 @@ watch(
 </script>
 
 <template>
-  <template v-if="route.name === 'Login'">
+  <template v-if="route.meta.bare">
     <RouterView />
     <GlobalOverlays />
   </template>

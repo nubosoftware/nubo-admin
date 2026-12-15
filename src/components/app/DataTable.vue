@@ -11,7 +11,7 @@ import {
   type SortingState,
   type Updater,
 } from '@tanstack/vue-table'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -34,6 +34,8 @@ const props = withDefaults(
     expandable?: boolean
     groupBy?: (row: T) => string
     emptyText?: string
+    /** Show first/last page buttons in the pager (`<dataTest>-first` / `-last`), as the old `show-first-last-page`. */
+    firstLast?: boolean
     dataTest: string
   }>(),
   { pageSizeOptions: () => [10, 25, 50, 100], selectAll: true, total: undefined, groupBy: undefined, emptyText: undefined },
@@ -341,6 +343,18 @@ watch(pageCount, (n, old) => {
         </Select>
         <span>{{ t('table-range', { from, to, total: totalRows }) }}</span>
         <Button
+          v-if="firstLast"
+          variant="outline"
+          size="icon"
+          class="size-8"
+          :aria-label="t('First page')"
+          :data-test="`${dataTest}-first`"
+          :disabled="local.pageIndex <= 0"
+          @click="setState({ pageIndex: 0 })"
+        >
+          <ChevronsLeft class="size-4" />
+        </Button>
+        <Button
           variant="outline"
           size="icon"
           class="size-8"
@@ -361,6 +375,18 @@ watch(pageCount, (n, old) => {
           @click="setState({ pageIndex: local.pageIndex + 1 })"
         >
           <ChevronRight class="size-4" />
+        </Button>
+        <Button
+          v-if="firstLast"
+          variant="outline"
+          size="icon"
+          class="size-8"
+          :aria-label="t('Last page')"
+          :data-test="`${dataTest}-last`"
+          :disabled="local.pageIndex + 1 >= pageCount"
+          @click="setState({ pageIndex: pageCount - 1 })"
+        >
+          <ChevronsRight class="size-4" />
         </Button>
       </div>
     </div>

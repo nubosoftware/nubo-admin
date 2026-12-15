@@ -99,6 +99,22 @@ describe('Profiles list tab', () => {
     expect(listProfiles).toHaveBeenLastCalledWith({ offset: 0, limit: 10, sortBy: [], sortDesc: [], search: 'doe' })
   })
 
+  it('server search: a 1-character query is not sent (old admin: 0 or 2+), "do" -> "d" clears it', async () => {
+    const w = await mountPage()
+    vi.useFakeTimers()
+    await w.find('[data-test="profiles-search"]').setValue('d')
+    vi.advanceTimersByTime(300)
+    expect(listProfiles).not.toHaveBeenCalledWith(expect.objectContaining({ search: 'd' }))
+    await w.find('[data-test="profiles-search"]').setValue('do')
+    vi.advanceTimersByTime(300)
+    await w.find('[data-test="profiles-search"]').setValue('d')
+    vi.advanceTimersByTime(300)
+    vi.useRealTimers()
+    await flushPromises()
+    expect(listProfiles).toHaveBeenCalledWith(expect.objectContaining({ search: 'do' }))
+    expect(listProfiles).toHaveBeenLastCalledWith(expect.objectContaining({ search: '' }))
+  })
+
   it('a restored search keeps the restored page and fires one request', async () => {
     localStorage.setItem('page_data_ProfilesPage', JSON.stringify({ search: 'doe', options: { itemsPerPage: 25, page: 3 } }))
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })

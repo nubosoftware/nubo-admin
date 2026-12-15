@@ -143,6 +143,7 @@ async function exportCsv() {
         <DataTableToolbar
           :model-value="search"
           data-test="profiles"
+          :min-length="2"
           @update:model-value="onSearch"
         >
           <Button
