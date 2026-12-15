@@ -53,6 +53,11 @@ function generate() {
   const b64 = iconUrl.value.split(',')[1] ?? ''
   void web.start({ appURL: url.value.trim(), appName: name.value.trim(), icLauncher: b64 })
 }
+// Escape must not silently drop a build in progress (outside clicks are always ignored); Cancel stays explicit,
+// as in AppUploadDialog.
+function onEscape(e: KeyboardEvent) {
+  if (web.busy.value) e.preventDefault()
+}
 const goto = () => {
   const p = web.packageName.value
   open.value = false
@@ -69,6 +74,7 @@ const goto = () => {
       class="max-w-2xl"
       data-test="webapp-dialog"
       @interact-outside.prevent
+      @escape-key-down="onEscape"
     >
       <DialogHeader>
         <DialogTitle>{{ t('Generate Web App') }}</DialogTitle>
