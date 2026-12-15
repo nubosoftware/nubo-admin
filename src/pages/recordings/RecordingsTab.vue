@@ -305,7 +305,7 @@ watch(playing, (v) => {
       @update:open="(v: boolean) => { if (!v) playing = false }"
     >
       <DialogContent
-        class="sm:max-w-[700px]"
+        class="max-h-[90vh] overflow-y-auto sm:max-w-[700px]"
         data-test="recordings-player"
       >
         <DialogHeader>
