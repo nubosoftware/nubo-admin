@@ -51,8 +51,10 @@ vi.mock('artplayer', () => ({
     on() {}
   },
 }))
-const mediaError = async (p: Inst, at: number) => {
+// code 4 (MEDIA_ERR_SRC_NOT_SUPPORTED) is what a refused (403) link gives; 3 = decode error
+const mediaError = async (p: Inst, at: number, code = 4) => {
   Object.defineProperty(p.video, 'currentTime', { value: at, writable: true, configurable: true })
+  Object.defineProperty(p.video, 'error', { value: { code }, writable: true, configurable: true })
   p.video.dispatchEvent(new Event('error')) // media events do not bubble
   await flushPromises()
 }
@@ -203,6 +205,14 @@ describe('Playback', () => {
     expect(players[1]!.option.url).toBe('/api/recordingVideo/SIG2')
     players[1]!.video.dispatchEvent(new Event('loadedmetadata'))
     expect(players[1]!.video.currentTime).toBe(42.5)
+  })
+
+  it('a decode error (corrupt file) never asks for a new link (no rebuild loop)', async () => {
+    await mountPage()
+    await click('[data-test="recordings-play"]')
+    await mediaError(players[0]!, 10, 3)
+    expect(getRecordingVideoUrl).toHaveBeenCalledTimes(1)
+    expect(players).toHaveLength(1)
   })
 
   it('a fresh link that fails before it loads is not refreshed again; the player keeps its own error state', async () => {

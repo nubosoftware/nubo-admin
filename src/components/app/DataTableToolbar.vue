@@ -22,8 +22,15 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const { t } = useI18n()
 
 const text = ref(props.modelValue)
-watch(() => props.modelValue, (v) => { if (v !== text.value) text.value = v })
-useDebouncedSearch(text, (q) => emit('update:modelValue', q), { minLength: props.minLength })
+// The value this toolbar emitted last: when the parent hands it back, the box keeps what was typed (a query shorter
+// than minLength is emitted as '' but stays in the box, e.g. "ab" → Backspace → "a").
+let emitted: string | null = null
+watch(() => props.modelValue, (v) => {
+  if (v === emitted) return
+  emitted = null
+  if (v !== text.value) text.value = v
+})
+useDebouncedSearch(text, (q) => { emitted = q; emit('update:modelValue', q) }, { minLength: props.minLength })
 </script>
 
 <template>

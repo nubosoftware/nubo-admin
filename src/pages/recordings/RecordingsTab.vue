@@ -181,6 +181,10 @@ async function onMediaError(e: Event) {
   const video = e.target
   if (!(video instanceof HTMLVideoElement) || !video.getAttribute('src')) return // not ours / the player tearing down
   if (!playing.value || refreshing || retried) return
+  // an expired/refused link surfaces as a network (2) or "source not supported" (4) error; a decode error (3) of a
+  // corrupt file would only loop (new link, rebuild, same error)
+  const code = video.error?.code
+  if (code !== 2 && code !== 4) return // MEDIA_ERR_NETWORK, MEDIA_ERR_SRC_NOT_SUPPORTED
   const r = current.value
   if (!r) return
   retried = true
