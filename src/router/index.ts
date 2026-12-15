@@ -3,7 +3,8 @@ import { routes } from './routes'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 
-const NO_LOGIN_ROUTES = ['Login', 'About', 'Message']
+/** Pages open without a session: the Login page and the public result page management redirects to. */
+export const NO_LOGIN_ROUTES = ['Login', 'Message']
 
 export function createAppRouter(history: RouterHistory = createWebHashHistory()) {
   const router = createRouter({ history, routes })
