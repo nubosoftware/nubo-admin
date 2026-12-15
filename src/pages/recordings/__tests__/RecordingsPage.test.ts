@@ -8,6 +8,7 @@ const downloadRecording = vi.fn()
 const listRecordingProfiles = vi.fn()
 const addRecordingProfiles = vi.fn()
 const removeRecordingProfiles = vi.fn()
+const getRecordingVideoUrl = vi.fn()
 vi.mock('@/api/recordings', () => ({
   listRecordings: (...a: unknown[]) => listRecordings(...a),
   prepareRecording: (...a: unknown[]) => prepareRecording(...a),
@@ -15,7 +16,7 @@ vi.mock('@/api/recordings', () => ({
   listRecordingProfiles: (...a: unknown[]) => listRecordingProfiles(...a),
   addRecordingProfiles: (...a: unknown[]) => addRecordingProfiles(...a),
   removeRecordingProfiles: (...a: unknown[]) => removeRecordingProfiles(...a),
-  recordingVideoUrl: (s: string, st: string, tok: string) => `/vid/${s}/${st}?adminLoginToken=${tok}`,
+  getRecordingVideoUrl: (...a: unknown[]) => getRecordingVideoUrl(...a),
 }))
 const getLongOperation = vi.fn()
 vi.mock('@/api/longOperations', () => ({ getLongOperation: (...a: unknown[]) => getLongOperation(...a) }))
@@ -29,17 +30,32 @@ const toastSuccess = vi.fn()
 vi.mock('vue-sonner', () => ({
   toast: Object.assign(vi.fn(), { error: (...a: unknown[]) => toastError(...a), success: (...a: unknown[]) => toastSuccess(...a) }),
 }))
-interface Inst { option: Record<string, any>; destroy: ReturnType<typeof vi.fn> } // eslint-disable-line @typescript-eslint/no-explicit-any
+interface Inst { option: Record<string, any>; destroy: ReturnType<typeof vi.fn>; video: HTMLVideoElement } // eslint-disable-line @typescript-eslint/no-explicit-any
 const players: Inst[] = []
 vi.mock('artplayer', () => ({
   default: class {
     option: Inst['option']
     destroy = vi.fn()
     currentTime = 0
-    constructor(o: Inst['option']) { this.option = o; players.push(this as unknown as Inst) }
+    video: HTMLVideoElement
+    template: { $video: HTMLVideoElement }
+    constructor(o: Inst['option']) {
+      this.option = o
+      // A real <video> in the container, as artplayer renders it: media events reach the page through capture.
+      this.video = document.createElement('video')
+      this.video.setAttribute('src', o.url)
+      ;(o.container as HTMLElement).appendChild(this.video)
+      this.template = { $video: this.video }
+      players.push(this as unknown as Inst)
+    }
     on() {}
   },
 }))
+const mediaError = async (p: Inst, at: number) => {
+  Object.defineProperty(p.video, 'currentTime', { value: at, writable: true, configurable: true })
+  p.video.dispatchEvent(new Event('error')) // media events do not bubble
+  await flushPromises()
+}
 
 import RecordingsPage from '@/pages/recordings/RecordingsPage.vue'
 import i18n from '@/i18n'
@@ -70,7 +86,9 @@ beforeEach(() => {
   document.body.innerHTML = ''
   players.length = 0
   for (const m of [listRecordings, prepareRecording, downloadRecording, listRecordingProfiles, addRecordingProfiles, removeRecordingProfiles,
-    getLongOperation, getOrg, saveOrg, listProfiles, toastError, toastSuccess]) m.mockReset()
+    getLongOperation, getOrg, saveOrg, listProfiles, toastError, toastSuccess, getRecordingVideoUrl]) m.mockReset()
+  let n = 0
+  getRecordingVideoUrl.mockImplementation(async () => ({ url: `/api/recordingVideo/SIG${++n}`, expiresAt: Date.now() + 3600_000 }))
   listRecordings.mockResolvedValue({ status: 1, results: [REC], count: 1 })
   prepareRecording.mockResolvedValue({ status: 1 })
   listRecordingProfiles.mockResolvedValue({ status: 1, results: [{ email: 'p@nubo0.com', firstname: 'Pat', lastname: 'Kim' }] })
@@ -136,12 +154,74 @@ describe('Recordings tab', () => {
 })
 
 describe('Playback', () => {
-  it('ready recording: prepare with the raw ISO start, then the player gets the token URL', async () => {
+  it('ready recording: prepare with the raw ISO start, then the player gets the signed video URL (no admin token)', async () => {
     await mountPage()
     await click('[data-test="recordings-play"]')
     expect(prepareRecording).toHaveBeenCalledWith('S1', REC.start_time)
+    expect(getRecordingVideoUrl).toHaveBeenCalledWith('S1', REC.start_time)
+    expect(prepareRecording.mock.invocationCallOrder[0]).toBeLessThan(getRecordingVideoUrl.mock.invocationCallOrder[0]!)
     expect(players).toHaveLength(1)
-    expect(players[0].option.url).toBe(`/vid/S1/${REC.start_time}?adminLoginToken=TOK`)
+    expect(players[0].option.url).toBe('/api/recordingVideo/SIG1')
+    expect(players[0].option.url).not.toContain('adminLoginToken')
+    expect(players[0].option.url).not.toContain('TOK')
+  })
+
+  it('a refused video URL (null or network) is an error: no player', async () => {
+    getRecordingVideoUrl.mockResolvedValueOnce(null)
+    await mountPage()
+    await click('[data-test="recordings-play"]')
+    expect(toastError).toHaveBeenCalledTimes(1)
+    expect(players).toHaveLength(0)
+    expect($('[data-test="recordings-preparing"]')).toBeNull()
+    getRecordingVideoUrl.mockRejectedValueOnce(new Error('net'))
+    await click('[data-test="recordings-play"]')
+    expect(toastError).toHaveBeenCalledTimes(2)
+    expect(players).toHaveLength(0)
+  })
+
+  it('converting: the video URL is requested only after the long operation reports ready', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    prepareRecording.mockResolvedValue({ status: 2, notifToken: 'NT' })
+    getLongOperation.mockResolvedValueOnce({ status: 50 }).mockResolvedValue({ status: 1 })
+    await mountPage()
+    await click('[data-test="recordings-play"]')
+    await vi.advanceTimersByTimeAsync(1100)
+    expect(getRecordingVideoUrl).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1100)
+    await flushPromises()
+    expect(getRecordingVideoUrl).toHaveBeenCalledTimes(1)
+    expect(players[0]!.option.url).toBe('/api/recordingVideo/SIG1')
+  })
+
+  it('a media error (expired link) asks for a fresh URL once and resumes at the current time', async () => {
+    await mountPage()
+    await click('[data-test="recordings-play"]')
+    await mediaError(players[0]!, 42.5)
+    expect(getRecordingVideoUrl).toHaveBeenCalledTimes(2)
+    expect(players[0]!.destroy).toHaveBeenCalledTimes(1)
+    expect(players).toHaveLength(2)
+    expect(players[1]!.option.url).toBe('/api/recordingVideo/SIG2')
+    players[1]!.video.dispatchEvent(new Event('loadedmetadata'))
+    expect(players[1]!.video.currentTime).toBe(42.5)
+    // the fresh link fails too: no third request, the player's own error state stays
+    await mediaError(players[1]!, 43)
+    expect(getRecordingVideoUrl).toHaveBeenCalledTimes(2)
+    expect(players).toHaveLength(2)
+    expect($('[data-test="mediaplayer"]')).not.toBeNull()
+  })
+
+  it('errors repeated while the fresh URL is being fetched ask once; a failed refresh leaves the player', async () => {
+    let resolve!: (v: unknown) => void
+    await mountPage()
+    await click('[data-test="recordings-play"]')
+    getRecordingVideoUrl.mockImplementationOnce(() => new Promise((r) => { resolve = r }))
+    await mediaError(players[0]!, 5)
+    await mediaError(players[0]!, 5)
+    expect(getRecordingVideoUrl).toHaveBeenCalledTimes(2)
+    resolve(null)
+    await flushPromises()
+    expect(players).toHaveLength(1)
+    expect(players[0]!.destroy).not.toHaveBeenCalled()
   })
 
   it('converting: polls longOperations (50 and 2 keep polling) until 1, then plays; no player before', async () => {

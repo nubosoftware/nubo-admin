@@ -122,7 +122,7 @@ describe('FirewallsPage', () => {
     await flushPromises()
     h.confirm.mockResolvedValue(true)
     h.del.mockResolvedValueOnce(fail)
-    await w.findAll('[data-test="firewalls-delete"]')[0]!.trigger('click')
+    await w.findAll('[data-test^="firewalls-delete-"]')[0]!.trigger('click')
     await flushPromises()
     const opts = h.confirm.mock.calls[0]![0]
     expect(opts.description).not.toContain('\\n')
@@ -131,7 +131,7 @@ describe('FirewallsPage', () => {
     expect(h.error).toHaveBeenCalledWith('Error', expect.anything())
     expect(h.success).not.toHaveBeenCalled()
     h.del.mockResolvedValueOnce(ok())
-    await w.findAll('[data-test="firewalls-delete"]')[0]!.trigger('click')
+    await w.findAll('[data-test^="firewalls-delete-"]')[0]!.trigger('click')
     await flushPromises()
     expect(h.success).toHaveBeenCalledWith('Firewall removed', expect.anything())
     expect(h.get).toHaveBeenCalledTimes(2)
@@ -153,12 +153,39 @@ describe('FirewallsPage', () => {
     expect(h.push).not.toHaveBeenCalled()
   })
 
+  it('per-row delete hooks are unique (suffixed with the firewall id); the add dialog Cancel has a hook', async () => {
+    const w = mountPage(FirewallsPage, setup())
+    await flushPromises()
+    expect(w.findAll('[data-test^="firewalls-delete-"]').map((b) => b.attributes('data-test'))).toEqual(['firewalls-delete-7', 'firewalls-delete-8'])
+    h.confirm.mockResolvedValue(false)
+    await w.find('[data-test="firewalls-delete-8"]').trigger('click')
+    expect(h.confirm).toHaveBeenCalledTimes(1)
+    await w.find('[data-test="firewalls-new"]').trigger('click')
+    await flushPromises()
+    expect(body('firewalls-add-dialog')).not.toBeNull()
+    body('firewalls-add-cancel')!.click()
+    await flushPromises()
+    expect(body('firewalls-add-dialog')).toBeNull()
+    expect(h.put).not.toHaveBeenCalled()
+  })
+
+  it('loads once the enterprise flag turns true after mount', async () => {
+    const pinia = setup(false)
+    const w = mountPage(FirewallsPage, pinia)
+    await flushPromises()
+    expect(h.get).not.toHaveBeenCalled()
+    useSessionStore().edition = 'enterprise'
+    await flushPromises()
+    expect(h.get).toHaveBeenCalledWith('api/firewall')
+    expect(w.findAll('[data-test="firewalls-table-row"]')).toHaveLength(2)
+  })
+
   it('network error on delete toasts Error', async () => {
     const w = mountPage(FirewallsPage, setup())
     await flushPromises()
     h.confirm.mockResolvedValue(true)
     h.del.mockRejectedValueOnce(new AxiosError('Network Error'))
-    await w.findAll('[data-test="firewalls-delete"]')[0]!.trigger('click')
+    await w.findAll('[data-test^="firewalls-delete-"]')[0]!.trigger('click')
     await flushPromises()
     expect(h.error).toHaveBeenCalledWith('Error', expect.anything())
   })

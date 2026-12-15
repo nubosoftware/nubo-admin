@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
@@ -176,24 +176,23 @@ async function runInstall(call: () => Promise<{ status: string | number }>): Pro
 }
 
 /**
- * PickProfilesDialog `assign`: the picker closes first, then the install confirmation opens (never two dialogs at
- * once); resolves after the whole flow. Cancel assigns nothing; the picker can be opened again.
+ * PickProfilesDialog `assign`: the install confirmation opens over the picker (kit dialogs stack above page dialogs).
+ * Cancel returns to the picker with its cross-page selection (old page); Install / Add to Appstore runs the call and
+ * then the picker closes. Resolves after the whole flow.
  */
 async function assignProfiles(emails: string[]): Promise<boolean> {
   if (!loaded.value) return false
-  pickOpen.value = false
-  await nextTick()
   const c = await chooseInstall(t('selected profiles'))
-  if (!c) return true
+  if (!c) return false // keeps the picker open, selection intact
   return runInstall(() => installAppToProfiles(pkg.value, emails, c === 'store'))
 }
 
+/** Add Groups row click: the confirmation opens over the list; the list closes only after Install / Add to Appstore. */
 async function pickGroup(g: GroupRef) {
   if (!loaded.value) return
-  groupsTab.value?.closeAdd() // close the list first: the confirmation is then the only dialog
-  await nextTick()
   const c = await chooseInstall(t('selected group', { groupName: g.groupName }))
-  if (!c) return
+  if (!c) return // back to the list
+  groupsTab.value?.closeAdd()
   await runInstall(() => installAppToGroup(pkg.value, g.groupName, g.adDomain ?? '', c === 'store'))
 }
 

@@ -65,7 +65,8 @@ async function openAdd() {
     if (mine === seq) loading.value = false
   }
 }
-// A row click goes straight to the install confirmation (old page); the page closes this list before it opens.
+// A row click goes straight to the install confirmation (old page), opened over this list; the page closes the list
+// only after Install / Add to Appstore (Cancel returns here).
 function pick(g: GroupRef) {
   emit('pick', g)
 }

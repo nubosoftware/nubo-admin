@@ -192,6 +192,66 @@ describe('PlatformsPage', () => {
     expect(h.get.mock.calls.some((c) => String(c[0]).endsWith('/disable'))).toBe(false)
   })
 
+  it('row stop button is labelled Stop (it opens the chooser, not Stop Now)', async () => {
+    await mountPage()
+    expect(q('platforms-table-stop-1').attributes('aria-label')).toBe('Stop')
+    expect(q('platforms-table-stop-1').attributes('title')).toBe('Stop')
+  })
+
+  it.each(['running', 'error', 'revive'])('disable on a %s row asks "Disable platform" with Cancel / Stop and Disable only, then stops before disabling', async (status) => {
+    list = [row(1, status), row(2, 'available'), row(3, 'not_available')]
+    const order: string[] = []
+    h.del.mockImplementation(async (url: string) => {
+      order.push(`stop ${url}`)
+      return { status: 1, notifToken: 'tk-stop' }
+    })
+    h.get.mockImplementation(async (url: string) => {
+      if (url === 'api/platforms') return { status: 1, platforms: list }
+      if (url.startsWith('api/longOperations/')) {
+        order.push('longop')
+        return { status: 1, message: 'stopped' }
+      }
+      if (url.endsWith('/disable')) {
+        order.push(`disable ${url}`)
+        return { status: 1 }
+      }
+      throw new Error(url)
+    })
+    h.actions.mockResolvedValue('stopDisable')
+    await mountPage()
+    await q('platforms-table-disable-1').trigger('click')
+    await flushPromises()
+    const opts = h.actions.mock.calls[0]![0] as { title: string; actions: { id: string; label: string }[] }
+    expect(opts.title).toContain('Disable platform')
+    expect(opts.actions.map((a) => a.id)).toEqual(['cancel', 'stopDisable'])
+    expect(opts.actions[1]!.label).toBe('Stop and Disable')
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(order[0]).toBe('stop api/platforms/1')
+    const disIdx = order.indexOf('disable api/platforms/1/disable')
+    expect(disIdx).toBeGreaterThan(order.indexOf('longop'))
+  })
+
+  it('Cancel on the running-row disable dialog does nothing', async () => {
+    h.actions.mockResolvedValue('cancel')
+    await mountPage()
+    await q('platforms-table-disable-1').trigger('click')
+    await flushPromises()
+    expect(h.del).not.toHaveBeenCalled()
+    expect(h.get.mock.calls.some((c) => String(c[0]).endsWith('/disable'))).toBe(false)
+  })
+
+  it('disable on an available row asks Cancel / Disable and disables without a stop', async () => {
+    h.actions.mockResolvedValue('disable')
+    await mountPage()
+    await q('platforms-table-disable-2').trigger('click')
+    await flushPromises()
+    const opts = h.actions.mock.calls[0]![0] as { actions: { id: string }[] }
+    expect(opts.actions.map((a) => a.id)).toEqual(['cancel', 'disable'])
+    expect(h.del).not.toHaveBeenCalled()
+    expect(h.get).toHaveBeenCalledWith('api/platforms/2/disable')
+  })
+
   it('enable with a non-1 status shows Error, not success', async () => {
     h.get.mockImplementation(async (url: string) => {
       if (url === 'api/platforms') return { status: 1, platforms: list }

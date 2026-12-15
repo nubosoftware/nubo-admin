@@ -273,6 +273,37 @@ describe('Generate Web App dialog', () => {
     await flushPromises()
     expect(h.info).toHaveBeenCalled()
   })
+
+  it('Escape or an outside click while the server builds keeps the dialog; Escape when idle closes it', async () => {
+    h.buildWebApp.mockResolvedValue({ status: 1, apkname: 'com.web' })
+    h.getWebAppStatus.mockResolvedValue({ status: 1, URLLauncherStatus: 2 })
+    await mountPage()
+    q('apps-webapp')!.click()
+    await flushPromises()
+    const set = async (sel: string, v: string) => { const el = q(sel) as HTMLInputElement; el.value = v; el.dispatchEvent(new Event('input')); await flushPromises() }
+    await set('webapp-url', 'https://x.co')
+    await set('webapp-name', 'A')
+    const input = q('webapp-icon-input') as HTMLInputElement
+    Object.defineProperty(input, 'files', { value: [new File([new Uint8Array([1])], 'i.png')], configurable: true })
+    input.dispatchEvent(new Event('change'))
+    await vi.waitFor(() => expect(q('webapp-icon-preview')).not.toBeNull())
+    q('webapp-submit')!.click()
+    await flushPromises()
+    q('webapp-dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(q('webapp-dialog')).not.toBeNull()
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(q('webapp-dialog')).not.toBeNull()
+    expect(h.info).not.toHaveBeenCalled()
+    q('webapp-cancel')!.click()
+    await flushPromises()
+    q('apps-webapp')!.click()
+    await flushPromises()
+    q('webapp-dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    await flushPromises()
+    expect(q('webapp-dialog')).toBeNull()
+  })
 })
 
 describe('Apps chat context', () => {

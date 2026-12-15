@@ -155,6 +155,22 @@ describe('PlatformPage', () => {
     expect(w.text()).toContain('Platform not found')
   })
 
+  it('a not-found first load stops polling and shows the not-found hook; a new id loads again', async () => {
+    server = { status: 0 }
+    await mountPage()
+    expect(q('platform-notfound').exists()).toBe(true)
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(getCalls()).toBe(1)
+    server = detail()
+    h.route.params.platID = '8'
+    await vi.advanceTimersByTimeAsync(0)
+    await flushPromises()
+    expect(q('platform-notfound').exists()).toBe(false)
+    expect(h.get).toHaveBeenCalledWith('api/platforms/8')
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(getCalls()).toBe(3)
+  })
+
   it('Save still reports success when the re-read afterwards fails, keeping the typed values', async () => {
     await mountPage()
     await q('platform-ip').setValue('9.9.9.9')

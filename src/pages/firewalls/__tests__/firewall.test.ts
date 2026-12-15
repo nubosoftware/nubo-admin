@@ -25,6 +25,7 @@ vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => h.confirm }))
 
 import FirewallPage from '@/pages/firewalls/FirewallPage.vue'
 import FirewallRulesTab from '@/pages/firewalls/FirewallRulesTab.vue'
+import { isNewRule } from '@/api/firewalls'
 import i18n from '@/i18n'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
@@ -71,6 +72,17 @@ const fw = (o: object = {}) =>
     groups: [{ groupname: 'Sales', addomain: '' }, { groupname: 'Eng', addomain: 'corp.local' }],
     ...o,
   })
+
+describe('isNewRule', () => {
+  it('undefined, null and empty rule_id are new; 0 and ids are not', () => {
+    const r = { destination: 'x', prot: 'tcp', dport: '1' }
+    expect(isNewRule(r)).toBe(true)
+    expect(isNewRule({ ...r, rule_id: null as unknown as string })).toBe(true)
+    expect(isNewRule({ ...r, rule_id: '' })).toBe(true)
+    expect(isNewRule({ ...r, rule_id: 0 })).toBe(false)
+    expect(isNewRule({ ...r, rule_id: '5' })).toBe(false)
+  })
+})
 
 describe('FirewallPage', () => {
   beforeEach(() => { h.get.mockResolvedValue(fw()) })
@@ -129,7 +141,7 @@ describe('FirewallPage', () => {
     const w = mountFw()
     await flushPromises()
     await tab(w, 'rules')
-    await w.findAll('[data-test="firewall-rule-edit"]')[0]!.trigger('click')
+    await w.findAll('[data-test^="firewall-rule-edit-"]')[0]!.trigger('click')
     await flushPromises()
     expect(body('firewall-rule-dialog')!.textContent).toContain('Edit rule')
     expect((body('firewall-rule-description') as HTMLInputElement).value).toBe('web')
@@ -188,17 +200,55 @@ describe('FirewallPage', () => {
     expect(h.success).toHaveBeenCalledWith('Added', expect.anything())
   })
 
+  it('per-row hooks are unique: rules by rule_id, users by email, groups by name|domain', async () => {
+    const w = mountFw()
+    await flushPromises()
+    await tab(w, 'rules')
+    const hooks = (prefix: string) => w.findAll(`[data-test^="${prefix}"]`).map((b) => b.attributes('data-test'))
+    expect(hooks('firewall-rule-edit-')).toEqual(['firewall-rule-edit-1', 'firewall-rule-edit-2'])
+    expect(hooks('firewall-rule-delete-')).toEqual(['firewall-rule-delete-1', 'firewall-rule-delete-2'])
+    await tab(w, 'profiles')
+    expect(hooks('firewall-user-delete-')).toEqual(['firewall-user-delete-a@nubo0.com'])
+    await tab(w, 'groups')
+    expect(hooks('firewall-group-delete-')).toEqual(['firewall-group-delete-Sales|', 'firewall-group-delete-Eng|corp.local'])
+  })
+
+  it('a rule with an empty rule_id is saved with PUT and toasts "Added" (one isNewRule for both)', async () => {
+    h.get.mockResolvedValue(fw({ rules: [{ rule_id: '', destination: '9.9.9.9', prot: 'tcp', dport: '22', description: '' }] }))
+    const w = mountFw()
+    await flushPromises()
+    await tab(w, 'rules')
+    await w.find('[data-test^="firewall-rule-edit-"]').trigger('click')
+    await flushPromises()
+    h.put.mockResolvedValueOnce(ok())
+    body('firewall-rule-save')!.click()
+    await flushPromises()
+    expect(h.post).not.toHaveBeenCalled()
+    expect(h.put).toHaveBeenCalledWith('api/firewall/7/rule', expect.objectContaining({ destination: '9.9.9.9' }))
+    expect(h.success).toHaveBeenCalledWith('Added', expect.anything())
+  })
+
+  it('loads once the enterprise flag turns true after mount', async () => {
+    const w = mountPage(FirewallPage, setup(false, { firewall_id: '7' }))
+    await flushPromises()
+    expect(h.get).not.toHaveBeenCalled()
+    useSessionStore().edition = 'enterprise'
+    await flushPromises()
+    expect(h.get).toHaveBeenCalledWith('api/firewall/7')
+    expect(w.text()).toContain('Office')
+  })
+
   it('rule delete (no confirm) checks status', async () => {
     const w = mountFw()
     await flushPromises()
     await tab(w, 'rules')
     h.del.mockResolvedValueOnce(fail)
-    await w.findAll('[data-test="firewall-rule-delete"]')[1]!.trigger('click')
+    await w.findAll('[data-test^="firewall-rule-delete-"]')[1]!.trigger('click')
     await flushPromises()
     expect(h.del).toHaveBeenCalledWith('api/firewall/7/rule', { data: { rule_id: 2 } })
     expect(h.error).toHaveBeenCalledWith('Error', expect.anything())
     h.del.mockResolvedValueOnce(ok())
-    await w.findAll('[data-test="firewall-rule-delete"]')[1]!.trigger('click')
+    await w.findAll('[data-test^="firewall-rule-delete-"]')[1]!.trigger('click')
     await flushPromises()
     expect(h.success).toHaveBeenCalledWith('Removed', expect.anything())
   })
@@ -214,7 +264,7 @@ describe('FirewallPage', () => {
     await tab(w, 'profiles')
     expect(w.text()).toContain('Adler')
     h.del.mockResolvedValueOnce(ok())
-    await w.find('[data-test="firewall-user-delete"]').trigger('click')
+    await w.find('[data-test^="firewall-user-delete-"]').trigger('click')
     await flushPromises()
     expect(h.del).toHaveBeenCalledWith('api/firewall/7/user', { data: { email: 'a@nubo0.com' } })
     await w.find('[data-test="firewall-assign-profiles"]').trigger('click')
@@ -245,7 +295,7 @@ describe('FirewallPage', () => {
     const rows = w.findAll('[data-test="firewall-groups-table-row"]')
     expect(rows.map((r) => r.findAll('td')[1]!.text())).toEqual(['Manual', 'Active Directory'])
     h.del.mockResolvedValueOnce(ok())
-    await w.findAll('[data-test="firewall-group-delete"]')[1]!.trigger('click')
+    await w.findAll('[data-test^="firewall-group-delete-"]')[1]!.trigger('click')
     await flushPromises()
     expect(h.del).toHaveBeenCalledWith('api/firewall/7/group', { data: { groupname: 'Eng', addomain: 'corp.local' } })
     await w.find('[data-test="firewall-assign-groups"]').trigger('click')
@@ -324,7 +374,7 @@ describe('FirewallPage', () => {
     await tab(w, 'rules')
     h.del.mockResolvedValueOnce(ok())
     h.get.mockResolvedValueOnce(fw({ rules: [] })) // reload after the mutation
-    await w.findAll('[data-test="firewall-rule-delete"]')[0]!.trigger('click')
+    await w.findAll('[data-test^="firewall-rule-delete-"]')[0]!.trigger('click')
     await flushPromises()
     expect(w.findAll('[data-test="firewall-rules-table-row"]')).toHaveLength(0)
     release(fw()) // stale response (2 rules) arrives late
@@ -363,7 +413,7 @@ describe('FirewallPage', () => {
     await flushPromises()
     await tab(w, 'rules')
     h.del.mockRejectedValueOnce(new AxiosError('Network Error'))
-    await w.findAll('[data-test="firewall-rule-delete"]')[0]!.trigger('click')
+    await w.findAll('[data-test^="firewall-rule-delete-"]')[0]!.trigger('click')
     await flushPromises()
     expect(h.error).toHaveBeenCalledWith('Error', expect.anything())
   })
@@ -373,11 +423,11 @@ describe('FirewallPage', () => {
     await flushPromises()
     await tab(w, 'profiles')
     h.del.mockResolvedValueOnce(fail)
-    await w.find('[data-test="firewall-user-delete"]').trigger('click')
+    await w.find('[data-test^="firewall-user-delete-"]').trigger('click')
     await flushPromises()
     await tab(w, 'groups')
     h.del.mockResolvedValueOnce(fail)
-    await w.findAll('[data-test="firewall-group-delete"]')[0]!.trigger('click')
+    await w.findAll('[data-test^="firewall-group-delete-"]')[0]!.trigger('click')
     await flushPromises()
     expect(h.error).toHaveBeenCalledTimes(2)
     expect(h.success).not.toHaveBeenCalled()

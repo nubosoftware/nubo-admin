@@ -49,7 +49,7 @@ const columns = computed<ColumnDef<U>[]>(() => [
         <Button
           variant="ghost"
           size="icon"
-          data-test="firewall-user-delete"
+          :data-test="`firewall-user-delete-${row.email}`"
           :aria-label="t('Remove')"
           @click="emit('remove', row.email)"
         >

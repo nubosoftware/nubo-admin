@@ -1,4 +1,5 @@
 import { api } from './client'
+import { apiUrl } from './chatbot'
 import { arrayParams } from './params'
 import { enc, type StatusReply } from './util'
 import type { ServerQuery } from '@/lib/tableQuery'
@@ -65,9 +66,26 @@ export async function downloadRecording(sessionId: string, startTime: string): P
   return api.get<Blob>(rec(sessionId, startTime), { params: { download: 'Y' }, responseType: 'blob' })
 }
 
+export interface RecordingVideoUrl {
+  /** Playable by `<video>` as is: no header or query token (the API base is already applied). */
+  url: string
+  /** ms epoch; the link stops working after this (~1 h). */
+  expiresAt: number
+}
+
+/** A path from the origin root gets the API client's base (the dev-only VITE_API_BASE, else `/`); http(s) URLs pass. */
+function playable(url: string): string {
+  if (/^https?:\/\//i.test(url)) return url
+  return apiUrl(url.replace(/^\/+/, ''))
+}
+
 /**
- * Video source for the player. A `<video>` element cannot send the Authorization header, so the admin token goes in
- * the query (kept per ruling §4.7-1). Relative to the origin root, like every API URL.
+ * `GET api/recordings/<session>/<start>?videoUrl=Y` (Authorization header, as every API call): a short-lived,
+ * read-only link to this one recording for the player. A `<video>` element cannot send headers, so the admin token
+ * never goes in the URL. Resolves null when the server refuses (status != 1 or no url).
  */
-export const recordingVideoUrl = (sessionId: string, startTime: string, adminLoginToken: string) =>
-  `/${rec(sessionId, startTime)}?adminLoginToken=${encodeURIComponent(adminLoginToken)}`
+export async function getRecordingVideoUrl(sessionId: string, startTime: string): Promise<RecordingVideoUrl | null> {
+  const d = await api.get<StatusReply & { url?: unknown; expiresAt?: unknown }>(rec(sessionId, startTime), { params: { videoUrl: 'Y' } })
+  if (Number(d.status) !== 1 || typeof d.url !== 'string' || !d.url) return null
+  return { url: playable(d.url), expiresAt: Number(d.expiresAt) || 0 }
+}

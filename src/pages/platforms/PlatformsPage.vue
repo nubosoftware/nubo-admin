@@ -231,16 +231,21 @@ async function rowStop(r: PlatformRow) {
 
 async function rowDisable(r: PlatformRow) {
   if (isPlatformBusy(r.platID)) return
-  if (RUNNING.includes(r.status)) return rowStop(r)
+  // A running/error/revive row: "Disable platform N?" with only Cancel / Stop and Disable (old isDisableCmd dialog),
+  // never the Stop chooser, so a click on disable cannot end as a plain stop.
+  const running = RUNNING.includes(r.status)
   const choice = await askAction({
     title: t('Disable platform', { stopPlatID: r.platID }),
     actions: [
       { id: 'cancel', label: t('Cancel'), variant: 'outline' },
-      { id: 'disable', label: t('Disable'), variant: 'destructive' },
+      running
+        ? { id: 'stopDisable', label: t('Stop and Disable'), variant: 'destructive' }
+        : { id: 'disable', label: t('Disable'), variant: 'destructive' },
     ],
   })
-  if (choice !== 'disable') return
-  await withPlatformBusy(r.platID, () => disable(r.platID))
+  if (running && choice === 'stopDisable') await withPlatformBusy(r.platID, () => stopThenDisable(r))
+  else if (!running && choice === 'disable') await withPlatformBusy(r.platID, () => disable(r.platID))
+  else return
   await settle()
 }
 
@@ -407,7 +412,8 @@ const iconBtn = 'size-8'
             variant="ghost"
             size="icon"
             :class="iconBtn"
-            :aria-label="t('Stop Now')"
+            :aria-label="t('Stop')"
+            :title="t('Stop')"
             :data-test="`platforms-table-stop-${row.platID}`"
             :disabled="isPlatformBusy(row.platID)"
             @click="rowStop(row)"
