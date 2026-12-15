@@ -34,7 +34,7 @@ import { dateTimeSeconds } from '@/lib/format'
 
 const START = '2026-01-02T10:00:00.000Z'
 const mk = (props: Record<string, unknown> = {}) =>
-  mount(MediaPlayer, { props: { src: '/api/x.mp4?adminLoginToken=t', startTime: START, downloadLabel: 'Download', ...props }, attachTo: document.body })
+  mount(MediaPlayer, { props: { src: '/api/recordingVideo/abc', startTime: START, downloadLabel: 'Download', ...props }, attachTo: document.body })
 
 beforeEach(() => {
   instances.length = 0
@@ -47,7 +47,7 @@ describe('MediaPlayer', () => {
     expect(instances).toHaveLength(1)
     const o = instances[0].option
     expect(o.container).toBe(w.find('[data-test="mediaplayer"]').element)
-    expect(o.url).toBe('/api/x.mp4?adminLoginToken=t')
+    expect(o.url).toBe('/api/recordingVideo/abc')
     expect(o.autoplay).toBe(true)
     expect(o.fullscreen).toBe(true)
     expect(o.screenshot).toBe(true)

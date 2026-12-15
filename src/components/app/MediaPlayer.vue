@@ -2,7 +2,7 @@
 // Video player (artplayer 4.3.7) with a clock overlay (`startTime + currentTime`), fullscreen, screenshot and a
 // download control. The player is created once the container exists and is always destroyed on unmount or when
 // `src` changes (old page: created after a 1 s timeout, never destroyed on close; inv §4.7-5/7).
-// `src` may carry the auth token in its query (a <video> element cannot send headers; inv §4.7-1).
+// `src` is a signed, recording-scoped link (a <video> element cannot send headers; no admin token in URLs, M6 M7).
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Artplayer from 'artplayer'
 import { dateTimeSeconds } from '@/lib/format'
@@ -18,7 +18,7 @@ const DOWNLOAD_ICON =
 
 function destroy() {
   if (!art) return
-  // artplayer's destroy() only removes the DOM: release the media first so the (token-carrying) range request ends now.
+  // artplayer's destroy() only removes the DOM: release the media first so the (signed-link) range request ends now.
   const video = art.template?.$video as HTMLVideoElement | undefined
   if (video) {
     try {

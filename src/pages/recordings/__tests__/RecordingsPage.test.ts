@@ -203,11 +203,30 @@ describe('Playback', () => {
     expect(players[1]!.option.url).toBe('/api/recordingVideo/SIG2')
     players[1]!.video.dispatchEvent(new Event('loadedmetadata'))
     expect(players[1]!.video.currentTime).toBe(42.5)
-    // the fresh link fails too: no third request, the player's own error state stays
-    await mediaError(players[1]!, 43)
+  })
+
+  it('a fresh link that fails before it loads is not refreshed again; the player keeps its own error state', async () => {
+    await mountPage()
+    await click('[data-test="recordings-play"]')
+    await mediaError(players[0]!, 10)
+    expect(getRecordingVideoUrl).toHaveBeenCalledTimes(2)
+    await mediaError(players[1]!, 10)
     expect(getRecordingVideoUrl).toHaveBeenCalledTimes(2)
     expect(players).toHaveLength(2)
     expect($('[data-test="mediaplayer"]')).not.toBeNull()
+  })
+
+  it('once the fresh link has loaded, a later expiry (long viewing) refreshes again', async () => {
+    await mountPage()
+    await click('[data-test="recordings-play"]')
+    await mediaError(players[0]!, 10)
+    players[1]!.video.dispatchEvent(new Event('loadedmetadata'))
+    await mediaError(players[1]!, 3700)
+    expect(getRecordingVideoUrl).toHaveBeenCalledTimes(3)
+    expect(players).toHaveLength(3)
+    expect(players[2]!.option.url).toBe('/api/recordingVideo/SIG3')
+    players[2]!.video.dispatchEvent(new Event('loadedmetadata'))
+    expect(players[2]!.video.currentTime).toBe(3700)
   })
 
   it('errors repeated while the fresh URL is being fetched ask once; a failed refresh leaves the player', async () => {

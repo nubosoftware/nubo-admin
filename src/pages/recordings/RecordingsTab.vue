@@ -196,7 +196,10 @@ async function onMediaError(e: Event) {
 }
 function onMediaLoaded(e: Event) {
   const video = e.target
-  if (!(video instanceof HTMLVideoElement) || resumeAt <= 0) return
+  if (!(video instanceof HTMLVideoElement)) return
+  // the fresh link works: a later expiry (viewing longer than the link's life) may refresh again
+  retried = false
+  if (resumeAt <= 0) return
   video.currentTime = resumeAt
   resumeAt = 0
 }
