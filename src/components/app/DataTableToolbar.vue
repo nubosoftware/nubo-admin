@@ -5,13 +5,25 @@ import { useI18n } from 'vue-i18n'
 import { Input } from '@/components/ui/input'
 import { useDebouncedSearch } from '@/composables/useDebouncedSearch'
 
-const props = defineProps<{ modelValue: string; placeholder?: string; dataTest: string }>()
+const props = withDefaults(
+  defineProps<{
+    modelValue: string
+    placeholder?: string
+    dataTest: string
+    /**
+     * Shortest non-empty query emitted (useDebouncedSearch `minLength`). Default 1: client-side tables filter on
+     * every keystroke. Pass 2 for a server search (old admin parity, SysAid 13821 GAP-A20/B23).
+     */
+    minLength?: number
+  }>(),
+  { placeholder: undefined, minLength: 1 },
+)
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const { t } = useI18n()
 
 const text = ref(props.modelValue)
 watch(() => props.modelValue, (v) => { if (v !== text.value) text.value = v })
-useDebouncedSearch(text, (q) => emit('update:modelValue', q))
+useDebouncedSearch(text, (q) => emit('update:modelValue', q), { minLength: props.minLength })
 </script>
 
 <template>
