@@ -111,7 +111,7 @@ function openIt() {
     >
       <DialogHeader>
         <DialogTitle>{{ pluginId ? t('Upload Plugin Update') : t('Upload New Plugin') }}</DialogTitle>
-        <DialogDescription>
+        <DialogDescription data-test="plugin-upload-help">
           {{ pluginId ? t('plugin-upload-update-help', { id: pluginId }) : t('plugin-upload-new-help') }}
         </DialogDescription>
       </DialogHeader>
