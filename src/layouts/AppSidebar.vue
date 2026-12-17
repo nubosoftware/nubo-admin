@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { safeT } from '@/plugin-api/messages'
 import { RouterLink, useRoute } from 'vue-router'
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
-  SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail,
+  SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, useSidebar,
 } from '@/components/ui/sidebar'
 import { useSessionStore } from '@/stores/session'
 import type { NavGroup, NavItem } from '@/nav/menu'
@@ -18,6 +19,12 @@ const i18n = useI18n()
 const t = (key: string): string => safeT(i18n.t, key)
 const route = useRoute()
 const session = useSessionStore()
+
+// On a phone the sidebar is a sheet over the page: picking an item (also the current page) or any navigation from it
+// (org switcher, account menu) closes it (SysAid 13821 follow-up).
+const { isMobile, setOpenMobile } = useSidebar()
+const closeOnMobile = () => { if (isMobile.value) setOpenMobile(false) }
+watch(() => route.fullPath, closeOnMobile)
 
 // Detail routes keep their list item active (/Profile/3 -> Profiles, /Org/x -> Organizations).
 const ALIAS: Record<string, string> = { SessionView: 'SessionMonitor' }
@@ -65,6 +72,7 @@ function isActive(item: NavItem): boolean {
                 <RouterLink
                   :to="item.to"
                   :data-test="`nav-${item.key}`"
+                  @click="closeOnMobile"
                 >
                   <component :is="item.icon" />
                   <span>{{ t(item.titleKey) }}</span>
