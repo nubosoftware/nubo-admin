@@ -3,6 +3,9 @@ import { createPinia } from 'pinia'
 import { router } from './router'
 import { routes } from './router/routes'
 import '@fontsource-variable/inter'
+// vue-sonner 2 ships its CSS separately: without it the toaster is an unstyled list below the page and no action
+// result is ever seen (SysAid 13821). Before globals.css so the theme wins.
+import 'vue-sonner/style.css'
 import './styles/globals.css'
 import App from './App.vue'
 import i18n, { applyPluginMessages, browserLocale, setLocale } from './i18n'
