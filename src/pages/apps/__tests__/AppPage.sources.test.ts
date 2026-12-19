@@ -98,6 +98,22 @@ describe('App page sources and tabs', () => {
     expect(q('app-managed-note')).toBeNull()
   })
 
+  it('managed app: no core Delete of the app on any tab (the plugin removes it; the list hides its Delete too)', async () => {
+    source(async () => ({ 'com.a': info }))
+    await mountPage()
+    const appDelete = () => [
+      ...document.querySelectorAll('[data-test^="apps-delete"], [data-test^="app-delete"]'),
+      ...[...document.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Delete'),
+    ]
+    expect(q('app-tab-profiles')).not.toBeNull()
+    expect(appDelete()).toEqual([])
+    for (const tab of ['app-tab-profiles', 'app-tab-groups', 'app-tab-details']) {
+      q(tab)!.click()
+      await flushPromises()
+      expect(appDelete(), tab).toEqual([])
+    }
+  })
+
   it('unmanaged app unchanged', async () => {
     source(async () => ({ 'com.a': { label: 'Other', managed: false } }))
     await mountPage()
