@@ -64,6 +64,11 @@ const extTabs = ref<ExtTab[]>([])
 const sources = useAppSources()
 // "Managed" comes only from a successful lookup; a failed or missing one leaves the app editable.
 const managed = computed(() => loaded.value && sources.infoFor(pkg.value)?.managed === true)
+// Header version of a managed app: the source's own label + version (the APK version is only the wrapper's).
+const managedVersion = computed(() => {
+  const i = sources.infoFor(pkg.value)
+  return managed.value && i ? [i.label, i.version].filter(Boolean).join(' ') : ''
+})
 const SOURCE_TIMEOUT = 5000
 // A plugin tab's label: `plugins.<plugin id>.<labelKey>` when the plugin's locales define it, else core message / plain text.
 function extLabel(labelKey: string, source: string | undefined): string {
@@ -92,10 +97,16 @@ async function loadExtensions() {
   extTabs.value = defs
     .filter((_, i) => flags[i])
     .map((d) => ({ value: d.value, label: extLabel(d.labelKey, appTabSource(d.value)), component: markRaw(d.component) }))
+  applyQueryTab()
+}
+// `?tab=<value>`: a core tab or a loaded plugin tab. A plugin value that is not loaded yet is applied by loadExtensions.
+function applyQueryTab() {
   const want = route.query?.tab
   const wanted = Array.isArray(want) ? want[0] : want
-  if (wanted && extTabs.value.some((x) => x.value === wanted)) pluginTab.value = wanted
+  if (!wanted) return
+  if (TABS.includes(wanted as Tab) || extTabs.value.some((x) => x.value === wanted)) tab.value = wanted
 }
+watch(() => route.query?.tab, applyQueryTab)
 
 const details = ref<AppDetailsData>({})
 const profiles = ref<NonNullable<AppDetailsReply['emails']>>([])
@@ -287,7 +298,7 @@ const renderExt = () => (activeExt.value ? h(activeExt.value.component, { packag
 
 <template>
   <div
-    class="grid gap-4"
+    class="grid grid-cols-[minmax(0,1fr)] gap-4"
     data-test="app-page"
   >
     <EmptyState
@@ -328,7 +339,17 @@ const renderExt = () => (activeExt.value ? h(activeExt.value.component, { packag
                 data-test="app-package"
               >{{ t('App ID') }}: {{ pkg }}</span>
               <template v-if="loaded">
-                <span data-test="app-version">{{ t('Version Name') }}: {{ details.versionname ?? '' }}</span>
+                <template v-if="managedVersion">
+                  <span data-test="app-version">{{ managedVersion }}</span>
+                  <span
+                    class="text-xs"
+                    data-test="app-wrapper-version"
+                  >{{ t('Wrapper') }} {{ details.versionname ?? '' }}</span>
+                </template>
+                <span
+                  v-else
+                  data-test="app-version"
+                >{{ t('Version Name') }}: {{ details.versionname ?? '' }}</span>
                 <span data-test="app-total">{{ t('Profiles') }}: {{ total }}</span>
               </template>
             </div>
@@ -358,10 +379,13 @@ const renderExt = () => (activeExt.value ? h(activeExt.value.component, { packag
         @assign="pickOpen = true"
         @remove="removeProfile"
       />
-      <component
-        :is="renderExt"
+      <div
         v-else-if="activeExt"
-      />
+        class="min-w-0"
+        data-test="app-ext"
+      >
+        <component :is="renderExt" />
+      </div>
       <AppGroupsTab
         v-else
         ref="groupsTab"

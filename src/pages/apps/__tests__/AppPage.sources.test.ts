@@ -122,4 +122,61 @@ describe('App page sources and tabs', () => {
     expect(q('app-add-groups')).not.toBeNull()
     expect(q('app-group-remove')).not.toBeNull()
   })
+
+  it('wide plugin tab cannot stretch the page: page grid column minmax(0,1fr), tab wrapped in min-w-0', async () => {
+    tabs(async () => true)
+    h.route.query = { tab: 'appbuilder' }
+    await mountPage()
+    expect(q('app-page')!.className).toContain('grid-cols-[minmax(0,1fr)]')
+    const wrap = q('app-ext')!
+    expect(wrap.className).toContain('min-w-0')
+    expect(wrap.querySelector('[data-test="panel"]')).not.toBeNull()
+  })
+
+  it('?tab= applied when only the query changes on the open app page', async () => {
+    const route = reactive({ params: { packageName: 'com.a' }, query: {} as Record<string, string> })
+    h.route = route as never
+    tabs(async () => true)
+    await mountPage()
+    expect(q('app-tab-appbuilder')).not.toBeNull()
+    expect(q('panel')).toBeNull()
+    route.query = { tab: 'appbuilder' }
+    await flushPromises()
+    expect(q('panel')!.textContent).toBe('panel com.a')
+    expect(h.getAppDetails).toHaveBeenCalledTimes(1)
+    route.query = { tab: 'groups' }
+    await flushPromises()
+    expect(q('panel')).toBeNull()
+    expect(q('app-add-groups')).not.toBeNull()
+  })
+
+  it('?tab= set before the extension tabs load is applied once they load', async () => {
+    const route = reactive({ params: { packageName: 'com.a' }, query: {} as Record<string, string> })
+    h.route = route as never
+    let release!: (v: boolean) => void
+    tabs(() => new Promise<boolean>((r) => { release = r }))
+    await mountPage()
+    route.query = { tab: 'appbuilder' }
+    await flushPromises()
+    expect(q('panel')).toBeNull()
+    release(true)
+    await flushPromises()
+    expect(q('panel')!.textContent).toBe('panel com.a')
+  })
+
+  it('managed app header shows the source label + version, wrapper version smaller', async () => {
+    source(async () => ({ 'com.a': { ...info, version: '0.2.1' } }))
+    await mountPage()
+    expect(q('app-version')!.textContent!.trim()).toBe('App Builder 0.2.1')
+    const wrapper = q('app-wrapper-version')!
+    expect(wrapper.textContent!.trim()).toBe('Wrapper 1.2')
+    expect(wrapper.className).toContain('text-xs')
+  })
+
+  it('unmanaged app header keeps Version Name', async () => {
+    source(async () => ({ 'com.a': { label: 'Other', managed: false, version: '9' } }))
+    await mountPage()
+    expect(q('app-version')!.textContent!.trim()).toBe('Version Name: 1.2')
+    expect(q('app-wrapper-version')).toBeNull()
+  })
 })
