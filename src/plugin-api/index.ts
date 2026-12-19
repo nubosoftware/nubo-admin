@@ -23,6 +23,7 @@ export type {
   PluginRouteMeta,
   ProfileFieldExtension,
 } from './types'
+export type { AppSource, AppSourceInfo, AppTab } from '@/extensions/types'
 
 // ---- session, HTTP, streams --------------------------------------------------------------------------------------
 /** The signed-in admin (session store): `activePlugins`, `checkPermission(path, mode)`, `mainDomain`, ... */

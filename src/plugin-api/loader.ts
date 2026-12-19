@@ -2,7 +2,7 @@
  * Admin plugin loader (API v2, rulings C4–C12). Host side: plugins never import this file.
  *
  * `loadPlugins` imports each `src/plugins/<id>/main.{ts,js}` lazily, validates its `defineAdminPlugin` descriptor and
- * registers it: routes (wrapped in PluginGate) through `host.addRoute`, `profile.fields` through the extension
+ * registers it: routes (wrapped in PluginGate) through `host.addRoute`, `profile.fields`, `apps.source` and `app.tabs` through the extension
  * registry, and returns everything else (messages, menus, chat routes, disabled keys, per-plugin status) for `main.ts`
  * to hand to i18n and the `plugins` store. A failure in one plugin (import, validation, registration) marks that plugin
  * `failed` and never stops the others or the app.
@@ -13,7 +13,7 @@ import type { RouteComponent, RouteRecordRaw } from 'vue-router'
 import EmptyState from '@/components/app/EmptyState.vue'
 import PluginGate from '@/components/app/PluginGate.vue'
 import { registerExtension as coreRegisterExtension } from '@/extensions/registry'
-import type { ExtensionPoint, ExtensionPoints, ProfileField } from '@/extensions/types'
+import type { AppSource, AppTab, ExtensionPoint, ExtensionPoints, ProfileField } from '@/extensions/types'
 import type { PluginMessages } from '@/i18n'
 import { CORE_MENU_KEYS, NAV_GROUP_IDS, type MenuEntry, type NavGroupId, type SessionLike } from '@/nav/menu'
 import { pluginAllowed, type PluginChatRoute } from '@/nav/chatRoutes'
@@ -388,6 +388,39 @@ export function snapshotProfileField(f: unknown): { field: ProfileField } | { pr
   }
 }
 
+/** A plain copy of an `apps.source` entry, or its problem. */
+export function snapshotAppSource(v: unknown): { source: AppSource } | { problem: string } {
+  try {
+    if (!isObject(v)) return { problem: 'is not an object' }
+    const { id, lookup } = v
+    if (typeof id !== 'string' || !id) return { problem: 'needs a string "id"' }
+    if (typeof lookup !== 'function') return { problem: `"${id}" needs a function "lookup"` }
+    return { source: { id, lookup: lookup as AppSource['lookup'] } }
+  } catch (e) {
+    return { problem: `could not be read: ${errMessage(e)}` }
+  }
+}
+
+const APP_TAB_VALUE = /^[a-z][a-z0-9-]{0,31}$/
+
+/** A plain copy of an `app.tabs` entry, or its problem. */
+export function snapshotAppTab(v: unknown): { tab: AppTab } | { problem: string } {
+  try {
+    if (!isObject(v)) return { problem: 'is not an object' }
+    const { value, labelKey, component, appliesTo } = v
+    if (typeof value !== 'string' || !value) return { problem: 'needs a string "value"' }
+    if (!APP_TAB_VALUE.test(value)) return { problem: `"${value}" value must match ${APP_TAB_VALUE.source}` }
+    if (typeof labelKey !== 'string' || !labelKey) return { problem: `"${value}" needs a string "labelKey"` }
+    if (component === null || (typeof component !== 'object' && typeof component !== 'function')) {
+      return { problem: `"${value}" needs a "component"` }
+    }
+    if (typeof appliesTo !== 'function') return { problem: `"${value}" needs a function "appliesTo"` }
+    return { tab: { value, labelKey, component: markRaw(component as object) as Component, appliesTo: appliesTo as AppTab['appliesTo'] } }
+  } catch (e) {
+    return { problem: `could not be read: ${errMessage(e)}` }
+  }
+}
+
 type Settled = { ok: true; value: unknown } | { ok: false; error: unknown }
 
 /** `load()` settled, or failed with "import timed out" after `ms` (review #6). Never rejects. */
@@ -534,8 +567,32 @@ export async function loadPlugins(
           })
         }
       }
+      const sources: AppSource[] = []
+      const rawSources = d.extensions?.['apps.source']
+      if (rawSources !== undefined) {
+        if (!Array.isArray(rawSources)) rec.warnings.push('extensions["apps.source"] must be an array; ignored')
+        else {
+          rawSources.forEach((x, i) => {
+            const snap = snapshotAppSource(x)
+            if ('problem' in snap) rec.warnings.push(`apps.source[${i}] ${snap.problem}; ignored`)
+            else sources.push(snap.source)
+          })
+        }
+      }
+      const tabs: AppTab[] = []
+      const rawTabs = d.extensions?.['app.tabs']
+      if (rawTabs !== undefined) {
+        if (!Array.isArray(rawTabs)) rec.warnings.push('extensions["app.tabs"] must be an array; ignored')
+        else {
+          rawTabs.forEach((x, i) => {
+            const snap = snapshotAppTab(x)
+            if ('problem' in snap) rec.warnings.push(`app.tabs[${i}] ${snap.problem}; ignored`)
+            else tabs.push(snap.tab)
+          })
+        }
+      }
       for (const k of Object.keys(d.extensions ?? {})) {
-        if (k !== 'profile.fields') rec.warnings.push(`unknown extension point "${k}"; ignored`)
+        if (k !== 'profile.fields' && k !== 'apps.source' && k !== 'app.tabs') rec.warnings.push(`unknown extension point "${k}"; ignored`)
       }
 
       // Registration, one route at a time: a route the router refuses is removed again and refused alone.
@@ -551,6 +608,8 @@ export async function loadPlugins(
         rec.routes.push(String(r.name))
       }
       if (fields.length) register('profile.fields', fields, folder)
+      if (sources.length) register('apps.source', sources, folder)
+      if (tabs.length) register('app.tabs', tabs, folder)
 
       if (messages.locales) result.messages.namespaces[folder] = messages.locales
       if (messages.coreLocales) result.messages.coreLocales.push(messages.coreLocales)
