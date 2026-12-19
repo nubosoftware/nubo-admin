@@ -62,7 +62,8 @@ const tab = computed({
 interface ExtTab { value: string; label: string; component: Component }
 const extTabs = ref<ExtTab[]>([])
 const sources = useAppSources()
-// "Managed" comes only from a successful lookup; a failed or missing one leaves the app editable.
+// "Managed" (a source such as App Builder owns the app) comes only from a successful lookup. It only picks the header
+// version here; Profiles and Groups are assigned like any app, and core Delete stays hidden (AppsPage).
 const managed = computed(() => loaded.value && sources.infoFor(pkg.value)?.managed === true)
 // Header version of a managed app: the source's own label + version (the APK version is only the wrapper's).
 const managedVersion = computed(() => {
@@ -375,7 +376,6 @@ const renderExt = () => (activeExt.value ? h(activeExt.value.component, { packag
         v-else-if="tab === 'profiles'"
         :profiles="profiles"
         :can-install="canInstall && loaded"
-        :read-only="managed"
         @assign="pickOpen = true"
         @remove="removeProfile"
       />
@@ -391,7 +391,6 @@ const renderExt = () => (activeExt.value ? h(activeExt.value.component, { packag
         ref="groupsTab"
         :groups="groups"
         :can-install="canInstall && loaded"
-        :read-only="managed"
         @pick="pickGroup"
         @remove="removeGroup"
       />

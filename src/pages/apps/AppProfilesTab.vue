@@ -10,7 +10,7 @@ import type { TableState } from '@/lib/tableQuery'
 import { usePageContext } from '@/composables/usePageContext'
 
 type P = { email: string; firstname?: string; lastname?: string }
-const props = defineProps<{ profiles: P[]; canInstall: boolean; readOnly?: boolean }>()
+const props = defineProps<{ profiles: P[]; canInstall: boolean }>()
 const emit = defineEmits<{ assign: []; remove: [p: P] }>()
 const { t } = useI18n()
 
@@ -39,7 +39,7 @@ const columns = computed<ColumnDef<P>[]>(() => [
     data-test="app-card-profiles"
   >
     <template
-      v-if="canInstall && !readOnly"
+      v-if="canInstall"
       #actions
     >
       <Button
@@ -49,13 +49,6 @@ const columns = computed<ColumnDef<P>[]>(() => [
         <UserPlus class="size-4" />{{ t('Assign Profiles to App') }}
       </Button>
     </template>
-    <p
-      v-if="readOnly"
-      class="mb-3 text-sm text-muted-foreground"
-      data-test="app-managed-note"
-    >
-      {{ t('Managed by App Builder — use the Deployments tab') }}
-    </p>
     <DataTable
       v-model:state="state"
       :columns="columns"
@@ -66,7 +59,7 @@ const columns = computed<ColumnDef<P>[]>(() => [
     >
       <template #cell-actions="{ row }">
         <Button
-          v-if="canInstall && !readOnly"
+          v-if="canInstall"
           variant="ghost"
           size="icon"
           class="text-destructive"

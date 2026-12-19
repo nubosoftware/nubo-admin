@@ -12,7 +12,7 @@ import { listGroups, type GroupRef } from '@/api/groups'
 import type { TableState } from '@/lib/tableQuery'
 import { usePageContext } from '@/composables/usePageContext'
 
-const props = defineProps<{ groups: GroupRef[]; canInstall: boolean; readOnly?: boolean }>()
+const props = defineProps<{ groups: GroupRef[]; canInstall: boolean }>()
 const emit = defineEmits<{ pick: [g: GroupRef]; remove: [g: GroupRef] }>()
 const { t } = useI18n()
 
@@ -79,7 +79,7 @@ defineExpose({ closeAdd: () => { addOpen.value = false } })
     data-test="app-card-groups"
   >
     <template
-      v-if="canInstall && !readOnly"
+      v-if="canInstall"
       #actions
     >
       <Button
@@ -89,13 +89,6 @@ defineExpose({ closeAdd: () => { addOpen.value = false } })
         <Plus class="size-4" />{{ t('Add Groups') }}
       </Button>
     </template>
-    <p
-      v-if="readOnly"
-      class="mb-3 text-sm text-muted-foreground"
-      data-test="app-managed-note"
-    >
-      {{ t('Managed by App Builder — use the Deployments tab') }}
-    </p>
     <DataTable
       v-model:state="state"
       :columns="columns"
@@ -106,7 +99,7 @@ defineExpose({ closeAdd: () => { addOpen.value = false } })
     >
       <template #cell-actions="{ row }">
         <Button
-          v-if="canInstall && !readOnly"
+          v-if="canInstall"
           variant="ghost"
           size="icon"
           class="text-destructive"

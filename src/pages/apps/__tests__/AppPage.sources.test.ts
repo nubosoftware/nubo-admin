@@ -32,7 +32,6 @@ const reply = () => ({
 })
 const Panel = defineComponent({ props: { packageName: { type: String, default: '' } }, setup: (p) => () => vh('div', { 'data-test': 'panel' }, `panel ${p.packageName}`) })
 const info = { label: 'App Builder', managed: true }
-const MANAGED = 'Managed by App Builder — use the Deployments tab'
 
 async function mountPage() {
   const pinia = createPinia()
@@ -84,19 +83,19 @@ describe('App page sources and tabs', () => {
     expect(q('app-tab-profiles')).not.toBeNull()
   })
 
-  it('managed apps: Profiles/Groups read-only with the line, no delete', async () => {
+  it('managed apps: Profiles/Groups editable like any app, no managed line', async () => {
     source(async () => ({ 'com.a': info }))
     await mountPage()
     q('app-tab-profiles')!.click()
     await flushPromises()
-    expect(q('app-assign-profiles')).toBeNull()
-    expect(q('app-profile-remove')).toBeNull()
-    expect(q('app-managed-note')!.textContent).toBe(MANAGED)
+    expect(q('app-assign-profiles')).not.toBeNull()
+    expect(q('app-profile-remove')).not.toBeNull()
+    expect(q('app-managed-note')).toBeNull()
     q('app-tab-groups')!.click()
     await flushPromises()
-    expect(q('app-add-groups')).toBeNull()
-    expect(q('app-group-remove')).toBeNull()
-    expect(q('app-managed-note')!.textContent).toBe(MANAGED)
+    expect(q('app-add-groups')).not.toBeNull()
+    expect(q('app-group-remove')).not.toBeNull()
+    expect(q('app-managed-note')).toBeNull()
   })
 
   it('unmanaged app unchanged', async () => {

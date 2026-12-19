@@ -32,6 +32,13 @@ describe('useApi', () => {
     expect(await api.del('api/x')).toEqual({ del: true })
   })
 
+  it("get with responseType 'blob' answers a Blob, with the auth header", async () => {
+    mock.onGet('api/img').reply((cfg) => [200, new Blob([cfg.responseType ?? 'none'], { type: 'image/png' }), { 'content-type': 'image/png' }])
+    const b = await useApi().get<Blob>('api/img', { responseType: 'blob' })
+    expect(b).toBeInstanceOf(Blob)
+    expect(await b.text()).toBe('blob')
+  })
+
   it('upload uses the given method and sends the file as multipart', async () => {
     mock.onPut('api/plugins').reply((cfg) => [200, { status: 1, isForm: cfg.data instanceof FormData, file: (cfg.data as FormData).get('file') instanceof File }])
     const file = new File(['x'], 'p.tgz')

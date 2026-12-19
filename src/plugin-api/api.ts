@@ -14,6 +14,8 @@ export interface ApiCallOptions {
   signal?: AbortSignal
   /** Query string parameters. */
   params?: Record<string, unknown>
+  /** `'blob'`: the reply body is a Blob (an image or a file), still sent with the admin's auth header. */
+  responseType?: 'blob'
 }
 
 /** Options of `useApi().upload`. */
@@ -43,6 +45,7 @@ const cfg = (o: ApiCallOptions = {}): AxiosRequestConfig => ({
   timeout: o.timeout,
   signal: o.signal,
   params: o.params,
+  responseType: o.responseType,
 })
 
 const pluginApi: PluginApi = {
