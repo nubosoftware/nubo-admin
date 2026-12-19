@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, h, markRaw, ref, watch, type Component } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
@@ -21,12 +21,14 @@ import { isHttpError } from '@/lib/httpError'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import { usePageContext } from '@/composables/usePageContext'
+import { appTabSource, getExtensions } from '@/extensions/registry'
+import { useAppSources } from './useAppSources'
 import AppDetailsTab from './AppDetailsTab.vue'
 import AppGroupsTab from './AppGroupsTab.vue'
 import AppProfilesTab from './AppProfilesTab.vue'
 
 const route = useRoute()
-const { t } = useI18n()
+const { t, te } = useI18n()
 const session = useSessionStore()
 const ui = useUiStore()
 const confirm = useConfirm()
@@ -45,7 +47,55 @@ type Tab = 'details' | 'profiles' | 'groups'
 const TABS: Tab[] = ['details', 'profiles', 'groups']
 // Own page-state key (the old page shared `page_data_AppDetails` with Firewall: ruling §2.4).
 const pageState = usePageState('AppDetails', { tab: 'details' as Tab }, ['tab'], (v) => ({ tab: TABS.includes(v.tab) ? v.tab : 'details' }))
-const tab = computed({ get: () => pageState.value.tab, set: (v: string) => (pageState.value = { tab: v as Tab }) })
+// A plugin tab (`app.tabs`) is kept apart from the persisted core tab, which only knows the three core values.
+const pluginTab = ref<string | null>(null)
+const tab = computed({
+  get: (): string => pluginTab.value ?? pageState.value.tab,
+  set: (v: string) => {
+    if (TABS.includes(v as Tab)) {
+      pluginTab.value = null
+      pageState.value = { tab: v as Tab }
+    } else pluginTab.value = v
+  },
+})
+
+interface ExtTab { value: string; label: string; component: Component }
+const extTabs = ref<ExtTab[]>([])
+const sources = useAppSources()
+// "Managed" comes only from a successful lookup; a failed or missing one leaves the app editable.
+const managed = computed(() => loaded.value && sources.infoFor(pkg.value)?.managed === true)
+const SOURCE_TIMEOUT = 5000
+// A plugin tab's label: `plugins.<plugin id>.<labelKey>` when the plugin's locales define it, else core message / plain text.
+function extLabel(labelKey: string, source: string | undefined): string {
+  const own = source ? `plugins.${source}.${labelKey}` : ''
+  return own && (te(own) || te(own, 'en')) ? t(own) : t(labelKey)
+}
+async function appliesTo(tb: { appliesTo(p: string): Promise<boolean> }, p: string): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const timeout = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), SOURCE_TIMEOUT) })
+    return (await Promise.race([Promise.resolve().then(() => tb.appliesTo(p)), timeout])) === true
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+async function loadExtensions() {
+  const mine = pkg.value
+  const defs = getExtensions('app.tabs')
+  const [flags] = await Promise.all([
+    Promise.all(defs.map((d) => appliesTo(d, mine))),
+    sources.load([mine]),
+  ])
+  if (pkg.value !== mine) return
+  extTabs.value = defs
+    .filter((_, i) => flags[i])
+    .map((d) => ({ value: d.value, label: extLabel(d.labelKey, appTabSource(d.value)), component: markRaw(d.component) }))
+  const want = route.query?.tab
+  const wanted = Array.isArray(want) ? want[0] : want
+  if (wanted && extTabs.value.some((x) => x.value === wanted)) pluginTab.value = wanted
+}
 
 const details = ref<AppDetailsData>({})
 const profiles = ref<NonNullable<AppDetailsReply['emails']>>([])
@@ -106,6 +156,7 @@ async function fetchApp() {
     notFound.value = false
     loaded.value = true
     setCrumbs()
+    void loadExtensions()
   } catch {
     /* no response: the shell shows the network dialog, the page stays blank */
   }
@@ -121,6 +172,8 @@ watch(
     groups.value = []
     total.value = 0
     pickOpen.value = false
+    extTabs.value = []
+    pluginTab.value = null
     setCrumbs()
     void fetchApp()
   },
@@ -226,7 +279,10 @@ const pageTabs = computed<PageTab[]>(() => [
   { value: 'details', label: t('Details') },
   { value: 'profiles', label: t('Profiles'), count: loaded.value ? profiles.value.length : undefined },
   { value: 'groups', label: t('Groups'), count: loaded.value ? groups.value.length : undefined },
+  ...extTabs.value.map((x) => ({ value: x.value, label: x.label })),
 ])
+const activeExt = computed(() => extTabs.value.find((x) => x.value === tab.value))
+const renderExt = () => (activeExt.value ? h(activeExt.value.component, { packageName: pkg.value }) : null)
 </script>
 
 <template>
@@ -298,14 +354,20 @@ const pageTabs = computed<PageTab[]>(() => [
         v-else-if="tab === 'profiles'"
         :profiles="profiles"
         :can-install="canInstall && loaded"
+        :read-only="managed"
         @assign="pickOpen = true"
         @remove="removeProfile"
+      />
+      <component
+        :is="renderExt"
+        v-else-if="activeExt"
       />
       <AppGroupsTab
         v-else
         ref="groupsTab"
         :groups="groups"
         :can-install="canInstall && loaded"
+        :read-only="managed"
         @pick="pickGroup"
         @remove="removeGroup"
       />

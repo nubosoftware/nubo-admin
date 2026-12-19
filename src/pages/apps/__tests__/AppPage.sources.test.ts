@@ -1,0 +1,125 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h as vh, reactive } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+
+const h = vi.hoisted(() => ({
+  getAppDetails: vi.fn(),
+  route: { params: { packageName: 'com.a' } as Record<string, string>, query: {} as Record<string, string> },
+}))
+vi.mock('@/api/appDetails', () => ({
+  getAppDetails: h.getAppDetails, saveAppDetails: vi.fn(), installAppToProfiles: vi.fn(),
+  installAppToGroup: vi.fn(), uninstallAppFromProfile: vi.fn(), uninstallAppFromGroup: vi.fn(),
+}))
+vi.mock('@/api/profiles', () => ({ listProfiles: vi.fn() }))
+vi.mock('@/api/groups', () => ({ listGroups: vi.fn() }))
+vi.mock('vue-router', () => ({ useRoute: () => h.route, useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+import i18n from '@/i18n'
+import AppPage from '../AppPage.vue'
+import { registerExtension, resetExtensions } from '@/extensions/registry'
+import { useSessionStore } from '@/stores/session'
+
+enableAutoUnmount(afterEach)
+const q = (s: string) => document.querySelector<HTMLElement>(`[data-test="${s}"]`)
+const reply = () => ({
+  status: 1,
+  appDetails: { appname: 'Alpha', packagename: 'com.a', versionname: '1.2', versioncode: 7, displayprotocol: 2, base_image_app: 1 },
+  totalNumOfUsers: 1,
+  emails: [{ email: 'bob@nubo0.com', firstname: 'Bob', lastname: 'Lee' }],
+  groups: [{ groupName: 'Devs', adDomain: '' }],
+})
+const Panel = defineComponent({ props: { packageName: { type: String, default: '' } }, setup: (p) => () => vh('div', { 'data-test': 'panel' }, `panel ${p.packageName}`) })
+const info = { label: 'App Builder', managed: true }
+const MANAGED = 'Managed by App Builder — use the Deployments tab'
+
+async function mountPage() {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const s = useSessionStore()
+  s.isAuthenticated = true
+  s.permissions = { '/apps': 'rwi' }
+  const w = mount(AppPage, { attachTo: document.body, global: { plugins: [pinia, i18n] } })
+  await flushPromises()
+  return w
+}
+const tabs = (appliesTo: () => Promise<boolean>) =>
+  registerExtension('app.tabs', [{ value: 'appbuilder', labelKey: 'Deployments', component: Panel, appliesTo }], 'appbuilder')
+const source = (lookup: () => Promise<Record<string, unknown>>) =>
+  registerExtension('apps.source', [{ id: 'appbuilder', lookup: lookup as never }], 'appbuilder')
+
+beforeEach(() => {
+  localStorage.clear()
+  document.body.innerHTML = ''
+  resetExtensions()
+  h.route.params = reactive({ packageName: 'com.a' }) as Record<string, string>
+  h.route.query = {}
+  h.getAppDetails.mockReset().mockResolvedValue(reply())
+})
+
+describe('App page sources and tabs', () => {
+  it('plugin tab appended only when appliesTo is true, opened by ?tab=appbuilder', async () => {
+    tabs(async () => false)
+    const w1 = await mountPage()
+    expect(q('app-tab-appbuilder')).toBeNull()
+    expect(q('app-tab-details')).not.toBeNull()
+
+    w1.unmount()
+    resetExtensions()
+    localStorage.clear()
+    const applies = vi.fn().mockResolvedValue(true)
+    tabs(applies)
+    h.route.query = { tab: 'appbuilder' }
+    await mountPage()
+    expect(applies).toHaveBeenCalledWith('com.a')
+    expect(q('app-tab-appbuilder')!.textContent).toContain('Deployments')
+    expect(q('panel')!.textContent).toBe('panel com.a')
+  })
+
+  it('an appliesTo that throws leaves the core tabs only', async () => {
+    tabs(async () => { throw new Error('down') })
+    await mountPage()
+    expect(q('app-tab-appbuilder')).toBeNull()
+    expect(q('app-tab-profiles')).not.toBeNull()
+  })
+
+  it('managed apps: Profiles/Groups read-only with the line, no delete', async () => {
+    source(async () => ({ 'com.a': info }))
+    await mountPage()
+    q('app-tab-profiles')!.click()
+    await flushPromises()
+    expect(q('app-assign-profiles')).toBeNull()
+    expect(q('app-profile-remove')).toBeNull()
+    expect(q('app-managed-note')!.textContent).toBe(MANAGED)
+    q('app-tab-groups')!.click()
+    await flushPromises()
+    expect(q('app-add-groups')).toBeNull()
+    expect(q('app-group-remove')).toBeNull()
+    expect(q('app-managed-note')!.textContent).toBe(MANAGED)
+  })
+
+  it('unmanaged app unchanged', async () => {
+    source(async () => ({ 'com.a': { label: 'Other', managed: false } }))
+    await mountPage()
+    q('app-tab-profiles')!.click()
+    await flushPromises()
+    expect(q('app-assign-profiles')).not.toBeNull()
+    expect(q('app-profile-remove')).not.toBeNull()
+    expect(q('app-managed-note')).toBeNull()
+  })
+
+  it('managed_only_from_successful_lookup', async () => {
+    source(async () => { throw new Error('plugin unreachable') })
+    await mountPage()
+    q('app-tab-profiles')!.click()
+    await flushPromises()
+    expect(q('app-assign-profiles')).not.toBeNull()
+    expect(q('app-profile-remove')).not.toBeNull()
+    expect(q('app-managed-note')).toBeNull()
+    q('app-tab-groups')!.click()
+    await flushPromises()
+    expect(q('app-add-groups')).not.toBeNull()
+    expect(q('app-group-remove')).not.toBeNull()
+  })
+})
