@@ -120,7 +120,7 @@ private. The exports, each with a one-line description, are in [`index.ts`](./in
 - kit: `PageHeader`, `DataTable`, `DataTableToolbar`, `KpiCard`, `ChartCard`, `FormField`, `SectionCard`,
   `ConfirmDialog`, `ActionDialog`, `ActionMenu`, `StatusBadge`, `ToneBadge`, `EmptyState`, `CopyField`, `PageTabs`,
   `DescriptionList`, `ReadonlyField`, `SecretField`, `DatePicker`, `DateRangeSelect`, `MultiSelect`, `Combobox`,
-  `TruncateCell`, `Meter`, `FileUploadField`, `PickProfilesDialog`, `AsyncAutocomplete`
+  `TruncateCell`, `Meter`, `FileUploadField`, `PickProfilesDialog`, `AsyncAutocomplete`, `MarkdownText` (`:text` markdown, sanitised; use it instead of `v-html`)
 - shadcn-vue primitives (`Button`, `Card*`, `Dialog*`, `Input`, `Select*`, `Table*`, `Tabs*`, `Tooltip*`, ...), named or
   as the `ui` namespace
 

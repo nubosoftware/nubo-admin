@@ -123,6 +123,8 @@ export { default as FileUploadField } from '@/components/app/FileUploadField.vue
 export { default as PickProfilesDialog } from '@/components/app/PickProfilesDialog.vue'
 /** Autocomplete fed by an async search. */
 export { default as AsyncAutocomplete } from '@/components/app/AsyncAutocomplete.vue'
+/** Safe rendered markdown (`:text`); plugins must not use v-html themselves. */
+export { default as MarkdownText } from '@/components/app/MarkdownText.vue'
 
 // ---- shadcn-vue primitives (components/ui) -----------------------------------------------------------------------
 /** Button, Card, Dialog, Input, Select, Table, Tabs, Tooltip, ... (named) — also as the `ui` namespace. */
