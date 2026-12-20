@@ -1,0 +1,4 @@
+# Read by Tailwind's scanner (the ignore-file format), not by git: the plugin copies here are gitignored, and
+# Tailwind 4 skips gitignored files even under @source "../plugins" in src/styles/globals.css. This file
+# re-includes them so the classes used only by plugin pages are in the console's CSS.
+!*

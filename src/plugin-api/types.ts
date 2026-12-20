@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import type { RouteMeta, RouteRecordRaw } from 'vue-router'
-import type { ProfileField } from '@/extensions/types'
+import type { AppSource, AppTab, ProfileField } from '@/extensions/types'
 import type { NavGroupId } from '@/nav/menu'
 import type { ChatRouteMeta, ChatRouteParam } from '@/router/routes'
 
@@ -73,6 +73,10 @@ export type ProfileFieldExtension = ProfileField
 /** Extension points a plugin may fill. */
 export interface PluginExtensions {
   'profile.fields'?: ProfileFieldExtension[]
+  /** Adds a Source column to the Apps list. */
+  'apps.source'?: AppSource[]
+  /** Adds tabs to the app page. */
+  'app.tabs'?: AppTab[]
 }
 
 /** The descriptor `main.ts` default-exports through `defineAdminPlugin` (plugin API v2). */

@@ -112,7 +112,7 @@ private. The exports, each with a one-line description, are in [`index.ts`](./in
 - descriptor: `defineAdminPlugin` + types (`AdminPluginDescriptor`, `PluginRoute`, `PluginRouteMeta`, `PluginMenuItem`,
   `PluginMenuContext`, `PluginPermission`, `PluginLocales`, `ProfileFieldExtension`, ...)
 - session / HTTP: `useSession()`, `useApi()` → `{ get, post, put, del, upload(url, file, { method }) }` with per-call
-  `headers`, `timeout`, `signal`, `params`; `openSse(path, { method, body, headers, signal })` (auth header, no token in
+  `headers`, `timeout`, `signal`, `params`, `responseType: 'blob'` (an image or file reply as a Blob); `openSse(path, { method, body, headers, signal })` (auth header, no token in
   the URL) + `readSse`, `SseHttpError`, `SseIdleTimeout`
 - page helpers: `toast`, `useConfirm`, `usePageState`, `usePolling`, `usePageContext`, `usePluginI18n()`
   (`t('key')` = `plugins.<id>.key`, falling back to core messages / the key), `fmtTime`, `fmtDuration`,

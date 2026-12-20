@@ -287,6 +287,50 @@ describe('profile.fields validation at load (review #12)', () => {
   })
 })
 
+describe('apps.source and app.tabs validation at load', () => {
+  const lookup = async () => ({})
+  const appliesTo = async () => true
+  const component = { render: () => null }
+  it('valid items are registered; bad ones are warnings', async () => {
+    const { rec, registered } = await loadInto([
+      {
+        id: 'cat',
+        extensions: {
+          'apps.source': [{ id: 'good', lookup }, null as never, { id: 'nolookup', lookup: 'x' as never }, { lookup } as never],
+          'app.tabs': [
+            { value: 'builder', labelKey: 'tab', component, appliesTo },
+            { value: 'Bad Value', labelKey: 'tab', component, appliesTo },
+            { value: 'nolabel', component, appliesTo } as never,
+            { value: 'nocomp', labelKey: 't', component: 3 as never, appliesTo },
+            { value: 'noapplies', labelKey: 't', component, appliesTo: 'x' as never },
+          ],
+        },
+      },
+    ])
+    expect(rec('cat').warnings).toEqual([
+      'apps.source[1] is not an object; ignored',
+      'apps.source[2] "nolookup" needs a function "lookup"; ignored',
+      'apps.source[3] needs a string "id"; ignored',
+      'app.tabs[1] "Bad Value" value must match ^[a-z][a-z0-9-]{0,31}$; ignored',
+      'app.tabs[2] "nolabel" needs a string "labelKey"; ignored',
+      'app.tabs[3] "nocomp" needs a "component"; ignored',
+      'app.tabs[4] "noapplies" needs a function "appliesTo"; ignored',
+    ])
+    expect(registered).toHaveBeenCalledWith('apps.source', [{ id: 'good', lookup }], 'cat')
+    expect(registered).toHaveBeenCalledWith('app.tabs', [{ value: 'builder', labelKey: 'tab', component, appliesTo }], 'cat')
+  })
+  it('a non-array is one warning and the point is ignored', async () => {
+    const { rec, registered } = await loadInto([
+      { id: 'bad', extensions: { 'apps.source': {} as never, 'app.tabs': 'x' as never } },
+    ])
+    expect(rec('bad').warnings).toEqual([
+      'extensions["apps.source"] must be an array; ignored',
+      'extensions["app.tabs"] must be an array; ignored',
+    ])
+    expect(registered).not.toHaveBeenCalled()
+  })
+})
+
 describe('menu items and pages (review #14)', () => {
   it('a static menu item with a throwing getter is a warning at load; the others stay', async () => {
     const evil = { key: 'Evil', titleKey: 't', to: '/e', icon: Puzzle }

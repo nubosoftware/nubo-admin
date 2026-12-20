@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+/* The admin plugins are copied into the gitignored src/plugins/; src/plugins/.ignore lets Tailwind 4 scan them. */
+@source "../plugins";
 
 @custom-variant dark (&:is(.dark *));
 

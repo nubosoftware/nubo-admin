@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, h, markRaw, ref, watch, type Component } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
@@ -21,12 +21,14 @@ import { isHttpError } from '@/lib/httpError'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import { usePageContext } from '@/composables/usePageContext'
+import { appTabSource, getExtensions } from '@/extensions/registry'
+import { useAppSources } from './useAppSources'
 import AppDetailsTab from './AppDetailsTab.vue'
 import AppGroupsTab from './AppGroupsTab.vue'
 import AppProfilesTab from './AppProfilesTab.vue'
 
 const route = useRoute()
-const { t } = useI18n()
+const { t, te } = useI18n()
 const session = useSessionStore()
 const ui = useUiStore()
 const confirm = useConfirm()
@@ -45,7 +47,67 @@ type Tab = 'details' | 'profiles' | 'groups'
 const TABS: Tab[] = ['details', 'profiles', 'groups']
 // Own page-state key (the old page shared `page_data_AppDetails` with Firewall: ruling §2.4).
 const pageState = usePageState('AppDetails', { tab: 'details' as Tab }, ['tab'], (v) => ({ tab: TABS.includes(v.tab) ? v.tab : 'details' }))
-const tab = computed({ get: () => pageState.value.tab, set: (v: string) => (pageState.value = { tab: v as Tab }) })
+// A plugin tab (`app.tabs`) is kept apart from the persisted core tab, which only knows the three core values.
+const pluginTab = ref<string | null>(null)
+const tab = computed({
+  get: (): string => pluginTab.value ?? pageState.value.tab,
+  set: (v: string) => {
+    if (TABS.includes(v as Tab)) {
+      pluginTab.value = null
+      pageState.value = { tab: v as Tab }
+    } else pluginTab.value = v
+  },
+})
+
+interface ExtTab { value: string; label: string; component: Component }
+const extTabs = ref<ExtTab[]>([])
+const sources = useAppSources()
+// "Managed" (a source such as App Builder owns the app) comes only from a successful lookup. It only picks the header
+// version here; Profiles and Groups are assigned like any app, and core Delete stays hidden (AppsPage).
+const managed = computed(() => loaded.value && sources.infoFor(pkg.value)?.managed === true)
+// Header version of a managed app: the source's own label + version (the APK version is only the wrapper's).
+const managedVersion = computed(() => {
+  const i = sources.infoFor(pkg.value)
+  return managed.value && i ? [i.label, i.version].filter(Boolean).join(' ') : ''
+})
+const SOURCE_TIMEOUT = 5000
+// A plugin tab's label: `plugins.<plugin id>.<labelKey>` when the plugin's locales define it, else core message / plain text.
+function extLabel(labelKey: string, source: string | undefined): string {
+  const own = source ? `plugins.${source}.${labelKey}` : ''
+  return own && (te(own) || te(own, 'en')) ? t(own) : t(labelKey)
+}
+async function appliesTo(tb: { appliesTo(p: string): Promise<boolean> }, p: string): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const timeout = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), SOURCE_TIMEOUT) })
+    return (await Promise.race([Promise.resolve().then(() => tb.appliesTo(p)), timeout])) === true
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+async function loadExtensions() {
+  const mine = pkg.value
+  const defs = getExtensions('app.tabs')
+  const [flags] = await Promise.all([
+    Promise.all(defs.map((d) => appliesTo(d, mine))),
+    sources.load([mine]),
+  ])
+  if (pkg.value !== mine) return
+  extTabs.value = defs
+    .filter((_, i) => flags[i])
+    .map((d) => ({ value: d.value, label: extLabel(d.labelKey, appTabSource(d.value)), component: markRaw(d.component) }))
+  applyQueryTab()
+}
+// `?tab=<value>`: a core tab or a loaded plugin tab. A plugin value that is not loaded yet is applied by loadExtensions.
+function applyQueryTab() {
+  const want = route.query?.tab
+  const wanted = Array.isArray(want) ? want[0] : want
+  if (!wanted) return
+  if (TABS.includes(wanted as Tab) || extTabs.value.some((x) => x.value === wanted)) tab.value = wanted
+}
+watch(() => route.query?.tab, applyQueryTab)
 
 const details = ref<AppDetailsData>({})
 const profiles = ref<NonNullable<AppDetailsReply['emails']>>([])
@@ -106,6 +168,7 @@ async function fetchApp() {
     notFound.value = false
     loaded.value = true
     setCrumbs()
+    void loadExtensions()
   } catch {
     /* no response: the shell shows the network dialog, the page stays blank */
   }
@@ -121,6 +184,8 @@ watch(
     groups.value = []
     total.value = 0
     pickOpen.value = false
+    extTabs.value = []
+    pluginTab.value = null
     setCrumbs()
     void fetchApp()
   },
@@ -226,12 +291,15 @@ const pageTabs = computed<PageTab[]>(() => [
   { value: 'details', label: t('Details') },
   { value: 'profiles', label: t('Profiles'), count: loaded.value ? profiles.value.length : undefined },
   { value: 'groups', label: t('Groups'), count: loaded.value ? groups.value.length : undefined },
+  ...extTabs.value.map((x) => ({ value: x.value, label: x.label })),
 ])
+const activeExt = computed(() => extTabs.value.find((x) => x.value === tab.value))
+const renderExt = () => (activeExt.value ? h(activeExt.value.component, { packageName: pkg.value }) : null)
 </script>
 
 <template>
   <div
-    class="grid gap-4"
+    class="grid grid-cols-[minmax(0,1fr)] gap-4"
     data-test="app-page"
   >
     <EmptyState
@@ -272,7 +340,17 @@ const pageTabs = computed<PageTab[]>(() => [
                 data-test="app-package"
               >{{ t('App ID') }}: {{ pkg }}</span>
               <template v-if="loaded">
-                <span data-test="app-version">{{ t('Version Name') }}: {{ details.versionname ?? '' }}</span>
+                <template v-if="managedVersion">
+                  <span data-test="app-version">{{ managedVersion }}</span>
+                  <span
+                    class="text-xs"
+                    data-test="app-wrapper-version"
+                  >{{ t('Wrapper') }} {{ details.versionname ?? '' }}</span>
+                </template>
+                <span
+                  v-else
+                  data-test="app-version"
+                >{{ t('Version Name') }}: {{ details.versionname ?? '' }}</span>
                 <span data-test="app-total">{{ t('Profiles') }}: {{ total }}</span>
               </template>
             </div>
@@ -301,6 +379,13 @@ const pageTabs = computed<PageTab[]>(() => [
         @assign="pickOpen = true"
         @remove="removeProfile"
       />
+      <div
+        v-else-if="activeExt"
+        class="min-w-0"
+        data-test="app-ext"
+      >
+        <component :is="renderExt" />
+      </div>
       <AppGroupsTab
         v-else
         ref="groupsTab"

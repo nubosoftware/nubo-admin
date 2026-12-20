@@ -6,8 +6,13 @@ import { toast } from 'vue-sonner'
 import type { ColumnDef } from '@tanstack/vue-table'
 import { Globe, Trash2, UploadCloud } from 'lucide-vue-next'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import ToneBadge from '@/components/app/ToneBadge.vue'
+import { getExtensions } from '@/extensions/registry'
+import type { AppSourceInfo } from '@/extensions/types'
+import type { Tone } from '@/lib/tones'
 import AppIcon from '@/components/app/AppIcon.vue'
 import DataTable from '@/components/app/DataTable.vue'
 import DataTableToolbar from '@/components/app/DataTableToolbar.vue'
@@ -20,6 +25,7 @@ import { usePageState } from '@/composables/usePageState'
 import { useSessionStore } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import { usePageContext } from '@/composables/usePageContext'
+import { useAppSources } from './useAppSources'
 import AppUploadDialog from './AppUploadDialog.vue'
 import WebAppDialog from './WebAppDialog.vue'
 import { APP_SIZES, defaultAppsState, sanitizeAppsState, type AppsOpts } from './state'
@@ -33,6 +39,13 @@ const TOAST = { duration: 2000 }
 const page = usePageState('Apps', defaultAppsState(), ['options', 'searchApps', 'rebuildImage'], sanitizeAppsState)
 const canWrite = computed(() => session.checkPermission('/apps', 'w'))
 
+const sources = useAppSources()
+const hasSources = getExtensions('apps.source').length > 0
+const TONE: Record<string, Tone> = { ok: 'ok', warn: 'warn', error: 'bad', muted: 'neutral' }
+const toneOf = (i: AppSourceInfo): Tone => TONE[i.statusTone ?? ''] ?? 'neutral'
+// Managed apps (e.g. built by App Builder) are removed from their source's own tab, not from here.
+const managed = (pkg: string) => sources.infoFor(pkg)?.managed === true
+
 const rows = ref<AppRow[]>([])
 const loading = ref(true)
 let seq = 0
@@ -43,6 +56,7 @@ async function refresh() {
     const d = await listApps()
     if (mine !== seq) return
     rows.value = Number(d.status) === 1 ? d.apps : []
+    void sources.load(rows.value.map((a) => a.packageName))
   } catch {
     if (mine === seq) rows.value = []
   } finally {
@@ -85,6 +99,7 @@ const columns = computed<ColumnDef<AppRow>[]>(() => [
   },
   { id: 'appName', accessorKey: 'appName', header: t('Name') },
   { id: 'packageName', accessorKey: 'packageName', header: t('Package') },
+  ...(hasSources ? [{ id: 'source', header: t('Source'), enableSorting: false }] : []),
   { id: 'actions', header: t('Actions'), enableSorting: false },
 ])
 
@@ -173,9 +188,29 @@ const rebuild = computed({
           </Button>
         </DataTableToolbar>
       </template>
+      <template #cell-source="{ row }">
+        <span
+          class="inline-flex flex-wrap items-center gap-2"
+          :data-test="`app-source-${row.packageName}`"
+        >
+          <template v-if="sources.infoFor(row.packageName)">
+            <Badge variant="secondary">{{ sources.infoFor(row.packageName)!.label }}</Badge>
+            <span
+              v-if="sources.infoFor(row.packageName)!.version"
+              class="text-xs text-muted-foreground"
+            >{{ ` ${sources.infoFor(row.packageName)!.version}` }}</span>
+            <ToneBadge
+              v-if="sources.infoFor(row.packageName)!.status"
+              variant="chip"
+              :tone="toneOf(sources.infoFor(row.packageName)!)"
+              :label="sources.infoFor(row.packageName)!.status"
+            />
+          </template>
+        </span>
+      </template>
       <template #cell-actions="{ row }">
         <Button
-          v-if="canWrite"
+          v-if="canWrite && !managed(row.packageName)"
           variant="ghost"
           size="icon"
           class="text-destructive"

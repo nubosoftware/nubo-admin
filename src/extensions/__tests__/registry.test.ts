@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getExtensions, profileFieldSource, registerExtension, resetExtensions } from '@/extensions/registry'
+import { appTabSource, getExtensions, profileFieldSource, registerExtension, resetExtensions } from '@/extensions/registry'
 
 afterEach(() => {
   resetExtensions()
@@ -35,5 +35,49 @@ describe('profile.fields registry', () => {
     expect(profileFieldSource('zz')).toBeUndefined()
     resetExtensions()
     expect(profileFieldSource('a')).toBeUndefined()
+  })
+})
+
+const comp = { render: () => null }
+const tab = (value: string) => ({ value, labelKey: value, component: comp, appliesTo: async () => true })
+
+describe('apps.source registry', () => {
+  it('registers sources and ignores a second one with the same id', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    registerExtension('apps.source', [{ id: 's', lookup: async () => ({}) }], 'p1')
+    registerExtension('apps.source', [{ id: 's', lookup: async () => ({}) }, { id: 't', lookup: async () => ({}) }], 'p2')
+    expect(getExtensions('apps.source').map((s) => s.id)).toEqual(['s', 't'])
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('app.tabs registry', () => {
+  it('accepts valid tabs and remembers their source', () => {
+    registerExtension('app.tabs', [tab('builder')], 'appbuilder')
+    expect(getExtensions('app.tabs').map((t) => t.value)).toEqual(['builder'])
+    expect(appTabSource('builder')).toBe('appbuilder')
+    expect(appTabSource('zz')).toBeUndefined()
+  })
+  it('rejects a core tab value', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    registerExtension('app.tabs', [tab('groups'), tab('details'), tab('profiles')], 'p')
+    expect(getExtensions('app.tabs')).toEqual([])
+    expect(warn).toHaveBeenCalledTimes(3)
+  })
+  it('rejects a duplicate tab', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    registerExtension('app.tabs', [tab('x')], 'p1')
+    registerExtension('app.tabs', [tab('x')], 'p2')
+    expect(getExtensions('app.tabs')).toHaveLength(1)
+    expect(appTabSource('x')).toBe('p1')
+    expect(warn).toHaveBeenCalled()
+  })
+  it('reset clears the new points', () => {
+    registerExtension('apps.source', [{ id: 's', lookup: async () => ({}) }], 'p')
+    registerExtension('app.tabs', [tab('x')], 'p')
+    resetExtensions()
+    expect(getExtensions('apps.source')).toEqual([])
+    expect(getExtensions('app.tabs')).toEqual([])
+    expect(appTabSource('x')).toBeUndefined()
   })
 })
