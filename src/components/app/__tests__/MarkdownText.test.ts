@@ -18,6 +18,12 @@ describe('MarkdownText', () => {
     const w = html('[x](javascript:alert(1))')
     expect(w.find('a[href]').exists()).toBe(false)
   })
+  it('links open in a new tab with noopener', () => {
+    const a = html('[x](https://example.com)').find('a')
+    expect(a.attributes('href')).toBe('https://example.com')
+    expect(a.attributes('target')).toBe('_blank')
+    expect(a.attributes('rel')).toContain('noopener')
+  })
   it('images are not rendered', () => {
     expect(html('![i](https://e/x.png)').find('img').exists()).toBe(false)
   })

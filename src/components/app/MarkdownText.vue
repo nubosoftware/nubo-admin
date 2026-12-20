@@ -1,9 +1,10 @@
 <script setup lang="ts">
+/* eslint-disable vue/no-v-html -- renderMarkdown output only (sanitised); a template comment beside the root would break attr fall-through */
 import { computed } from 'vue'
 import { renderMarkdown } from '@/lib/markdown'
 
 /**
- * Safe markdown for plugin pages (plugins may not use v-html). Output of `renderMarkdown` only (the vue/no-v-html lint warning is expected here):
+ * Safe markdown for plugin pages (plugins may not use v-html). Output of `renderMarkdown` only:
  * markdown-it with HTML off, images disabled, DOMPurify allow-list, safe links.
  */
 const props = defineProps<{ text: string }>()
@@ -19,8 +20,8 @@ const html = computed(() => renderMarkdown(props.text ?? ''))
 
 <style scoped>
 .ab-md { font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
-.ab-md :deep(> :first-child) { margin-top: 0; }
-.ab-md :deep(> :last-child) { margin-bottom: 0; }
+.ab-md > :deep(:first-child) { margin-top: 0; }
+.ab-md > :deep(:last-child) { margin-bottom: 0; }
 .ab-md :deep(p), .ab-md :deep(ul), .ab-md :deep(ol), .ab-md :deep(pre), .ab-md :deep(table), .ab-md :deep(blockquote) { margin: 0 0 0.6em; }
 .ab-md :deep(ul) { list-style: disc; padding-left: 1.4em; }
 .ab-md :deep(ol) { list-style: decimal; padding-left: 1.4em; }
