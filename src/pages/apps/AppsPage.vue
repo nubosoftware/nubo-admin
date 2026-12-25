@@ -195,6 +195,13 @@ const rebuild = computed({
         >
           <template v-if="sources.infoFor(row.packageName)">
             <Badge variant="secondary">{{ sources.infoFor(row.packageName)!.label }}</Badge>
+            <Badge
+              v-if="sources.infoFor(row.packageName)!.runsOn"
+              variant="outline"
+              :data-test="`app-runs-on-${row.packageName}`"
+            >
+              {{ sources.infoFor(row.packageName)!.runsOn }}
+            </Badge>
             <span
               v-if="sources.infoFor(row.packageName)!.version"
               class="text-xs text-muted-foreground"

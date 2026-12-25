@@ -4,6 +4,8 @@ import type { AppSourceInfo } from '@/extensions/types'
 
 const CHUNK = 200
 const TIMEOUT_MS = 5000
+/** `runsOn` is a badge: a longer text is cut. */
+const RUNS_ON_MAX = 40
 const TONES = ['ok', 'warn', 'error', 'muted']
 
 /** Keep only a well-formed answer: object, string `label`, boolean `managed`; optional fields dropped when mistyped. */
@@ -15,6 +17,9 @@ function valid(v: unknown): AppSourceInfo | undefined {
   if (typeof o.version === 'string') info.version = o.version
   if (typeof o.status === 'string') info.status = o.status
   if (typeof o.statusTone === 'string' && TONES.includes(o.statusTone)) info.statusTone = o.statusTone as AppSourceInfo['statusTone']
+  const runsOn = typeof o.runsOn === 'string' ? o.runsOn.trim() : ''
+  if (runsOn) info.runsOn = runsOn.length > RUNS_ON_MAX ? `${runsOn.slice(0, RUNS_ON_MAX)}…` : runsOn
+  if (typeof o.packaged === 'boolean') info.packaged = o.packaged
   return info
 }
 
