@@ -188,6 +188,30 @@ describe('App page sources and tabs', () => {
     expect(wrapper.className).toContain('text-xs')
   })
 
+  it('managed app header: where it runs; the wrapper version only when the app has an Android package', async () => {
+    source(async () => ({ 'com.a': { ...info, version: '0.2.1', runsOn: 'Web portal only', packaged: false } }))
+    const w = await mountPage()
+    expect(q('app-runs-on')!.textContent!.trim()).toBe('Web portal only')
+    expect(q('app-version')!.textContent!.trim()).toBe('App Builder 0.2.1')
+    expect(q('app-wrapper-version')).toBeNull()
+    w.unmount()
+    for (const packaged of [true, undefined, 'no']) {
+      resetExtensions()
+      source(async () => ({ 'com.a': { ...info, version: '0.2.1', runsOn: 'Web portal and VMI', packaged } }))
+      const x = await mountPage()
+      expect(q('app-runs-on')!.textContent!.trim()).toBe('Web portal and VMI')
+      expect(q('app-wrapper-version')!.textContent!.trim()).toBe('Wrapper 1.2')
+      x.unmount()
+    }
+  })
+
+  it('no "runs on" in the header when the source does not say', async () => {
+    source(async () => ({ 'com.a': { ...info, version: '0.2.1' } }))
+    await mountPage()
+    expect(q('app-version')).not.toBeNull()
+    expect(q('app-runs-on')).toBeNull()
+  })
+
   it('unmanaged app header keeps Version Name', async () => {
     source(async () => ({ 'com.a': { label: 'Other', managed: false, version: '9' } }))
     await mountPage()

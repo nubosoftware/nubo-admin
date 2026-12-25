@@ -95,6 +95,13 @@ render):
 - `profile.fields` labels: `labelKey` resolves as `plugins.<id>.<labelKey>` when the plugin's locales define it, else as
   a core message / plain text; `type: 'email'` is validated (empty or valid); fields show only while the plugin is
   active (in `session.activePlugins`), and only then are they saved.
+- `apps.source` items (`{ id, lookup(packageNames) }`) fill the Source column of the Apps list and the app page's header.
+  `lookup` answers `{ [packageName]: AppSourceInfo }` within 5 s: `label` and `managed` are required; `version`,
+  `status`, `statusTone`, `runsOn` and `packaged` are optional, and a mistyped one is dropped. `runsOn` is a short text
+  saying where the app runs ("Web portal only"; plain text, cut to 40 characters): a second badge in the list and in the
+  header. `packaged: false` says the app has no Android package, so the header shows no "Wrapper <version>". A console
+  from before these two ignores them, but its type check refuses unknown fields: a plugin that must also install there
+  types its answer as `AppSourceInfo & { runsOn?: string; packaged?: boolean }`.
 - A plugin page that throws in setup or render shows a "This plugin page failed" error state (an error boundary in the
   gate wrapper), not a blank page.
 - Plugin code is trusted: route `beforeEnter`, `redirect` and `props` functions run outside the gate, and `pinia`'s

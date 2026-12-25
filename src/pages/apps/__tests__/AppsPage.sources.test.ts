@@ -70,6 +70,28 @@ describe('Apps list sources', () => {
     expect(q('app-source-com.plain')!.textContent!.trim()).toBe('')
   })
 
+  it('shows where an app runs as a second badge next to the label; none when the source does not say or mistypes it', async () => {
+    registerExtension('apps.source', [{
+      id: 'appbuilder',
+      lookup: async () => ({ 'com.built': { ...info, runsOn: 'Web portal only', packaged: false }, 'com.plain': { ...info, runsOn: 5, packaged: 'no' } } as never),
+    }], 'appbuilder')
+    await mountPage()
+    expect(q('app-runs-on-com.built')!.textContent!.trim()).toBe('Web portal only')
+    expect(q('app-source-com.built')!.textContent).toMatch(/App Builder\s*Web portal only\s*0\.2\.1\s*Running/)
+    expect(q('app-runs-on-com.plain')).toBeNull()
+    expect(q('app-source-com.plain')!.textContent).toMatch(/App Builder\s+0\.2\.1\s+Running/)
+  })
+
+  it('a runsOn text is shown as text and cut to 40 characters; an empty one is dropped', async () => {
+    registerExtension('apps.source', [{
+      id: 'appbuilder',
+      lookup: async () => ({ 'com.built': { ...info, runsOn: `<b>x</b>${'y'.repeat(100)}` }, 'com.plain': { ...info, runsOn: '  ' } }),
+    }], 'appbuilder')
+    await mountPage()
+    expect(q('app-runs-on-com.built')!.textContent!.trim()).toBe(`<b>x</b>${'y'.repeat(32)}…`)
+    expect(q('app-runs-on-com.plain')).toBeNull()
+  })
+
   it('hides delete for managed rows only', async () => {
     registerExtension('apps.source', [{ id: 'appbuilder', lookup: async () => ({ 'com.built': info }) }], 'appbuilder')
     await mountPage()

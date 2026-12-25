@@ -20,6 +20,10 @@ export interface AppSourceInfo {
   status?: string
   statusTone?: 'ok' | 'warn' | 'error' | 'muted'
   managed: boolean
+  /** Where the app runs, a short text (e.g. "Web portal only"): a second badge, and in the app page's header. */
+  runsOn?: string
+  /** False: the app has no Android package, so the header shows no wrapper version. */
+  packaged?: boolean
 }
 
 /** Adds a Source column to the Apps list; `lookup` answers for the apps it knows (by package name). */

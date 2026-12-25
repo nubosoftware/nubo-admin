@@ -7,6 +7,7 @@ import { PackageSearch } from 'lucide-vue-next'
 import AppIcon from '@/components/app/AppIcon.vue'
 import EmptyState from '@/components/app/EmptyState.vue'
 import PageTabs, { type PageTab } from '@/components/app/PageTabs.vue'
+import { Badge } from '@/components/ui/badge'
 import PickProfilesDialog from '@/components/app/PickProfilesDialog.vue'
 import { useActions } from '@/composables/useActions'
 import { useConfirm } from '@/composables/useConfirm'
@@ -70,6 +71,9 @@ const managedVersion = computed(() => {
   const i = sources.infoFor(pkg.value)
   return managed.value && i ? [i.label, i.version].filter(Boolean).join(' ') : ''
 })
+const runsOn = computed(() => (loaded.value && sources.infoFor(pkg.value)?.runsOn) || '')
+/** False only when the source says the app has no Android package (then there is no wrapper). */
+const packaged = computed(() => sources.infoFor(pkg.value)?.packaged !== false)
 const SOURCE_TIMEOUT = 5000
 // A plugin tab's label: `plugins.<plugin id>.<labelKey>` when the plugin's locales define it, else core message / plain text.
 function extLabel(labelKey: string, source: string | undefined): string {
@@ -343,6 +347,7 @@ const renderExt = () => (activeExt.value ? h(activeExt.value.component, { packag
                 <template v-if="managedVersion">
                   <span data-test="app-version">{{ managedVersion }}</span>
                   <span
+                    v-if="packaged"
                     class="text-xs"
                     data-test="app-wrapper-version"
                   >{{ t('Wrapper') }} {{ details.versionname ?? '' }}</span>
@@ -351,6 +356,13 @@ const renderExt = () => (activeExt.value ? h(activeExt.value.component, { packag
                   v-else
                   data-test="app-version"
                 >{{ t('Version Name') }}: {{ details.versionname ?? '' }}</span>
+                <Badge
+                  v-if="runsOn"
+                  variant="outline"
+                  data-test="app-runs-on"
+                >
+                  {{ runsOn }}
+                </Badge>
                 <span data-test="app-total">{{ t('Profiles') }}: {{ total }}</span>
               </template>
             </div>
